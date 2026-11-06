@@ -10,6 +10,7 @@ import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.pedropathing.paths.Path
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous
+import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
 import org.firstinspires.ftc.teamcode.core.OpModeBase
@@ -44,7 +45,7 @@ class JustPathAutoRed : OpModeBase() {
     private val crossToFarSide get() = poses.of(48.0, 124.0, 90.0)
     // Not 129: the FLOWER stops the sensorbot at y ≈ 128.8, short of where Pedro ends the path.
     private val intoFarFlower get() = poses.of(48.0, 128.0, 90.0)
-    private val parkInLoadingZone get() = poses.of(16.0, 106.0, 90.0)
+    private val parkInLoadingZone get() = alliance.mirror(RobotConfig.Match.PARK_RED)
 
     override fun configure() {
         val follower = Constants.create(hardwareMap) { robot.hubPower.batteryVolts }
@@ -56,6 +57,7 @@ class JustPathAutoRed : OpModeBase() {
                 onFault = { routine?.let(Scheduler::cancel) },
                 onStatusFault = {},
                 startingPose = start,
+                handoffAlliance = alliance,
             ),
         )
     }

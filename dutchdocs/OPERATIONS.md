@@ -32,9 +32,10 @@ turn each wheel robot-forward. Fix directions in `pedro/Constants.java`
 
 - Power the robot on with it still: the Pinpoint calibrates its IMU at power-up
   and is not recalibrated at INIT.
-- Init **Drive Only**: Health must reach `Localizer: ok` (it shows
-  `waiting for start pose …` or `waiting for Pinpoint READY (status …)`
-  meanwhile, five-second limit) and the pose must read (0, 0, 0).
+- Init **Drive Only RED** with no auto before it: Health must reach
+  `Localizer: ok, POSE ASSUMED AT PARK` (it shows `waiting for start pose …`
+  or `waiting for Pinpoint READY (status …)` meanwhile, five-second limit)
+  and the pose must read the park pose (16, 106, 90°).
 - Push the robot by hand and watch the Panels field: forward is +x, left is
   +y, counter-clockwise rotation increases heading. AutoTune → **Tests →
   Localization / Pose** shows the same.
@@ -43,22 +44,23 @@ turn each wheel robot-forward. Fix directions in `pedro/Constants.java`
 
 ## 4. Teleop signs and field-centric (on carpet, slow)
 
-In **Drive Only** at low stick: forward/back, strafe left/right, turn
+In **Drive Only RED** at low stick: forward/back, strafe left/right, turn
 direction. Toggle field-centric (Create+Circle), rotate the robot, confirm
-translation stays field-true; reset heading (Create+Triangle) and confirm "away from
-the driver" is +x.
+translation stays field-true; square the robot up facing away from the
+driver, reset heading (Create+Triangle) and confirm stick forward is +x.
 
-**Second-run heading drill.** Every op-mode starts at (0, 0, 0), so teleop's
-field-centric "forward" is wherever the robot faces at INIT.
-1. Init and start Drive Only with the robot facing away from the driver. Drive
-   a metre and rotate it 90°. Stop.
-2. Without power-cycling, face the robot away from the driver again and init
-   Drive Only. Before START the pose must read (0, 0, 0), not the first run's
-   pose, and Health must show `Localizer: ok`.
-3. Start: stick forward drives away from the driver with no Create+Triangle.
-4. Repeat with an autonomous before teleop: teleop still starts at (0, 0, 0),
-   regardless of where the autonomous ended. Face the robot away from the
-   driver before INIT, or press Create+Triangle after START.
+**Pose handoff drill.** Teleop starts where this alliance's auto ended, or
+assumes the park pose (16, 106, 90°) and says so.
+1. Run Just Path RED to the end, then init Drive Only RED within a minute.
+   Health shows `Localizer: ok` (no ASSUMED AT PARK), `poseSource` is AUTO and
+   the pose matches where the robot parked. Stick forward drives away from the
+   driver.
+2. Stop and init Drive Only RED again: the handoff is used once, so Health
+   shows `POSE ASSUMED AT PARK` and the events show
+   `TELEOP POSE: assumed park (no healthy auto pose saved)`.
+3. Run Just Path RED, then init Drive Only BLUE: falls back (`auto was RED`).
+4. In Drive Only BLUE, square the robot up facing away from the blue wall and
+   press Create+Triangle: stick forward drives away from the driver (−x).
 
 ## 5. AutoTune (clear carpet, full battery)
 
@@ -163,15 +165,16 @@ Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
 Record results in `PROGRESS.md`.
 
 **Install and reload**
-- [ ] Full APK install succeeds; Driver Station shows Drive Only, Robot Centric
-      Drive, Vision Test, Just Path RED (no Pedro Tuning op-mode).
+- [ ] Full APK install succeeds; Driver Station shows Drive Only RED, Drive
+      Only BLUE, Robot Centric Drive, Vision Test, Just Path RED (no Pedro
+      Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live and goes back
       to the code's value when the op-mode restarts.
 - [ ] `make hot` after a small TeamCode edit: change takes effect, Panels still
       edits the reloaded values, AutoTune still lists procedures.
-- [ ] Run Drive Only, stop, run it again three times, then an autonomous and a
+- [ ] Run Drive Only RED, stop, run it again three times, then an autonomous and a
       teleop back to back: no stale command runs at start, no crash.
 
 **AutoTune and Pedro**

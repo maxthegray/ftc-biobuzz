@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode
 
+import com.pedropathing.math.Pose
+
 /**
  * Central list of hardware-map names, wiring-level knobs, and season constants.
  *
@@ -48,6 +50,12 @@ object RobotConfig {
         const val DRIVER_NANOS = 120_000_000_000L
         const val FLOWER_UNLOCK_NANOS = 60_000_000_000L
         const val FINAL_TWENTY_NANOS = 100_000_000_000L
+
+        /**
+         * Where every auto parks (LOADING ZONE), RED coordinates. Teleop
+         * assumes `alliance.mirror(PARK_RED)` when auto hands over no pose.
+         */
+        val PARK_RED = Pose(16.0, 106.0, Math.PI / 2)
     }
 
     /** Game-level constants that change every season. Edit when the new game launches. */

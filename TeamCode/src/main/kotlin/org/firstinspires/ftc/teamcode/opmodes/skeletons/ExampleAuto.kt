@@ -78,6 +78,9 @@ class ExampleAuto : OpModeBase() {
                 onStatusFault = {},
                 // Written to the Pinpoint at INIT, after the reset. Place the robot before INIT.
                 startingPose = start,
+                // Hands the final pose to the next teleop. Match autos end at
+                // RobotConfig.Match.PARK_RED, the pose teleop assumes otherwise.
+                handoffAlliance = alliance,
             ),
         )
     }

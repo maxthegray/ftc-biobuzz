@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems
 
 import com.pedropathing.math.Pose
+import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.Robot
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem.TeleopInput
 import org.junit.Assert.assertArrayEquals
@@ -8,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -17,15 +19,27 @@ import org.junit.Test
  */
 class FreshLocalizationTest {
 
+    @Before
+    fun clearHandoff() = PoseHandoff.clear()
+
     private class Run(
         odometry: PedroDriveFixture.OdometryProbe,
         startingPose: Pose = Pose.zero(),
+        handoffAlliance: Alliance? = null,
     ) {
         val hardware = PedroDriveFixture(localizer = odometry)
         val robot = Robot(hardware.hardwareMap, hardware.clock)
         val drive = robot.register(hardware.drive)
         val localizer = robot.register(
-            LocalizerSubsystem(hardware.follower, hardware.clock, isFollowing = drive::isFollowing, onFault = {}, onStatusFault = {}, startingPose = startingPose),
+            LocalizerSubsystem(
+                hardware.follower,
+                hardware.clock,
+                isFollowing = drive::isFollowing,
+                onFault = {},
+                onStatusFault = {},
+                startingPose = startingPose,
+                handoffAlliance = handoffAlliance,
+            ),
         )
         var input = TeleopInput(0.0, 0.0, 0.0)
 
@@ -97,6 +111,45 @@ class FreshLocalizationTest {
     }
 
     @Test
+    fun healthyAutoHandsItsFinalPoseToTheNextTeleop() {
+        val pinpoint = PedroDriveFixture.OdometryProbe()
+        val auto = Run(pinpoint, startingPose = Pose(8.0, 56.0, Math.PI / 2), handoffAlliance = Alliance.RED)
+        auto.init()
+        auto.startAndDrive(to = Pose(40.0, 60.0, Math.PI))
+        auto.robot.stop()
+
+        val taken = PoseHandoff.take(Alliance.RED, auto.hardware.clock.nanos())
+        assertPose(Pose(40.0, 60.0, Math.PI), taken.pose!!)
+        val teleop = Run(pinpoint, startingPose = taken.pose!!)
+        teleop.init()
+        assertTrue(teleop.localizer.ready)
+        assertPose(Pose(40.0, 60.0, Math.PI), teleop.drive.pose)
+    }
+
+    @Test
+    fun autoWithAFaultedLocalizerHandsNothingOver() {
+        val pinpoint = PedroDriveFixture.OdometryProbe()
+        val auto = Run(pinpoint, startingPose = Pose(8.0, 56.0, 0.0), handoffAlliance = Alliance.RED)
+        auto.init()
+        auto.startAndDrive(to = Pose(Double.NaN, 60.0, 0.0))
+        assertTrue(auto.localizer.fault != null)
+        auto.robot.stop()
+
+        assertNull(PoseHandoff.take(Alliance.RED, auto.hardware.clock.nanos()).pose)
+    }
+
+    @Test
+    fun autoWhoseStartPoseWasNeverConfirmedHandsNothingOver() {
+        val pinpoint = PedroDriveFixture.OdometryProbe()
+        pinpoint.staleReadsAfterSetPose = Int.MAX_VALUE
+        val auto = Run(pinpoint, startingPose = Pose(8.0, 56.0, 0.0), handoffAlliance = Alliance.RED)
+        auto.robot.init()
+        auto.robot.stop()
+
+        assertNull(PoseHandoff.take(Alliance.RED, auto.hardware.clock.nanos()).pose)
+    }
+
+    @Test
     fun teleopAfterAutonomousDoesNotInheritTheAutonomousPose() {
         val pinpoint = PedroDriveFixture.OdometryProbe()
         val auto = Run(pinpoint, startingPose = Pose(8.0, 56.0, Math.PI / 2))
@@ -104,6 +157,8 @@ class FreshLocalizationTest {
         assertPose(Pose(8.0, 56.0, Math.PI / 2), auto.drive.pose)
         auto.startAndDrive(to = Pose(40.0, 60.0, Math.PI))
         auto.robot.stop()
+        // No handoffAlliance: nothing is saved.
+        assertNull(PoseHandoff.take(Alliance.RED, auto.hardware.clock.nanos()).pose)
 
         val teleop = Run(pinpoint)
         teleop.init()

@@ -11,6 +11,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap
 import kotlin.math.PI
 import kotlin.math.abs
 import org.firstinspires.ftc.teamcode.RobotConfig
+import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.Clock
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
 import org.firstinspires.ftc.teamcode.core.logging.Events
@@ -20,11 +21,15 @@ import org.firstinspires.ftc.teamcode.core.logging.StateLog
  * The robot's pose, read from the Pinpoint through Pedro's [Follower], plus
  * the checks that make it trustworthy in a match.
  *
- * **Fresh start pose every run.** [init] writes [startingPose] (an auto passes
- * its field start pose) to the Pinpoint. The device can still report a sample
- * from before the write, so [ready] stays false until a read confirms the pose
- * (it is written again during init, and gives up after 5 s). Nothing carries
- * over between op-modes, and the IMU is never recalibrated.
+ * **Start pose written every run.** [init] writes [startingPose] to the
+ * Pinpoint: an auto passes its field start pose, teleop passes auto's final
+ * pose from [PoseHandoff] or else the park pose. The device can still report a
+ * sample from before the write, so [ready] stays false until a read confirms
+ * the pose (it is written again during init, and gives up after 5 s). The IMU
+ * is never recalibrated.
+ *
+ * **Handoff.** With [handoffAlliance] set (autos), [stop] saves the final pose
+ * to [PoseHandoff] if the localizer stayed healthy, for the next teleop.
  *
  * **Watchdog**, two kinds of trip, each latched and reported once:
  *  - [fault]: the pose can't be driven on (non-finite, frozen while a path is
@@ -45,7 +50,26 @@ class LocalizerSubsystem(
     private val onStatusFault: () -> Unit,
     /** Pose written at every init. Autonomous passes its field start pose. */
     val startingPose: Pose = Pose.zero(),
+    /** Where [startingPose] came from; teleop sets it, an auto keeps [PoseSource.START]. */
+    poseSource: PoseSource = PoseSource.START,
+    /** Autos pass their alliance: [stop] then hands a healthy final pose to the next teleop. */
+    private val handoffAlliance: Alliance? = null,
 ) : SubsystemBase("Localizer") {
+
+    enum class PoseSource {
+        /** The op-mode's own start pose (an auto, or a diagnostic). */
+        START,
+
+        /** Auto's final pose, through [PoseHandoff]. */
+        AUTO,
+
+        /** No usable handoff: the alliance park pose, a guess. */
+        ASSUMED_PARK,
+    }
+
+    /** Where the current pose came from. */
+    var poseSource: PoseSource = poseSource
+        private set
 
     /** Latched pose fault, or null while healthy. Cleared only by re-init. */
     var fault: String? = null
@@ -209,6 +233,7 @@ class LocalizerSubsystem(
     }
 
     override fun health(): String = fault?.let { "FAULT: $it" } ?: statusFault?.let { "FAULT (pose still live): $it" } ?: when {
+        ready && poseSource == PoseSource.ASSUMED_PARK -> "ok, POSE ASSUMED AT PARK (no auto handoff)"
         ready -> "ok"
         !startPoseConfirmed -> "waiting for start pose ${startingPose} (status ${lastStatus ?: "unread"})"
         else -> "waiting for Pinpoint READY (status ${lastStatus ?: "unread"})"
@@ -217,7 +242,16 @@ class LocalizerSubsystem(
     override fun logState(log: StateLog) {
         log.put("faulted", fault != null || statusFault != null)
         log.put("startPoseConfirmed", startPoseConfirmed)
+        log.put("poseSource", poseSource.name)
         (fault ?: statusFault)?.let { log.put("fault", it) }
+    }
+
+    /** Hands the final pose to the next teleop when this is an auto and the pose can still be trusted. */
+    override fun stop() {
+        val alliance = handoffAlliance ?: return
+        if (fault != null || statusFault != null || !startPoseConfirmed) return
+        val p = try { pose } catch (_: Throwable) { return }
+        if (p.isFinite()) PoseHandoff.save(p, alliance, clock.nanos())
     }
 
     /** Field pose: inches, radians. */
@@ -242,6 +276,46 @@ class LocalizerSubsystem(
 
         /** How far (radians, 1°) a read's heading may be from the start pose's and still confirm it. */
         val START_POSE_TOLERANCE_RADIANS = Math.toRadians(1.0)
+    }
+}
+
+/**
+ * Auto's final pose, kept in memory for the next teleop. Only a healthy
+ * localizer saves one ([LocalizerSubsystem.stop]); teleop takes it once, for
+ * the same alliance, within [MAX_AGE_NS]. Lost if the Robot Controller app
+ * restarts, which is why teleop always has a fallback.
+ */
+object PoseHandoff {
+
+    /** Auto end to teleop INIT, with room for a slow transition. */
+    const val MAX_AGE_NS = 60_000_000_000L
+
+    /** Auto's pose for this teleop, or null with [note] saying why not. */
+    class Taken(val pose: Pose?, val note: String)
+
+    private class Saved(val pose: Pose, val alliance: Alliance, val savedNanos: Long)
+
+    private var saved: Saved? = null
+
+    fun save(pose: Pose, alliance: Alliance, nowNanos: Long) {
+        saved = Saved(pose, alliance, nowNanos)
+    }
+
+    /** Clears the record whatever it holds, so a second teleop never reuses it. */
+    fun take(alliance: Alliance, nowNanos: Long): Taken {
+        val s = saved
+        saved = null
+        if (s == null) return Taken(null, "no healthy auto pose saved")
+        val ageS = (nowNanos - s.savedNanos) / 1e9
+        return when {
+            s.alliance != alliance -> Taken(null, "auto was ${s.alliance}")
+            nowNanos - s.savedNanos > MAX_AGE_NS -> Taken(null, "auto pose is %.0f s old".format(ageS))
+            else -> Taken(s.pose, "from auto, %.0f s old".format(ageS))
+        }
+    }
+
+    internal fun clear() {
+        saved = null
     }
 }
 

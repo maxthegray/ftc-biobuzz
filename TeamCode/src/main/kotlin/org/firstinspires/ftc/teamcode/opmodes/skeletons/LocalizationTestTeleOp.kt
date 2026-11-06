@@ -46,6 +46,9 @@ import org.firstinspires.ftc.teamcode.subsystems.shortestAngleDelta
 @TeleOp(name = "Localization Test", group = "Diagnostics")
 class LocalizationTestTeleOp : TeleOpBase() {
 
+    // Waypoints are measured from where the test starts.
+    override val startsAtFieldPose = false
+
     companion object {
         /** X coordinate of waypoint A (inches). */
         @JvmField var waypointAX: Double = 24.0

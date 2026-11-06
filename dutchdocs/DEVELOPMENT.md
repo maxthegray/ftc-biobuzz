@@ -133,8 +133,13 @@ driver.trigger { driver.r2 > 0.5 }.whileTrue(shooter.spinUp())
 We only use PS5 controllers, so buttons have PS5 names. Bindings lock at
 start. Read sticks directly (`driver.leftStickY` is +up), and buttons with
 `driver.held(Button.X)` / `driver.pressed(Button.X)` (edge since last loop).
-`TeleOpBase` already binds Create+Triangle (heading reset), Create+Circle
-(field-centric) and installs stick driving as the drive's default command.
+`TeleOpBase` already binds Create+Triangle (heading reset, robot squared up
+facing away from your alliance wall), Create+Circle (field-centric) and
+installs stick driving as the drive's default command. It starts at the pose
+this alliance's auto ended at, or assumes the park pose
+(`RobotConfig.Match.PARK_RED`) and warns in Health; match teleops come in a
+RED and a BLUE class like autos. Diagnostics that measure from zero set
+`startsAtFieldPose = false`.
 Match teleop also buzzes both controllers twice at 1:00 left (FLOWER
 ownership unlocks) and three times at 0:20 left (`TeleOpBase.onStart`).
 

@@ -290,19 +290,28 @@ drive.pose / drive.velocity / drive.atPose(target) / drive.toggleFieldCentric()
    routine keeps driving. Autos are built to keep going: a turn that times
    out moves on, and a localizer not ready at START gets a second, then the
    routine runs anyway.
-7. **Fresh localization.** `LocalizerSubsystem.init()` writes `startingPose`
-   (default `Pose.zero()`; an autonomous passes its field start pose) to the
-   Pinpoint at every INIT. A read that disagrees before one confirms it is a
+7. **Start pose written every INIT.** `LocalizerSubsystem.init()` writes
+   `startingPose` to the Pinpoint at every INIT: an autonomous passes its
+   field start pose; teleop passes auto's final pose from `PoseHandoff`, or
+   else `alliance.mirror(RobotConfig.Match.PARK_RED)` with `poseSource`
+   `ASSUMED_PARK` and a Health warning (diagnostics that set
+   `startsAtFieldPose = false` start at zero). A read that disagrees before one confirms it is a
    pre-reset sample: the pose is written again, and `ready` stays false until
    a read confirms it within 0.5 in / 1° (fault after five seconds). The pose
    is written, not recalibrated: `Constants` sets Pedro's Pinpoint
    `ResetMode.NONE`, so the IMU keeps its power-up calibration and INIT has
-   no stationary requirement. No pose is restored from a previous op-mode.
+   no stationary requirement. The only pose carried between op-modes is the
+   handoff: an auto passes `handoffAlliance`, and its localizer's `stop()`
+   saves the pose in memory if neither fault latched and the start pose was
+   confirmed; teleop takes it once, same alliance, at most 60 s old. Every
+   match auto ends at `PARK_RED` so the fallback is close. Field-centric
+   forward is `alliance.mirror(0.0)` (away from the alliance wall), and
+   Create+Triangle resets heading to it.
 8. **Shutdown.** `Robot.stop()` stops every subsystem first, then runs the
    crash-report callback, clears Ivy without end handlers (so cleanup cannot
    re-energize hardware), closes the recorder (the last logged pose is the
-   last real one). Nothing carries over. `stop()` must zero actuators and
-   avoid storage I/O.
+   last real one). Nothing carries over except the pose handoff (rule 7).
+   `stop()` must zero actuators and avoid storage I/O.
 
 ## Config objects + Sloth hot reload + Panels
 
@@ -390,13 +399,14 @@ drive steps named): RED poses through `alliance.poses()`,
 paths from `Paths`, the routine as Ivy groups of drive commands, `race`
 timeouts, `deadline` markers, start gates (`FORESIGHT_TUNED`; up to 1 s for
 `localizer.ready`, then run anyway unless the pose is lost; schedule
-accepted), `onStatusFault = {}`, stop when the routine is no longer
+accepted), `onStatusFault = {}`, `handoffAlliance = alliance`, park at
+`RobotConfig.Match.PARK_RED`, stop when the routine is no longer
 scheduled. One `@Autonomous` class per alliance and routine; the BLUE copy
 overrides `initialAlliance` only. Start delay on dpad in init, as in the example.
 
 ## Naming op-modes
 
-Currently enabled: Drive Only, Robot Centric Drive, Vision Test, Just Path RED.
+Currently enabled: Drive Only RED, Drive Only BLUE, Robot Centric Drive, Vision Test, Just Path RED.
 AutoTune is a web page, not a Driver Station op-mode. `opmodes/skeletons/` holds `@Disabled` op-modes; keep them disabled unless the
 user asks.
 

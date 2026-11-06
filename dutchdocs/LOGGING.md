@@ -330,7 +330,7 @@ Three separate levels; passing one says nothing about the next.
 | Paths refuse to start | `FORESIGHT_TUNED` false, or `ROBOT_CENTRIC_FALLBACK` after a localizer fault |
 | Auton drifted | `follow/translationalErrorIn`: small error means localization; large means following |
 | Sudden pose jump | `pose` and `velocity` around the jump; `Localizer/faulted`, `Localizer/fault` and `LOCALIZER FAULT` events |
-| Field-centric wrong | Robot faced elsewhere at INIT (heading starts at 0): Create+Triangle |
+| Field-centric wrong | `TELEOP POSE` event and `Localizer/poseSource`: ASSUMED_PARK means auto handed nothing over; square up facing away from the wall and press Create+Triangle |
 | Driving robot-centric unexpectedly | `LOCALIZER FAULT` event, `Drive/odometryFallback` |
 | Loop rate collapsed | Phase maxima: `writeHardware` usually Pinpoint, `telemetry` Panels, `periodic` season I/O |
 | Tuned config reverted | Registration, public primitive `@JvmField`, config schema |
@@ -359,7 +359,7 @@ Hardware checks remain unverified; record results in [Progress](PROGRESS.md).
       reports `instrumented commands only`.
 - [ ] Log size stays bounded (a host test run wrote ~24 kB/s at 50 Hz) and the file is intact
       after stopping normally and after a battery pull.
-- [ ] Second-run heading drill ([Operations](OPERATIONS.md), step 4): a second init reads (0, 0, 0), and
-      teleop after an autonomous does not inherit the autonomous pose.
+- [ ] Pose handoff drill ([Operations](OPERATIONS.md), step 4): teleop after Just Path RED starts
+      at the parked pose (`TELEOP POSE: … from auto`); a second teleop assumes the park pose.
 - [ ] The last `Field/Robot` sample of a stopped log is where the robot
       actually stopped, not the field origin.

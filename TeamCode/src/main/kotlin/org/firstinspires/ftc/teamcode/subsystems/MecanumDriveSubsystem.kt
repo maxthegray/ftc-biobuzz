@@ -60,6 +60,12 @@ class MecanumDriveSubsystem(
         private set
 
     /**
+     * Field heading that field-centric stick-forward drives along: away from
+     * the driver's alliance wall. Teleop sets `alliance.mirror(0.0)`.
+     */
+    var fieldCentricForward: Double = 0.0
+
+    /**
      * Latched for this op-mode after a localizer fault: manual driving goes
      * straight to the mecanum mixer in the robot frame. No follower update, no
      * odometry read, no field-centric rotation, no path control.
@@ -137,7 +143,7 @@ class MecanumDriveSubsystem(
         stagedManual = if (robotCentric || !heading.isFinite()) {
             DrivePowers(fwd, strafe, turn)
         } else {
-            ManualDrive.fieldCentric(fwd, strafe, turn, heading)
+            ManualDrive.fieldCentric(fwd, strafe, turn, heading - fieldCentricForward)
         }
     }
 

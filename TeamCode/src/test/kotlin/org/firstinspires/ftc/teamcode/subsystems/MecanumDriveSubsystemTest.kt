@@ -105,6 +105,16 @@ class MecanumDriveSubsystemTest {
     }
 
     @Test
+    fun fieldCentricForwardIsAwayFromTheBlueWallForBlue() {
+        val h = Harness(heading = Math.PI)
+        h.drive.fieldCentricForward = Math.PI
+        // Facing away from the BLUE wall (field -x), stick forward is robot forward.
+        h.input = TeleopInput(1.0, 0.0, 0.0)
+        h.tick()
+        assertArrayEquals(wheels(1.0, 0.0, 0.0), h.hardware.powers(), 1e-9)
+    }
+
+    @Test
     fun invalidHeadingNeverRotatesTheSticks() {
         val h = Harness(heading = Math.PI / 2)
         h.input = TeleopInput(1.0, 0.0, 0.0)
