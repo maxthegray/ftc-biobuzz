@@ -60,11 +60,10 @@ public final class Constants {
 
     /**
      * The battery voltage {@link #foresightConfig} is expressed at: every follower power
-     * is scaled by NOMINAL_VOLTS / battery volts. 9.5 V is the battery under load in the
-     * runs where the current sensorbot tuning behaved (2026-10-22 logs). Set it to 12.0
-     * before re-running AutoTune, which drives through the same compensation.
+     * is scaled by NOMINAL_VOLTS / battery volts. AutoTune drives through the same
+     * compensation, so change it only together with a re-tune.
      */
-    public static final double NOMINAL_VOLTS = 9.5;
+    public static final double NOMINAL_VOLTS = 12.0;
 
     public static final MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
         c.frontLeftName.set(RobotConfig.Drive.FRONT_LEFT_MOTOR);
