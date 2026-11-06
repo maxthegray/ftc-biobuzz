@@ -306,7 +306,7 @@ drive.pose / drive.velocity / drive.atPose(target) / drive.toggleFieldCentric()
    confirmed; teleop takes it once, same alliance, at most 60 s old. Every
    match auto ends at `PARK_RED` so the fallback is close. Field-centric
    forward is `alliance.mirror(0.0)` (away from the alliance wall), and
-   Create+Triangle resets heading to it.
+   Triangle resets heading to it.
 8. **Shutdown.** `Robot.stop()` stops every subsystem first, then runs the
    crash-report callback, clears Ivy without end handlers (so cleanup cannot
    re-energize hardware), closes the recorder (the last logged pose is the

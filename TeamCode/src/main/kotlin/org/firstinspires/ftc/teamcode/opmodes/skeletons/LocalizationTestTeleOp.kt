@@ -22,11 +22,11 @@ import org.firstinspires.ftc.teamcode.subsystems.shortestAngleDelta
 /**
  * Teleop for testing localization consistency over time.
  *
- * Behaves like Drive Only during normal driving (including the Create+Triangle
+ * Behaves like Drive Only during normal driving (including the Triangle
  * heading reset and Create+Circle field-centric chords from [TeleOpBase]), with two
  * extra buttons:
  *
- *  - **Triangle** — Pedro-follows to waypoint A (24" forward by default).
+ *  - **Dpad up** — Pedro-follows to waypoint A (24" forward by default).
  *  - **Cross** — Pedro-follows back to the test origin.
  *
  * Destinations and the path speed cap are companion fields, hidden from Panels
@@ -118,10 +118,9 @@ class LocalizationTestTeleOp : TeleOpBase() {
     private var lastPress: String = "-"
 
     override fun configureTeleop() {
-        // Triangle only when it isn't the Create+Triangle heading-reset chord;
         // Cross only when it isn't the Driver Station's Options+Cross re-bind chord.
-        driver.trigger { driver.held(Button.TRIANGLE) && !driver.held(Button.CREATE) }.onTrue(
-            moveOnPress("Triangle", { "(%.1f, %.1f)".format(waypointAX, waypointAY) }) {
+        driver.button(Button.DPAD_UP).onTrue(
+            moveOnPress("Dpad up", { "(%.1f, %.1f)".format(waypointAX, waypointAY) }) {
                 Pose(waypointAX, waypointAY, Math.toRadians(waypointAHeadingDegrees))
             },
         )

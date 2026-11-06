@@ -25,10 +25,10 @@ import org.firstinspires.ftc.teamcode.subsystems.PoseHandoff
  * Standard controls:
  *  - left stick translate, right stick turn (per [DriveConfig] scaling)
  *  - **R2** — precision mode while held
- *  - **Create + Triangle** — reset heading with the robot squared up facing
- *    away from your alliance wall (Create, not Options: Options+Cross/Circle
- *    are the Driver Station's gamepad re-bind chords)
- *  - **Create + Circle** — toggle field-centric / robot-centric
+ *  - **Triangle** — reset heading with the robot squared up facing away from
+ *    your alliance wall
+ *  - **Create + Circle** — toggle field-centric / robot-centric (Create, not
+ *    Options: Options+Cross/Circle are the Driver Station's re-bind chords)
  *
  * The pose starts where this alliance's auto ended ([PoseHandoff]: healthy
  * localizer, same alliance, at most 60 s old, used once). Otherwise it
@@ -87,7 +87,7 @@ abstract class TeleOpBase : OpModeBase() {
                 poseSource = poseSource,
             ),
         )
-        (driver.button(Button.CREATE) and driver.button(Button.TRIANGLE)).onTrue(
+        driver.button(Button.TRIANGLE).onTrue(
             // Claiming the drive preempts a path or assist: hard-snapping the
             // pose under a live path controller would command a large jerk.
             logged(

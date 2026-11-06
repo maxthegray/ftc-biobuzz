@@ -133,7 +133,7 @@ driver.trigger { driver.r2 > 0.5 }.whileTrue(shooter.spinUp())
 We only use PS5 controllers, so buttons have PS5 names. Bindings lock at
 start. Read sticks directly (`driver.leftStickY` is +up), and buttons with
 `driver.held(Button.X)` / `driver.pressed(Button.X)` (edge since last loop).
-`TeleOpBase` already binds Create+Triangle (heading reset, robot squared up
+`TeleOpBase` already binds Triangle (heading reset, robot squared up
 facing away from your alliance wall), Create+Circle (field-centric) and
 installs stick driving as the drive's default command. It starts at the pose
 this alliance's auto ended at, or assumes the park pose

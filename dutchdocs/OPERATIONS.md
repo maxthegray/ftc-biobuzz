@@ -47,7 +47,7 @@ turn each wheel robot-forward. Fix directions in `pedro/Constants.java`
 In **Drive Only RED** at low stick: forward/back, strafe left/right, turn
 direction. Toggle field-centric (Create+Circle), rotate the robot, confirm
 translation stays field-true; square the robot up facing away from the
-driver, reset heading (Create+Triangle) and confirm stick forward is +x.
+driver, reset heading (Triangle) and confirm stick forward is +x.
 
 **Pose handoff drill.** Teleop starts where this alliance's auto ended, or
 assumes the park pose (16, 106, 90°) and says so.
@@ -60,7 +60,7 @@ assumes the park pose (16, 106, 90°) and says so.
    `TELEOP POSE: assumed park (no healthy auto pose saved)`.
 3. Run Just Path RED, then init Drive Only BLUE: falls back (`auto was RED`).
 4. In Drive Only BLUE, square the robot up facing away from the blue wall and
-   press Create+Triangle: stick forward drives away from the driver (−x).
+   press Triangle: stick forward drives away from the driver (−x).
 
 ## 5. AutoTune (clear carpet, full battery)
 
@@ -86,7 +86,7 @@ chassis in a comment next to pasted values. Foresight and Tests drive through
 
 Re-enable `opmodes/skeletons/LocalizationTestTeleOp.kt` (and add
 `@Configurable` back to the class to tune its targets in Panels). From a clear origin:
-Triangle follows 24" forward, Cross returns; speed is capped at 30% of max velocity
+Dpad up follows 24" forward, Cross returns; speed is capped at 30% of max velocity
 (`pathSpeedFraction`). Press the button again or move a stick to cancel.
 Pressing a button within 0.25 in of its target does nothing; with
 `turnToTargetHeading` the robot turns to the target heading instead.
@@ -188,7 +188,7 @@ Record results in `PROGRESS.md`.
 
 **Driving and turning**
 - [ ] Stick signs, precision trigger, squared input curve, diagonal speed.
-- [ ] Field-centric stays field-true through a full rotation; Create+Triangle resets heading.
+- [ ] Field-centric stays field-true through a full rotation; Triangle resets heading.
 - [ ] Brake mode on stick release matches `DriveConfig.brakeOnTeleop`.
 - [ ] `turnToCommand(90°)` reaches heading within 2°; a blocked turn times out
       and the routine goes on to its next step.

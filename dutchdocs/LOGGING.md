@@ -312,7 +312,7 @@ Three separate levels; passing one says nothing about the next.
 3. **Hardware (manual).** Park the robot at a known field pose, init an
    op-mode, drive one tile forward and turn 90°, stop, pull the log, and
    confirm the 2D field shows the same start, direction and end (see "Verify
-   the axes" above). In Localization Test, press Triangle, move a stick mid-path, and
+   the axes" above). In Localization Test, press dpad up, move a stick mid-path, and
    confirm `commands/events` shows `START … Localization test path`, then
    `INTERRUPT` of it with `START … Driver takeover` at the moment the sticks
    moved, and `Drive teleop` resuming after release.
@@ -330,7 +330,7 @@ Three separate levels; passing one says nothing about the next.
 | Paths refuse to start | `FORESIGHT_TUNED` false, or `ROBOT_CENTRIC_FALLBACK` after a localizer fault |
 | Auton drifted | `follow/translationalErrorIn`: small error means localization; large means following |
 | Sudden pose jump | `pose` and `velocity` around the jump; `Localizer/faulted`, `Localizer/fault` and `LOCALIZER FAULT` events |
-| Field-centric wrong | `TELEOP POSE` event and `Localizer/poseSource`: ASSUMED_PARK means auto handed nothing over; square up facing away from the wall and press Create+Triangle |
+| Field-centric wrong | `TELEOP POSE` event and `Localizer/poseSource`: ASSUMED_PARK means auto handed nothing over; square up facing away from the wall and press Triangle |
 | Driving robot-centric unexpectedly | `LOCALIZER FAULT` event, `Drive/odometryFallback` |
 | Loop rate collapsed | Phase maxima: `writeHardware` usually Pinpoint, `telemetry` Panels, `periodic` season I/O |
 | Tuned config reverted | Registration, public primitive `@JvmField`, config schema |
