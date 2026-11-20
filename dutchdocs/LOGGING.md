@@ -68,6 +68,8 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `hubs/<hub>/currentAmps`, `hubs/<hub>/volts` | double | `<hub>` is `control` or `expansion<address>`: each hub's input current and voltage, read back to back by `Robot.hubPower`, one hub every 50 ms round-robin, logged once at the next sample; a 0 V reading (the hub after stop) is dropped. Counts everything the hub powers; MaxScope's battery analysis uses it. The Control Hub's voltage also feeds `battery` |
 | `Limelight/tags/id`, `tags/txDegrees`, `tags/tyDegrees` | `double[]` | every AprilTag in the latest fresh result (empty when stale) |
 | `Limelight/tags/xInches`, `tags/yInches`, `tags/zInches` | `double[]` | each tag's centre from the Full 3D solve, camera space (+x right, +y down, +z out); NaN without Full 3D |
+| `Limelight/frameAgeMs`, `Limelight/frameIntervalMs` | double | age of the latest frame's image (capture + processing latency + time since it arrived; NaN when stale) and the time between the last two new frames |
+| `Turret/config/<gain>` | double | the `TurretConfig` gains in use (kP, kI, kD, kS, maxTurretDegPerS, maxPower), so a log shows what Panels had set |
 | `events` | string | explicit events with their own timestamps (not sampled); strictly increasing, a same-microsecond event moves 1 µs later |
 | `commands/events` | string | lifecycle records of `logged` commands, own timestamps, strictly increasing (see below) |
 | `commands/active` | string | traced executions open after each record, `#id name` per line, `(suspended)` suffix |

@@ -219,6 +219,7 @@ export function channelOptions(channels) {
       else if (/Rad$/.test(name)) unit = 'rad';
       else if (/In$/.test(name)) unit = 'in';
       else if (/Ms$/.test(name)) unit = 'ms';
+      else if (/Deg$|Degrees$/.test(name)) unit = 'deg';
       else if (/Fps$|Hz$/.test(name)) unit = 'Hz';
       else if (/Tps$/.test(name)) unit = 'ticks/s';
       const componentLabel = component === null ? null

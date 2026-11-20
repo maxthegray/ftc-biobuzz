@@ -35,6 +35,15 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
     var frameNanos = 0L
         private set
 
+    /** How old the latest fresh frame's image is: capture and processing latency plus time since it arrived, ms; NaN when not [fresh]. */
+    var frameAgeMs = Double.NaN
+        private set
+
+    /** Time between the last two new frames, ms; NaN until there are two. */
+    var frameIntervalMs = Double.NaN
+        private set
+
+    private var lastFrameNanos = 0L
     private var targetTxDeg = 0.0
     private var targetTyDeg = 0.0
 
@@ -50,6 +59,11 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
         val result = limelight.latestResult?.takeIf { connected && it.isValid && it.staleness < MAX_AGE_MS }
         fresh = result != null
         frameNanos = result?.controlHubTimeStampNanos ?: 0L
+        if (frameNanos != 0L && frameNanos != lastFrameNanos) {
+            if (lastFrameNanos != 0L) frameIntervalMs = (frameNanos - lastFrameNanos) / 1e6
+            lastFrameNanos = frameNanos
+        }
+        frameAgeMs = result?.let { it.staleness + it.captureLatency + it.targetingLatency } ?: Double.NaN
         tags = result?.fiducialResults?.map {
             TagSighting(it.fiducialId, it.targetXDegrees, it.targetYDegrees, tagCentre(it.targetPoseCameraSpace?.position))
         } ?: emptyList()
@@ -65,6 +79,8 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
 
     override fun logState(log: StateLog) {
         log.put("connected", connected)
+        log.put("frameAgeMs", frameAgeMs)
+        log.put("frameIntervalMs", frameIntervalMs)
         log.put("target/visible", fresh)
         log.put("target/txDegrees", targetTxDeg)
         log.put("target/tyDegrees", targetTyDeg)

@@ -22,7 +22,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
     const title = node('h4', 'graph-title');
     const actions = node('div', 'graph-actions');
     const preset = node('select', 'graph-preset');
-    preset.append(new Option('Preset…', ''), ...['Overview', 'Drive', 'Timing', 'Vision'].map(name => new Option(name, name)));
+    preset.append(new Option('Preset…', ''), ...['Overview', 'Drive', 'Timing', 'Turret', 'Vision'].map(name => new Option(name, name)));
     const focus = node('button', 'text-button graph-focus', 'Expand');
     const remove = node('button', 'text-button graph-remove', '×');
     const legend = node('div', 'chart-legend');
@@ -467,7 +467,8 @@ export function createCharts({seek, saveLayout, onWindow}) {
       Overview: ['battery', 'loop/totalNanos'],
       Drive: ['velocity::0', 'velocity::1', 'velocity::2'],
       Timing: ['loop/totalNanos', 'loop/windowMaxTotalNanos', 'loop/recordNanos'],
-      Vision: ['BallCamera/frame/ageMs', 'BallCamera/frame/processingMs', 'BallCamera/target/horizontalDeg'],
+      Turret: ['Turret/goalTxDeg', 'Turret/power', 'Turret/pTerm', 'Turret/iTerm', 'Turret/dTerm', 'Turret/kSTerm', 'Turret/turnTerm'],
+      Vision: ['Limelight/frameAgeMs', 'Limelight/frameIntervalMs', 'BallCamera/frame/ageMs', 'BallCamera/frame/processingMs', 'BallCamera/target/horizontalDeg'],
     }[preset];
     chart.keys = [];
     for (const key of candidates) {

@@ -15,6 +15,8 @@ import kotlin.math.sign
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Clock
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
+import org.firstinspires.ftc.teamcode.core.logging.AutomaticStateLog
+import org.firstinspires.ftc.teamcode.core.logging.StateLog
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.vision.GoalSighting
 
@@ -39,6 +41,10 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
 
     /** The goal's `tx` while tracking sees it, else NaN. */
     var goalTxDeg: Double = Double.NaN
+        private set
+
+    /** Camera's straight-line distance to the CELL's middle while tracking a centred goal, else NaN. */
+    var goalRangeIn: Double = Double.NaN
         private set
 
     /** The goal's tx points at the CELL's middle, not just the average of its visible tags (see `GoalAim`). */
@@ -86,6 +92,7 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
                 val now = clock.nanos()
                 goalTxDeg = sighting?.txDeg ?: Double.NaN
                 goalCentred = sighting?.centred ?: false
+                goalRangeIn = sighting?.rangeIn ?: Double.NaN
                 power = tracker.update(sighting, frameNanos(), robotTurnRate())
                 pTerm = tracker.pTerm
                 iTerm = tracker.iTerm
@@ -106,6 +113,7 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
         power = 0.0
         goalTxDeg = Double.NaN
         goalCentred = false
+        goalRangeIn = Double.NaN
         onTarget = false
         onTargetSinceNs = null
         pTerm = 0.0
@@ -120,6 +128,17 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
         onTarget -> "on target"
         goalTxDeg.isFinite() -> String.format(Locale.US, "tracking, tx %.1f°", goalTxDeg)
         else -> "no goal"
+    }
+
+    /** The automatic channels, plus the [TurretConfig] gains in use, so a log shows what each run was tuned to. */
+    override fun logState(log: StateLog) {
+        AutomaticStateLog.record(this, log)
+        log.put("config/kP", TurretConfig.kP)
+        log.put("config/kI", TurretConfig.kI)
+        log.put("config/kD", TurretConfig.kD)
+        log.put("config/kS", TurretConfig.kS)
+        log.put("config/maxTurretDegPerS", TurretConfig.maxTurretDegPerS)
+        log.put("config/maxPower", TurretConfig.maxPower)
     }
 
     override fun onCommandFault() = makeSafe()
