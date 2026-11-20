@@ -126,7 +126,7 @@ In `configure()` / `configureTeleop()`, using Ivy commands:
 ```kotlin
 driver.button(Button.CROSS).onTrue(intake.grab())             // schedule on press
 driver.button(Button.L1).whileTrue(intake.eject())            // cancel on release
-driver.trigger { driver.r2 > 0.5 }.whileTrue(shooter.spinUp())
+driver.trigger { driver.r2 > 0.5 }.whileTrue(shooter.forDistance { turret.goalDistanceIn })
 (driver.button(Button.CREATE) and driver.button(Button.TRIANGLE)).onTrue(instant { … })
 ```
 
@@ -284,8 +284,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
     `blockerTravelMs`;
   - `reverse()` runs the motors backwards with the blocker closed.
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
-- Neither is registered in any op-mode yet: the sensorbot has no such
-  hardware, and `init` fails on a missing device.
+- Match RED / Match BLUE register them; `init` fails on a missing device.
 - `ballStaged` is null until a ball sensor is fitted.
 
 **Turret tracks with the camera** (`TurretSubsystem.kt`):
@@ -304,8 +303,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   aim when the tags are out of view, and no travel limits. Don't spin the
   robot further than the turret can travel while it tracks.
 
-**Shooter: flywheel and hood** (`ShooterSubsystem.kt`), not registered in any
-op-mode yet:
+**Shooter: flywheel and hood** (`ShooterSubsystem.kt`):
 - Hardware names are in `RobotConfig.Shooter`: flywheel `shooter_motor`
   (a list, so a second motor is one more name; goBILDA 6000 rpm, 28 ticks
   per revolution, gear ratio placeholder 1.0) and the hood servo `hoodServo`
@@ -327,6 +325,16 @@ op-mode yet:
 - `forDistance { distanceIn }` is `spin` at `ShotModel.shotFor` of the goal
   distance (logged as "Shooter for distance"). `readyToFire(shooter, turret)`
   is `atSpeed && turret.onTarget`: the gate for feeding a shot.
+
+**Match RED / Match BLUE** (`opmodes/MatchTeleOp.kt`) drive on gamepad1 as in
+`TeleOpBase`; the turret tracks our alliance's goal. Operator (gamepad2):
+
+| Control | Action |
+|---|---|
+| R1 (hold) | collect: intake and transfer staging |
+| L1 (hold) | eject: intake and transfer reversed |
+| Triangle | toggle flywheel pre-spin for the goal distance |
+| R2 (hold) | shoot: spin for the goal distance, feed once `readyToFire` |
 
 There is no generic mechanism base class. Build each lift/arm/turret as a
 plain `SubsystemBase` using the SDK's `DcMotorEx` and `Servo` directly. Unit
