@@ -84,6 +84,19 @@ object RobotConfig {
 
         /** The lens's line of sight above horizontal: the camera's back face is 50° from horizontal, so 90° − 50°. */
         const val CAMERA_PITCH_UP_DEG = 40.0
+
+        /**
+         * Motor port whose encoder input reads the turret's shaft encoder, by
+         * that motor's hardware-map name; null until the encoder is fitted
+         * (then nothing knows the turret's angle and tags never fix the pose).
+         */
+        val ENCODER: String? = null
+
+        /** Encoder ticks per turret revolution; placeholder until the encoder and its gearing are known. */
+        const val ENCODER_TICKS_PER_TURRET_REV = 8192.0
+
+        /** True when the encoder counts down while the turret turns counterclockwise. */
+        const val ENCODER_REVERSED = false
     }
 
     /** BIOBUZZ period lengths and milestones measured from teleop start. */

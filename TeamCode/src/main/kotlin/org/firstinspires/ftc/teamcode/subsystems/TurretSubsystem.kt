@@ -4,6 +4,7 @@ import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.commands.Commands.infinite
 import com.qualcomm.robotcore.hardware.CRServo
+import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.DcMotorSimple
 import com.qualcomm.robotcore.hardware.HardwareMap
 import java.util.Locale
@@ -26,15 +27,38 @@ import org.firstinspires.ftc.teamcode.vision.GoalSighting
  * The Limelight rides on the turret, so a goal's `tx` is the aim error.
  *
  * [track] locks onto the goal while the camera sees it ([TurretTracker]) and
- * stops the turret when it doesn't. There is no encoder yet, so nothing knows
- * the turret's angle: no odometry aim, and no travel limits. Until there is,
- * don't spin the robot further than the turret can travel while it tracks.
+ * stops the turret when it doesn't. [angleRad] comes from the shaft encoder
+ * on the motor port [encoderName] (null until it is fitted); it is used only
+ * for the teleop tag pose fix, so there is still no odometry aim and no
+ * travel limits: don't spin the robot further than the turret can travel
+ * while it tracks.
  */
-class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("Turret") {
+class TurretSubsystem(
+    private val clock: Clock = Clock.SYSTEM,
+    private val encoderName: String? = RobotConfig.Turret.ENCODER,
+    private val encoderReversed: Boolean = RobotConfig.Turret.ENCODER_REVERSED,
+) : SubsystemBase("Turret") {
 
     private var servos: List<CRServo> = emptyList()
     private val tracker = TurretTracker()
     private var onTargetSinceNs: Long? = null
+
+    private var encoder: DcMotorEx? = null
+    private var zeroTicks: Int? = null
+    private var stillAtRad = 0.0
+    private var stillSinceNs = 0L
+
+    /**
+     * Turret angle, radians CCW from the robot's front: zero is where the
+     * turret faced at INIT, so it must start every match facing forward.
+     * Null without an encoder.
+     */
+    var angleRad: Double? = null
+        private set
+
+    /** How long [angleRad] has stayed within 0.5° of where it last moved to, ms; 0 without an encoder. */
+    var stillForMs: Double = 0.0
+        private set
 
     var power: Double = 0.0
         private set
@@ -77,6 +101,24 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
                 direction = if (name in REVERSED) DcMotorSimple.Direction.REVERSE else DcMotorSimple.Direction.FORWARD
             }
         }
+        encoder = encoderName?.let { hardwareMap.get(DcMotorEx::class.java, it) }
+        zeroTicks = null
+        angleRad = null
+        stillForMs = 0.0
+    }
+
+    override fun periodic() {
+        val ticks = encoder?.currentPosition ?: return
+        val zero = zeroTicks ?: ticks.also { zeroTicks = it }
+        val sign = if (encoderReversed) -1.0 else 1.0
+        val angle = sign * (ticks - zero) * 2 * PI / RobotConfig.Turret.ENCODER_TICKS_PER_TURRET_REV
+        val now = clock.nanos()
+        if (angleRad == null || abs(angle - stillAtRad) >= STILL_RAD) {
+            stillAtRad = angle
+            stillSinceNs = now
+        }
+        angleRad = angle
+        stillForMs = (now - stillSinceNs) / 1e6
     }
 
     override fun writeHardware() {
@@ -157,6 +199,8 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
     companion object {
         /** Servo names whose positive power turns the turret clockwise. */
         private val REVERSED = emptySet<String>()
+
+        private val STILL_RAD = Math.toRadians(0.5)
 
         /**
          * The angle to command for [target] (radians, CCW from the robot's

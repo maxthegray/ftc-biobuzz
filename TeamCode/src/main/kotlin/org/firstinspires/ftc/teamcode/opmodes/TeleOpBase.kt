@@ -56,6 +56,10 @@ abstract class TeleOpBase : OpModeBase() {
     protected lateinit var localizer: LocalizerSubsystem
         private set
 
+    /** The driver's Triangle heading reset ran this run: the robot was squared up, so an assumed pose is confirmed. */
+    protected var headingReset = false
+        private set
+
     final override fun configure() {
         val follower = Constants.create(hardwareMap) { robot.hubPower.batteryVolts }
         drive = robot.register(MecanumDriveSubsystem(follower))
@@ -92,7 +96,10 @@ abstract class TeleOpBase : OpModeBase() {
             // pose under a live path controller would command a large jerk.
             logged(
                 "Reset heading",
-                instant { localizer.setPose(drive.pose.withHeading(alliance.mirror(0.0))) }.requiring(drive),
+                instant {
+                    localizer.setPose(drive.pose.withHeading(alliance.mirror(0.0)))
+                    headingReset = true
+                }.requiring(drive),
             ),
         )
         (driver.button(Button.CREATE) and driver.button(Button.CIRCLE)).onTrue(

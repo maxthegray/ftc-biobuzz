@@ -299,9 +299,12 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   feedforward); tune them in Panels with **Turret Tuning** (bench, camera and
   servos only), then **Turret Test** (driving). Each term is public state
   (`pTerm`, `iTerm`, `dTerm`, `turnTerm`, `kSTerm`), so it is logged.
-- There is no encoder yet, so nothing knows the turret's angle: no odometry
-  aim when the tags are out of view, and no travel limits. Don't spin the
-  robot further than the turret can travel while it tracks.
+- `angleRad` (CCW from the robot's front, zero where the turret faced at
+  INIT) and `stillForMs` come from a shaft encoder read on the motor port
+  named `RobotConfig.Turret.ENCODER`. That is null until the encoder is
+  fitted, so `angleRad` is null. Only the tag pose fix uses it: there is no
+  odometry aim when the tags are out of view and no travel limits yet. Don't
+  spin the robot further than the turret can travel while it tracks.
 
 **Shooter: flywheel and hood** (`ShooterSubsystem.kt`):
 - Hardware names are in `RobotConfig.Shooter`: flywheel `shooter_motor`
@@ -338,6 +341,12 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 
 The newest command wins: R1, L1 or Triangle during R2 cancels the shot, so press R2 again afterwards.
 
+The driver's **Square** fixes the pose's x/y from the tags (see
+[Vision](#vision)) within 2 s: two blips on a fix, one when it gives up, and
+the Match telemetry's `pose fix` line says why not. On an assumed park pose
+Square says "press Triangle first"; after the driver squares up and presses
+Triangle, one automatic fix runs until it lands.
+
 There is no generic mechanism base class. Build each lift/arm/turret as a
 plain `SubsystemBase` using the SDK's `DcMotorEx` and `Servo` directly. Unit
 tests put fake devices (`MotorProbe`, `ServoProbe`, `CRServoProbe` in `test/…/core/sim/`)
@@ -366,6 +375,16 @@ decides where to aim:
 - **No goal in view:** aim at our HIVE's pivot from the odometry pose
   (`GoalAim.pivotBearingRad`). Both CELLs are near it, so whichever is raised
   comes into view. Never shoot without a goal.
+
+- **Tag pose fix** (`vision/TagFix.kt`, teleop only): a centred goal's row
+  middle (`GoalSighting.middle`) is a known field point
+  (`TagFix.rowMiddle(cell)`, from the manual geometry until #102 measures
+  it), so the camera mount, the turret encoder angle and the Pinpoint
+  heading give the robot's x/y. `GoalAim.goals` lists every CELL in view,
+  both alliances. A fix needs the turret angle, a still robot (< 2 in/s,
+  < 10°/s) and turret (300 ms), CELLs at the raised height (within 4 in)
+  and within 120 in, and agreeing positions (within 3 in); it takes their
+  median. Heading is never changed.
 
 That is all of it on purpose. The earlier HIVE estimator (3D goal from tag
 rotations, raised/lowered voting, held goals, latency compensation) and the USB

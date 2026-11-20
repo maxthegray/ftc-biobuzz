@@ -157,7 +157,7 @@ Configure over a laptop USB connection at `http://limelight.local:5801`
 | Standard | Marker Size | **82.55 mm** (3.25 in black square, manual §9.9) |
 | Standard | ID Filter | `30,31,…,45` |
 | Advanced | Full 3D | **On** (tag positions find the CELL's middle; without it the turret aims at the plain average of the visible tags) |
-| Advanced | Camera pose in robot space / field map | Leave unset; tags are never used for localization |
+| Advanced | Camera pose in robot space / field map | Leave unset; the teleop tag fix uses its own mount numbers in `RobotConfig.Turret` |
 
 Download the pipeline file from the web interface after tuning and commit it.
 
@@ -191,7 +191,7 @@ stops, dpad turns it by hand while stopped. Each term of the output is logged
 with **Turret Test**.
 
 The Diagnostics OpMode **Turret Test** drives normally and runs the turret.
-There is no turret encoder yet, so nothing stops it at its travel limits:
+Nothing stops it at its travel limits yet (the encoder isn't used for that):
 keep a hand near the robot and don't spin it more than the turret can follow.
 Gains are in `TurretConfig` (Panels); copy tuned values into the code.
 
@@ -207,6 +207,37 @@ Gains are in `TurretConfig` (Panels); copy tuned values into the code.
    **Square** stops tracking.
 5. **Turning:** rotate the robot slowly, then faster, while tracking. If `tx`
    lags the turn's direction, lower `maxTurretDegPerS`; if it leads, raise it.
+
+### Turret encoder (placeholder)
+
+The shaft encoder plugs into a motor port's encoder input. In
+`RobotConfig.Turret` set `ENCODER` to that port's motor name (null until it
+is fitted: no turret angle, and the tag fix answers "no turret angle"),
+`ENCODER_TICKS_PER_TURRET_REV` to ticks per turret turn (8192 is a
+placeholder; include the gearing) and `ENCODER_REVERSED` if `Turret/angleRad`
+falls while the turret turns counterclockwise. Zero is where the turret
+faces at INIT, so **the turret must face the robot's front at every INIT**.
+Check: turn the turret a quarter turn by hand, `Turret/angleRad` reads about
+1.57.
+
+### Tag pose fix at the robot (#113)
+
+At a field with a real HIVE, a CELL raised:
+
+1. Put the robot on a tape-measured spot that isn't the park pose, init
+   Match with no auto before it (Health says POSE ASSUMED AT PARK) and start.
+   With raised tags in view nothing fixes on its own, and Square shows
+   `press Triangle first`.
+2. Square the robot up facing away from the wall and press Triangle: within
+   a second or so the automatic fix lands, the pose reads within ~2 in of the
+   tape spot and Health says `x/y from tags`.
+3. Drive, shove the robot sideways a few times, stop with raised tags in
+   view, press Square: the pose comes back within ~2 in.
+4. Square while driving or while the turret turns: `robot moving` /
+   `turret moving`, no fix.
+5. Tip the HIVE; Square where only the lowered or tipping CELL shows: no fix.
+
+Then pull the logs: each fix is a `POSE FIX x=… y=… from=<cells>` event.
 
 ## 10. Shot Test (collecting shot data)
 

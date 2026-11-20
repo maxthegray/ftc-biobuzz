@@ -23,12 +23,14 @@ data class CameraPoint(val x: Double, val y: Double, val z: Double) {
         return RobotConfig.Turret.LENS_HEIGHT_IN + z * sin(pitch) - y * cos(pitch)
     }
 
-    /** Horizontal distance from the turret's rotation axis, for the same mount. */
-    val distanceFromTurretIn: Double get() {
+    /** Horizontal distance ahead of the turret's rotation axis, along the turret's front (the point is [x] to its right). */
+    val forwardOfTurretIn: Double get() {
         val pitch = Math.toRadians(RobotConfig.Turret.CAMERA_PITCH_UP_DEG)
-        val forward = z * cos(pitch) + y * sin(pitch) + RobotConfig.Turret.LENS_FORWARD_OF_AXIS_IN
-        return hypot(forward, x)
+        return z * cos(pitch) + y * sin(pitch) + RobotConfig.Turret.LENS_FORWARD_OF_AXIS_IN
     }
+
+    /** Horizontal distance from the turret's rotation axis, for the same mount. */
+    val distanceFromTurretIn: Double get() = hypot(forwardOfTurretIn, x)
 }
 
 /**
@@ -42,9 +44,10 @@ data class TagSighting(val id: Int, val txDeg: Double, val tyDeg: Double, val ce
  * The raised CELL as the camera sees it. [centred]: tx/ty point at the middle
  * of the CELL's tag row, whichever of its tags are visible; [distanceIn] is
  * that point's horizontal distance from the turret axis (the shot model's
- * input) and [heightIn] its height above the tiles (a check on the camera
- * mount: it should match the tape-measured tag height). Otherwise tx/ty are
- * the plain average of the visible tags and both are null.
+ * input), [heightIn] its height above the tiles (a check on the camera
+ * mount: it should match the tape-measured tag height) and [middle] the row
+ * middle itself in camera space (the tag pose fix's input). Otherwise tx/ty
+ * are the plain average of the visible tags and all three are null.
  */
 data class GoalSighting(
     val tagIds: List<Int>,
@@ -53,7 +56,19 @@ data class GoalSighting(
     val centred: Boolean = false,
     val distanceIn: Double? = null,
     val heightIn: Double? = null,
+    val middle: CameraPoint? = null,
 )
+
+/**
+ * The four CELLs and their tag IDs (manual §9.6, Figure 9-16). [far] is the
+ * CELL on the side away from the audience.
+ */
+enum class Cell(val alliance: Alliance, val far: Boolean, val ids: IntRange) {
+    RED_FAR(Alliance.RED, true, 30..33),
+    RED_AUDIENCE(Alliance.RED, false, 34..37),
+    BLUE_AUDIENCE(Alliance.BLUE, false, 38..41),
+    BLUE_FAR(Alliance.BLUE, true, 42..45),
+}
 
 /**
  * Where the turret aims. Each alliance has one HIVE with two CELLs; the HIVE
@@ -66,16 +81,10 @@ data class GoalSighting(
  *    odometry pose. Both CELLs are within ~16 in. of it, so whichever is
  *    raised comes into view.
  *
- * Tag IDs (manual §9.6, Figure 9-16): RED 30–33 far CELL, 34–37 audience CELL;
- * BLUE 38–41 audience CELL, 42–45 far CELL. The full HIVE estimator (3D goal,
- * HIVE state) is at git tag `vision-full`.
+ * Tag IDs are in [Cell]. The full HIVE estimator (3D goal, HIVE state) is at
+ * git tag `vision-full`.
  */
 object GoalAim {
-
-    private val CELL_TAG_IDS = mapOf(
-        Alliance.RED to listOf(30..33, 34..37),
-        Alliance.BLUE to listOf(38..41, 42..45),
-    )
 
     /**
      * Tag centres along the row from its middle, inches, in ID order within a
@@ -93,11 +102,14 @@ object GoalAim {
     private const val HIVE_OFFSET_FROM_CENTRE_IN = 12.75
 
     fun goal(alliance: Alliance, tags: List<TagSighting>): GoalSighting? =
-        CELL_TAG_IDS.getValue(alliance)
-            .map { ids -> tags.filter { it.id in ids } }
-            .filter { it.isNotEmpty() }
-            .map(::cellSighting)
-            .maxByOrNull { it.tyDeg }
+        goals(tags).filter { it.first.alliance == alliance }.map { it.second }.maxByOrNull { it.tyDeg }
+
+    /** Every CELL of either alliance with tags in view, in [Cell] order, each as [goal] would see it. */
+    fun goals(tags: List<TagSighting>): List<Pair<Cell, GoalSighting>> =
+        Cell.entries
+            .map { cell -> cell to tags.filter { it.id in cell.ids } }
+            .filter { it.second.isNotEmpty() }
+            .map { (cell, seen) -> cell to cellSighting(seen) }
 
     /** [alliance]'s HIVE pivot in Pedro field inches. */
     fun pivot(alliance: Alliance): Pose {
@@ -160,6 +172,7 @@ object GoalAim {
             centred = true,
             distanceIn = middle.distanceFromTurretIn,
             heightIn = middle.heightIn,
+            middle = middle,
         )
     }
 }

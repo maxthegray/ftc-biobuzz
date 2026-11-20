@@ -21,7 +21,7 @@ Layout (flat on purpose; don't add one-file folders):
 
 - `subsystems/`: every mechanism, season or not (drive, localizer, Limelight,
   intake, transfer, shooter, turret).
-- `vision/`: season vision logic (`GoalAim`: which tags are the goal, pivot fallback).
+- `vision/`: season vision logic (`GoalAim`: which tags are the goal, pivot fallback; `TagFix`: teleop x/y from tags).
 - `opmodes/`: teleop and autos, plus `diagnostics/` and `skeletons/`.
 - `core/`: the framework students don't touch (`Robot`, `OpModeBase`,
   `SubsystemBase`, `GamepadEx`, `Alliance`) and
@@ -375,7 +375,14 @@ implements the fault policy in lifecycle rule 5.
   With no goal in view the turret aims at the HIVE pivot from odometry; never
   shoot without a goal. No HIVE state or stored sightings: the full estimator
   is at git tag `vision-full`; don't rebuild it unless asked.
-- **Tags are never used for localization.**
+- **Tags fix x/y only in teleop** (`vision/TagFix`): on the driver's Square,
+  or once on its own after Triangle when the pose is an assumed park (both
+  wait for that Triangle, since the fix trusts the heading). It uses the
+  CELL's fitted row middle (`GoalSighting.middle`, never single tags or tag
+  rotations) and the turret encoder's angle, so it reports "no turret angle"
+  while `RobotConfig.Turret.ENCODER` is null. Only a still robot and turret,
+  raised-height CELLs within 120 in, positions agreeing within 3 in. Never in
+  auto, never continuous; heading stays on the Pinpoint.
 
 ## When the user asks you to add a subsystem
 
