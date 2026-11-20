@@ -65,7 +65,10 @@ class AutomaticStateLogTest {
             setOf("config/kP", "config/kI", "config/kD", "config/kS", "config/maxTurretDegPerS", "config/maxPower"),
             turret.values.keys.filter { it.startsWith("config/") }.toSet(),
         )
-        assertEquals(mapOf("configured" to false), shooter.values)
+        assertEquals(
+            mapOf("targetRpm" to 0.0, "rpm" to 0.0, "power" to 0.0, "hood" to Double.NaN, "atSpeed" to false),
+            shooter.values,
+        )
     }
 
     @After

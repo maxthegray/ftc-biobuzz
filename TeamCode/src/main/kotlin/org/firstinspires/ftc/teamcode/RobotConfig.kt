@@ -45,13 +45,33 @@ object RobotConfig {
     }
 
     /**
+     * Flywheel motor(s) spun together, and the hood servo that sets the shot's
+     * launch angle. Encoder ticks and gearing turn the first motor's velocity
+     * into flywheel RPM.
+     */
+    object Shooter {
+        val MOTORS = listOf("shooter_motor")
+        const val HOOD_SERVO = "hoodServo"
+
+        /** goBILDA 6000 rpm motor: encoder ticks per motor output revolution. */
+        const val TICKS_PER_MOTOR_REV = 28.0
+
+        /** Flywheel revolutions per motor revolution; placeholder until the gearing is built. */
+        const val FLYWHEEL_REVS_PER_MOTOR_REV = 1.0
+
+        /** Hood servo positions at its two ends of travel, from the Shooter Test. */
+        const val HOOD_MIN = 0.0
+        const val HOOD_MAX = 0.3
+    }
+
+    /**
      * Turret servos in continuous-rotation mode, all on the turret gear at one
      * power; add a name when a second is fitted. Plus where the turret and its
      * Limelight sit, from the competition robot CAD (2026-11-20); check them
      * on the built robot with a tape measure.
      */
     object Turret {
-        val SERVOS = listOf("turretServo")
+        val SERVOS = listOf("turretLeft", "turretRight")
 
         /** Turret rotation axis forward of the robot's centre (26 mm). */
         const val AXIS_FORWARD_IN = 26.0 / 25.4

@@ -1,0 +1,185 @@
+package org.firstinspires.ftc.teamcode.subsystems
+
+import com.pedropathing.ivy.Scheduler
+import org.firstinspires.ftc.teamcode.RobotConfig
+import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
+import org.firstinspires.ftc.teamcode.core.sim.FakeClock
+import org.firstinspires.ftc.teamcode.core.sim.FakeHardwareMap
+import org.firstinspires.ftc.teamcode.core.sim.MotorProbe
+import org.firstinspires.ftc.teamcode.core.sim.ServoProbe
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class ShooterSubsystemTest {
+    private val savedConfig = ConfigSnapshot(ShooterConfig)
+    private val clock = FakeClock()
+    private val motors = RobotConfig.Shooter.MOTORS.map { MotorProbe() }
+    private val hoodServo = ServoProbe()
+    private var volts = 12.0
+    private val shooter = ShooterSubsystem(clock) { volts }
+
+    @Before
+    fun setUp() {
+        Scheduler.reset()
+        val hardwareMap = FakeHardwareMap()
+        RobotConfig.Shooter.MOTORS.forEachIndexed { i, name -> hardwareMap.put(name, motors[i].device) }
+        hardwareMap.put(RobotConfig.Shooter.HOOD_SERVO, hoodServo.device)
+        shooter.init(hardwareMap)
+    }
+
+    @After
+    fun tearDown() {
+        Scheduler.reset()
+        savedConfig.restore()
+    }
+
+    private fun setRpm(rpm: Double) {
+        val ticksPerSecond = rpm / 60.0 * RobotConfig.Shooter.TICKS_PER_MOTOR_REV / RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
+        motors.forEach { it.velocity = ticksPerSecond }
+    }
+
+    private fun tick(ms: Double = 20.0) {
+        clock.advanceMs(ms)
+        shooter.periodic()
+        Scheduler.execute()
+        shooter.writeHardware()
+    }
+
+    private fun spin(shot: () -> Shot?) = Scheduler.schedule(shooter.spin(shot))
+
+    @Test
+    fun idleByDefault() {
+        Scheduler.schedule(shooter.defaultCommand!!)
+        tick()
+        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, shooter.targetRpm, 0.0)
+    }
+
+    @Test
+    fun feedforwardPlusProportional() {
+        setRpm(2900.0)
+        spin { Shot(3000.0, 0.2) }
+        tick()
+        val expected = ShooterConfig.kV * 3000.0 + ShooterConfig.kS + ShooterConfig.kP * 100.0
+        assertEquals(0.55, expected, 1e-9)
+        motors.forEach { assertEquals(expected, it.power, 1e-9) }
+        assertEquals(2900.0, shooter.rpm, 1e-6)
+        assertEquals(3000.0, shooter.targetRpm, 0.0)
+        assertEquals(0.2, hoodServo.position, 0.0)
+        assertEquals(0.2, shooter.hood, 0.0)
+    }
+
+    @Test
+    fun voltageCompensated() {
+        ShooterConfig.kS = 0.02
+        setRpm(2900.0)
+        volts = 10.0
+        spin { Shot(3000.0, 0.2) }
+        tick()
+        val feedforward = (ShooterConfig.kV * 3000.0 + ShooterConfig.kS) * 12.0 / 10.0
+        motors.forEach { assertEquals(feedforward + ShooterConfig.kP * 100.0, it.power, 1e-9) }
+
+        volts = Double.NaN
+        tick()
+        motors.forEach { assertEquals(ShooterConfig.kV * 3000.0 + ShooterConfig.kS + ShooterConfig.kP * 100.0, it.power, 1e-9) }
+    }
+
+    @Test
+    fun powerIsClampedToForwardOnly() {
+        setRpm(6000.0)
+        spin { Shot(1000.0, 0.1) }
+        tick()
+        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+
+        setRpm(0.0)
+        spin { Shot(6000.0, 0.1) }
+        tick()
+        motors.forEach { assertEquals(1.0, it.power, 0.0) }
+
+        spin { Shot(0.0, 0.1) }
+        setRpm(500.0)
+        tick()
+        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, shooter.targetRpm, 0.0)
+    }
+
+    @Test
+    fun nullShotHoldsTheLastTarget() {
+        var shot: Shot? = Shot(2500.0, 0.25)
+        spin { shot }
+        tick()
+        shot = null
+        tick()
+        assertEquals(2500.0, shooter.targetRpm, 0.0)
+        assertEquals(0.25, hoodServo.position, 0.0)
+    }
+
+    @Test
+    fun noShotEverUsesTheDefaults() {
+        spin { null }
+        tick()
+        assertEquals(ShooterConfig.defaultRpm, shooter.targetRpm, 0.0)
+        assertEquals(ShooterConfig.defaultHood, hoodServo.position, 0.0)
+    }
+
+    @Test
+    fun hoodIsClampedToItsRange() {
+        spin { Shot(3000.0, 0.9) }
+        tick()
+        assertEquals(RobotConfig.Shooter.HOOD_MAX, hoodServo.position, 0.0)
+        spin { Shot(3000.0, -0.5) }
+        tick()
+        assertEquals(RobotConfig.Shooter.HOOD_MIN, hoodServo.position, 0.0)
+    }
+
+    @Test
+    fun theHoodStaysPutWhenSpinEnds() {
+        val command = shooter.spin { Shot(3000.0, 0.2) }
+        Scheduler.schedule(command)
+        tick()
+        Scheduler.cancel(command)
+        shooter.writeHardware()
+        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, shooter.targetRpm, 0.0)
+        assertEquals(0.2, hoodServo.position, 0.0)
+    }
+
+    @Test
+    fun atSpeedNeedsToStayInsideTheBand() {
+        setRpm(3000.0 - ShooterConfig.atSpeedRpm)
+        spin { Shot(3000.0, 0.2) }
+        tick(0.0)
+        tick(0.0)
+        tick(ShooterConfig.atSpeedMs - 1.0)
+        assertFalse(shooter.atSpeed)
+        tick(1.0)
+        assertTrue(shooter.atSpeed)
+
+        setRpm(3000.0 - ShooterConfig.atSpeedRpm - 1.0)
+        tick()
+        assertFalse(shooter.atSpeed)
+        setRpm(3000.0)
+        tick(0.0)
+        assertFalse(shooter.atSpeed)
+    }
+
+    @Test
+    fun faultsAndStopCutPower() {
+        spin { Shot(3000.0, 0.2) }
+        tick()
+        shooter.onCommandFault()
+        shooter.writeHardware()
+        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, shooter.targetRpm, 0.0)
+
+        Scheduler.reset()
+        spin { Shot(3000.0, 0.2) }
+        tick()
+        shooter.stop()
+        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+    }
+}

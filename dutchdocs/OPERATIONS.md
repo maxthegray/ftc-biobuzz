@@ -139,6 +139,11 @@ At 40° the camera sees the raised CELL's tags from about 2 ft to 8–9 ft
 (up to ~10 ft at the frame edge). Tape-measure all four on the built robot
 and correct the constants if they differ.
 
+**Shooter and turret devices** (Driver Station configuration names, in
+`RobotConfig`): flywheel motor `shooter_motor`, hood servo `hoodServo`
+(rename the configuration's old `servo`), turret servos `turretLeft` and
+`turretRight` (continuous rotation).
+
 ### Limelight pipeline (web interface)
 
 Configure over a laptop USB connection at `http://limelight.local:5801`

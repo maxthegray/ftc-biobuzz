@@ -304,13 +304,26 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   aim when the tags are out of view, and no travel limits. Don't spin the
   robot further than the turret can travel while it tracks.
 
-**Shooter is still an unconfigured skeleton**; its `init` fails explicitly.
-It will accept target RPM from `ShotModel.rpmForDistance` (in
-`ShooterSubsystem.kt`), a distance-to-speed function still to be fitted from
-shots at measured distances (it returns null until then). Once CAD defines
-its motors: resolve them with `hardwareMap.get` in `init`, add logged Ivy
-command factories requiring the subsystem, implement reads/writes and
-fault/stop cleanup, then register in `configure()`.
+**Shooter: flywheel and hood** (`ShooterSubsystem.kt`), not registered in any
+op-mode yet:
+- Hardware names are in `RobotConfig.Shooter`: flywheel `shooter_motor`
+  (a list, so a second motor is one more name; goBILDA 6000 rpm, 28 ticks
+  per revolution, gear ratio placeholder 1.0) and the hood servo `hoodServo`
+  (position `HOOD_MIN` 0.0 to `HOOD_MAX` 0.3).
+- `spin { shot }` takes a `Shot(rpm, hood)` every tick and runs until
+  interrupted. A `null` shot keeps the previous target; with none ever, it uses
+  `ShooterConfig.defaultRpm` / `defaultHood`. The hood is clamped to its range
+  and stays where it was when `spin` ends. The default command is idle (power 0).
+- The flywheel is open-loop plus P: `(kV * rpm + kS) * nominalVolts / battery
+  + kP * error`, forward power only (it coasts down). A NaN battery reading
+  falls back to uncompensated. `atSpeed` is true once the measured RPM has
+  stayed within `atSpeedRpm` of the target for `atSpeedMs`: wait for it before
+  feeding. `kV`, `kS`, `kP` are placeholders to tune in Panels.
+- `ShotModel.shotFor(distanceIn)` interpolates linearly over
+  `ShotModel.table` (`ShotPoint(distanceIn, rpm, hood)`, any order). The input
+  is `GoalSighting.distanceIn`. The table is empty until shots at measured
+  distances are recorded; outside it, or with no distance, the answer is null,
+  so `spin` keeps the last valid shot.
 
 There is no generic mechanism base class. Build each lift/arm/turret as a
 plain `SubsystemBase` using the SDK's `DcMotorEx` and `Servo` directly. Unit
