@@ -4,8 +4,8 @@ import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitUntil
-import com.pedropathing.ivy.groups.Groups.parallel
 import com.pedropathing.ivy.groups.Groups.loop
+import com.pedropathing.ivy.groups.Groups.parallel
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.pedropathing.math.Pose
@@ -36,16 +36,19 @@ import org.firstinspires.ftc.teamcode.vision.TagFix
  * the turret tracks our alliance's goal. Operator (gamepad2):
  *  - **R1** (hold): collect, intake and transfer staging.
  *  - **L1** (hold): eject, intake and transfer reversed.
- *  - **Triangle**: pre-spin the flywheel for the goal distance, press again to stop.
+ *  - **Triangle**: pre-spin the flywheel for the goal distance, press again to
+ *    stop. The pre-spin is the operator's intent: it survives R2 and comes
+ *    back when R2 is released.
  *  - **R2** (hold): shoot. Spins for the goal distance and feeds only while the
  *    flywheel is at speed and the turret is on a camera goal; feeding pauses
- *    when that stops being true and resumes when it returns. R1, L1 or Triangle
- *    replace it (newest command wins), so press R2 again afterwards.
+ *    when that stops being true and resumes when it returns. R1 or L1 replace
+ *    it (newest command wins), so press R2 again afterwards.
  *
  * Driver **Square**: fix the pose's x/y from the raised CELLs' tags
  * ([TagFix]) within 2 s; two blips on a fix, one on giving up, and telemetry
- * shows why not. On an assumed park pose it waits for Triangle (squared up);
- * after that Triangle one automatic attempt runs until the first fix.
+ * shows why not. On an assumed park pose it waits for the driver's Triangle
+ * (squared up); after that Triangle one automatic attempt runs until the
+ * first fix.
  */
 @TeleOp(name = "Match RED", group = "Match")
 open class MatchTeleOp : TeleOpBase() {
@@ -56,6 +59,7 @@ open class MatchTeleOp : TeleOpBase() {
     private lateinit var transfer: TransferSubsystem
     private lateinit var intake: IntakeSubsystem
 
+    private var preSpinOn = false
     private var preSpin: Command? = null
 
     private var manualFixUntilNs: Long? = null
@@ -89,22 +93,24 @@ open class MatchTeleOp : TeleOpBase() {
 
         operator.button(Button.R1).whileTrue(parallel(intake.collect(), transfer.stage()))
         operator.button(Button.L1).whileTrue(parallel(intake.eject(), transfer.reverse()))
-        operator.button(Button.TRIANGLE).onTrue(logged("Pre-spin toggle", instant { togglePreSpin() }))
+        operator.button(Button.TRIANGLE).onTrue(logged("Pre-spin toggle", instant { preSpinOn = !preSpinOn; syncPreSpin() }))
         operator.trigger { operator.r2 > 0.5 }.whileTrue(
             parallel(
                 shooter.forDistance { turret.goalDistanceIn },
                 feedWhile({ readyToFire(shooter, turret) }, parallel(transfer.feed(), intake.collect())),
             ),
         )
+        operator.trigger { operator.r2 <= 0.5 }.onTrue(logged("Pre-spin resume", instant { syncPreSpin() }))
     }
 
-    private fun togglePreSpin() {
+    /** Makes the pre-spin match [preSpinOn]. Skipped while R2 holds the shooter; R2's release calls it again. */
+    private fun syncPreSpin() {
+        if (operator.r2 > 0.5) return
         val running = preSpin?.takeIf { Scheduler.isScheduled(it) }
-        if (running != null) {
-            Scheduler.cancel(running)
-            preSpin = null
-        } else {
+        if (preSpinOn && running == null) {
             preSpin = shooter.forDistance { turret.goalDistanceIn }.also { Scheduler.schedule(it) }
+        } else if (!preSpinOn && running != null) {
+            Scheduler.cancel(running)
         }
     }
 
@@ -170,6 +176,7 @@ open class MatchTeleOp : TeleOpBase() {
             put("goal centred", turret.goalCentred)
             put("goal distance in", turret.goalDistanceIn)
             put("onTarget", turret.onTarget)
+            put("pre-spin", preSpinOn)
             put("target rpm", shooter.targetRpm)
             put("actual rpm", shooter.rpm)
             put("readyToFire", readyToFire(shooter, turret))

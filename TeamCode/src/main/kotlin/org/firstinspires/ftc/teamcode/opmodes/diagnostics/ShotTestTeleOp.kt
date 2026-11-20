@@ -61,6 +61,7 @@ class ShotTestTeleOp : TeleOpBase() {
             RobotConfig.Turret.SERVOS.map { Preflight.Requirement(it, CRServo::class.java) } +
             RobotConfig.Shooter.MOTORS.map { Preflight.Requirement(it, DcMotorEx::class.java) } +
             Preflight.Requirement(RobotConfig.Shooter.HOOD_SERVO, Servo::class.java) +
+            listOfNotNull(RobotConfig.Turret.ENCODER).map { Preflight.Requirement(it, DcMotorEx::class.java) } +
             RobotConfig.Transfer.MOTORS.map { Preflight.Requirement(it, DcMotorEx::class.java) } +
             Preflight.Requirement(RobotConfig.Transfer.BLOCKER_SERVO, Servo::class.java) +
             RobotConfig.Intake.MOTORS.map { Preflight.Requirement(it, DcMotorEx::class.java) }

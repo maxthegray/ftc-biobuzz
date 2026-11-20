@@ -376,11 +376,14 @@ implements the fault policy in lifecycle rule 5.
   shoot without a goal. No HIVE state or stored sightings: the full estimator
   is at git tag `vision-full`; don't rebuild it unless asked.
 - **Tags fix x/y only in teleop** (`vision/TagFix`): on the driver's Square,
-  or once on its own after Triangle when the pose is an assumed park (both
-  wait for that Triangle, since the fix trusts the heading). It uses the
+  or once on its own after the driver's Triangle when the pose is an assumed
+  park (both wait for that Triangle, since the fix trusts the heading). It uses the
   CELL's fitted row middle (`GoalSighting.middle`, never single tags or tag
   rotations) and the turret encoder's angle, so it reports "no turret angle"
-  while `RobotConfig.Turret.ENCODER` is null. Only a still robot and turret,
+  while `RobotConfig.Turret.ENCODER` is null. The encoder zero is where the
+  turret faced at INIT, and teleop's INIT is after auto: an auto that turns
+  the turret must hand off the zero as `PoseHandoff` does the pose (not
+  implemented yet). Only a still robot and turret,
   raised-height CELLs within 120 in, positions agreeing within 3 in. Never in
   auto, never continuous; heading stays on the Pinpoint.
 

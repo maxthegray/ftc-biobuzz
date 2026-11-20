@@ -126,7 +126,7 @@ In `configure()` / `configureTeleop()`, using Ivy commands:
 ```kotlin
 driver.button(Button.CROSS).onTrue(intake.grab())             // schedule on press
 driver.button(Button.L1).whileTrue(intake.eject())            // cancel on release
-driver.trigger { driver.r2 > 0.5 }.whileTrue(shooter.forDistance { turret.goalDistanceIn })
+operator.trigger { operator.r2 > 0.5 }.whileTrue(shooter.forDistance { turret.goalDistanceIn })
 (driver.button(Button.CREATE) and driver.button(Button.TRIANGLE)).onTrue(instant { … })
 ```
 
@@ -284,7 +284,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
     `blockerTravelMs`;
   - `reverse()` runs the motors backwards with the blocker closed.
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
-- Match RED / Match BLUE register them; `init` fails on a missing device.
+- Match RED / Match BLUE and Shot Test register them; `init` fails on a missing device.
 - `ballStaged` is null until a ball sensor is fitted.
 
 **Turret tracks with the camera** (`TurretSubsystem.kt`):
@@ -336,10 +336,10 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 |---|---|
 | R1 (hold) | collect: intake and transfer staging |
 | L1 (hold) | eject: intake and transfer reversed |
-| Triangle | toggle flywheel pre-spin for the goal distance |
+| Triangle | toggle flywheel pre-spin for the goal distance (kept through R2, resumes on release; shown as `pre-spin` in telemetry) |
 | R2 (hold) | shoot: spin for the goal distance, feed only while `readyToFire` (pauses and resumes) |
 
-The newest command wins: R1, L1 or Triangle during R2 cancels the shot, so press R2 again afterwards.
+The newest command wins: R1 or L1 during R2 cancels the shot, so press R2 again afterwards.
 
 The driver's **Square** fixes the pose's x/y from the tags (see
 [Vision](#vision)) within 2 s: two blips on a fix, one when it gives up, and

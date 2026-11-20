@@ -4,6 +4,7 @@ import com.pedropathing.ivy.commands.Commands.instant
 import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.CRServo
+import com.qualcomm.robotcore.hardware.DcMotorEx
 import java.util.Locale
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
@@ -35,7 +36,8 @@ class TurretTuningTeleOp : OpModeBase() {
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = listOf(Preflight.Requirement(RobotConfig.Vision.LIMELIGHT, Limelight3A::class.java)) +
-            RobotConfig.Turret.SERVOS.map { Preflight.Requirement(it, CRServo::class.java) }
+            RobotConfig.Turret.SERVOS.map { Preflight.Requirement(it, CRServo::class.java) } +
+            listOfNotNull(RobotConfig.Turret.ENCODER).map { Preflight.Requirement(it, DcMotorEx::class.java) }
 
     override fun configure() {
         limelight = robot.register(LimelightSubsystem())

@@ -177,6 +177,26 @@ class ShooterSubsystemTest {
     }
 
     @Test
+    fun atSpeedDropsInTheTickTheTargetJumps() {
+        var shot = Shot(3000.0, 0.2)
+        setRpm(3000.0)
+        spin { shot }
+        tick(0.0)
+        tick(0.0)
+        tick(ShooterConfig.atSpeedMs)
+        assertTrue(shooter.atSpeed)
+
+        shot = Shot(3000.0 + ShooterConfig.atSpeedRpm - 1.0, 0.2)
+        tick(0.0)
+        assertTrue(shooter.atSpeed)
+
+        shot = Shot(3600.0, 0.2)
+        tick(0.0)
+        assertEquals(3600.0, shooter.targetRpm, 0.0)
+        assertFalse(shooter.atSpeed)
+    }
+
+    @Test
     fun faultsAndStopCutPower() {
         spin { Shot(3000.0, 0.2) }
         tick()

@@ -66,7 +66,7 @@ object RobotConfig {
 
     /**
      * Turret servos in continuous-rotation mode, all on the turret gear at one
-     * power; add a name when a second is fitted. Plus where the turret and its
+     * power. Plus where the turret and its
      * Limelight sit, from the competition robot CAD (2026-11-20); check them
      * on the built robot with a tape measure.
      */

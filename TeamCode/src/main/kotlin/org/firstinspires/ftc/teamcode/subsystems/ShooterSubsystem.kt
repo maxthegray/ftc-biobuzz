@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple
 import com.qualcomm.robotcore.hardware.HardwareMap
 import com.qualcomm.robotcore.hardware.Servo
 import java.util.Locale
+import kotlin.math.abs
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Clock
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
@@ -76,7 +77,7 @@ class ShooterSubsystem(
         val ticksPerSecond = motors.firstOrNull()?.velocity ?: 0.0
         rpm = ticksPerSecond / RobotConfig.Shooter.TICKS_PER_MOTOR_REV * 60.0 * RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
 
-        val inBand = targetRpm > 0.0 && kotlin.math.abs(targetRpm - rpm) <= ShooterConfig.atSpeedRpm
+        val inBand = targetRpm > 0.0 && abs(targetRpm - rpm) <= ShooterConfig.atSpeedRpm
         if (inBand) {
             val since = inBandSinceNs ?: clock.nanos().also { inBandSinceNs = it }
             atSpeed = (clock.nanos() - since) / 1e6 >= ShooterConfig.atSpeedMs
@@ -119,6 +120,10 @@ class ShooterSubsystem(
     private fun idle(): Command = logged("Shooter idle", infinite { makeSafe() }.requiring(this).setEnd { makeSafe() })
 
     private fun drive(target: Double) {
+        if (abs(target - targetRpm) > ShooterConfig.atSpeedRpm) {
+            inBandSinceNs = null
+            atSpeed = false
+        }
         targetRpm = target
         if (target <= 0.0) {
             power = 0.0

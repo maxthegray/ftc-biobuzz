@@ -76,10 +76,12 @@ object TagFix {
         val turretStillMs: Double,
     )
 
+    /** The outcome of [evaluate]: a [Fix], or the [Rejected] reason it gave up. */
     sealed class Result {
         /** The robot's field x/y, from these CELLs. */
         data class Fix(val x: Double, val y: Double, val cells: List<Cell>) : Result()
 
+        /** No fix this attempt; [reason] is shown in telemetry (see [evaluate] for the list). */
         data class Rejected(val reason: String) : Result()
     }
 

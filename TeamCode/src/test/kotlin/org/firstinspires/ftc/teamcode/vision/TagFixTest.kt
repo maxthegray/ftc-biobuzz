@@ -75,6 +75,23 @@ class TagFixTest {
         }
     }
 
+    /**
+     * Worked by hand, not through [seen]: heading 90° and turret 90° (both CCW),
+     * RED_FAR's row middle at (58.0, 87.85), camera point x = -6, y = 0, z = 30
+     * with the 40° pitch, lens 120/25.4 in and axis 26/25.4 in forward. Turret
+     * frame: forward = 30·cos 40° + 4.7244 = 27.7057, left = 6. Robot frame:
+     * forward = 1.0236 − 6 = −4.9764, left = 27.7057. At heading 90° robot
+     * forward is field +y and robot left is field −x, so the row middle is
+     * 27.7057 in −x and 4.9764 in −y from the robot: the robot is at
+     * x = 58.0 + 27.7057 = 85.7057, y = 87.85 + 4.9764 = 92.8264.
+     */
+    @Test
+    fun matchesAHandWorkedCase() {
+        val (x, y) = TagFix.robotPosition(CameraPoint(-6.0, 0.0, 30.0), Cell.RED_FAR, Math.PI / 2, Math.PI / 2)
+        assertEquals(85.7057, x, 1e-3)
+        assertEquals(92.8264, y, 1e-3)
+    }
+
     @Test
     fun fixesAtTheKnownPose() {
         val turret = Math.toRadians(30.0)

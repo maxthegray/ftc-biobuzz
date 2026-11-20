@@ -218,7 +218,9 @@ placeholder; include the gearing) and `ENCODER_REVERSED` if `Turret/angleRad`
 falls while the turret turns counterclockwise. Zero is where the turret
 faces at INIT, so **the turret must face the robot's front at every INIT**.
 Check: turn the turret a quarter turn by hand, `Turret/angleRad` reads about
-1.57.
+1.57. Teleop's INIT is after auto, so an auto that turns the turret must hand
+off the encoder zero the way `PoseHandoff` hands off the pose (not implemented
+yet).
 
 ### Tag pose fix at the robot (#113)
 
