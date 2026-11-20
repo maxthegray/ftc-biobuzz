@@ -45,6 +45,18 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
     var goalCentred: Boolean = false
         private set
 
+    /** What each part of [TurretTracker] contributed to [power] this loop (before the [TurretConfig.maxPower] cap). */
+    var pTerm: Double = 0.0
+        private set
+    var iTerm: Double = 0.0
+        private set
+    var dTerm: Double = 0.0
+        private set
+    var turnTerm: Double = 0.0
+        private set
+    var kSTerm: Double = 0.0
+        private set
+
     /** Tracking with `tx` inside [TurretConfig.onTargetDeg] for at least [TurretConfig.onTargetMs]. */
     var onTarget: Boolean = false
         private set
@@ -75,6 +87,11 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
                 goalTxDeg = sighting?.txDeg ?: Double.NaN
                 goalCentred = sighting?.centred ?: false
                 power = tracker.update(sighting, frameNanos(), robotTurnRate())
+                pTerm = tracker.pTerm
+                iTerm = tracker.iTerm
+                dTerm = tracker.dTerm
+                turnTerm = tracker.turnTerm
+                kSTerm = tracker.kSTerm
                 val inside = sighting != null && abs(sighting.txDeg) <= TurretConfig.onTargetDeg
                 onTargetSinceNs = if (inside) onTargetSinceNs ?: now else null
                 onTarget = onTargetSinceNs?.let { (now - it) / 1e6 >= TurretConfig.onTargetMs } ?: false
@@ -91,6 +108,11 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
         goalCentred = false
         onTarget = false
         onTargetSinceNs = null
+        pTerm = 0.0
+        iTerm = 0.0
+        dTerm = 0.0
+        turnTerm = 0.0
+        kSTerm = 0.0
         tracker.reset()
     }
 
@@ -127,11 +149,13 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
 /**
  * Turret power from the camera alone. `tx` positive means the goal is right
  * of the crosshair, so the turret turns clockwise (negative power):
- *  - feedforward: counter-rotate against the robot's turn so the camera stays
- *    on the goal without waiting for `tx` to grow;
- *  - P and D on `tx`. The D is measured between Limelight frames (a frame
- *    repeated across loops adds nothing) and only while the same tags are in
- *    view, since a tag entering or leaving can shift `tx` with no real motion;
+ *  - turn feedforward: counter-rotate against the robot's turn so the camera
+ *    stays on the goal without waiting for `tx` to grow;
+ *  - P, I and D on `tx`. I and D are updated once per Limelight frame (a
+ *    frame repeated across loops adds nothing). D is only measured while the
+ *    same tags are in view, since a tag entering or leaving can shift `tx`
+ *    with no real motion. I is capped so it alone never exceeds
+ *    [TurretConfig.maxPower];
  *  - [TurretConfig.kS] outside [TurretConfig.onTargetDeg] to get past the
  *    servos' deadband.
  * No goal means zero power and a fresh start on the next sighting.
@@ -141,6 +165,18 @@ class TurretTracker {
     private var lastTxDeg = 0.0
     private var lastSource: Pair<Set<Int>, Boolean>? = null
     private var txRateDegPerS = 0.0
+    private var txIntegralDegS = 0.0
+
+    var pTerm = 0.0
+        private set
+    var iTerm = 0.0
+        private set
+    var dTerm = 0.0
+        private set
+    var turnTerm = 0.0
+        private set
+    var kSTerm = 0.0
+        private set
 
     fun update(goal: GoalSighting?, frameNanos: Long, robotTurnRateRadPerS: Double): Double {
         if (goal == null || !goal.txDeg.isFinite()) {
@@ -153,15 +189,21 @@ class TurretTracker {
         if (last == null || frameNanos != last) {
             val dt = if (last == null) 0.0 else (frameNanos - last) / 1e9
             txRateDegPerS = if (source == lastSource && dt > 0) (txDeg - lastTxDeg) / dt else 0.0
+            if (dt > 0) txIntegralDegS += txDeg * dt
             lastFrameNanos = frameNanos
             lastTxDeg = txDeg
             lastSource = source
         }
+        val integralLimit = if (TurretConfig.kI > 0) TurretConfig.maxPower / TurretConfig.kI else 0.0
+        txIntegralDegS = txIntegralDegS.coerceIn(-integralLimit, integralLimit)
+
         val turnRateDegPerS = Math.toDegrees(robotTurnRateRadPerS).takeIf { it.isFinite() } ?: 0.0
-        val feedforward = -turnRateDegPerS / TurretConfig.maxTurretDegPerS
-        val feedback = -TurretConfig.kP * txDeg - TurretConfig.kD * txRateDegPerS
-        val breakaway = if (abs(txDeg) > TurretConfig.onTargetDeg) -TurretConfig.kS * sign(txDeg) else 0.0
-        return (feedforward + feedback + breakaway).coerceIn(-TurretConfig.maxPower, TurretConfig.maxPower)
+        turnTerm = -turnRateDegPerS / TurretConfig.maxTurretDegPerS
+        pTerm = -TurretConfig.kP * txDeg
+        iTerm = -TurretConfig.kI * txIntegralDegS
+        dTerm = -TurretConfig.kD * txRateDegPerS
+        kSTerm = if (abs(txDeg) > TurretConfig.onTargetDeg) -TurretConfig.kS * sign(txDeg) else 0.0
+        return (turnTerm + pTerm + iTerm + dTerm + kSTerm).coerceIn(-TurretConfig.maxPower, TurretConfig.maxPower)
     }
 
     fun reset() {
@@ -169,6 +211,12 @@ class TurretTracker {
         lastTxDeg = 0.0
         lastSource = null
         txRateDegPerS = 0.0
+        txIntegralDegS = 0.0
+        pTerm = 0.0
+        iTerm = 0.0
+        dTerm = 0.0
+        turnTerm = 0.0
+        kSTerm = 0.0
     }
 }
 
@@ -177,6 +225,9 @@ class TurretTracker {
 object TurretConfig {
     /** Power per degree of `tx`. */
     @JvmField var kP = 0.02
+
+    /** Power per degree·second of accumulated `tx`; removes a steady offset P alone leaves (friction, cable drag). */
+    @JvmField var kI = 0.0
 
     /** Power per degree/second of `tx` change; damps overshoot. */
     @JvmField var kD = 0.0

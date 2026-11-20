@@ -29,6 +29,7 @@ class TurretTrackingTest {
     fun setUp() {
         Scheduler.reset()
         TurretConfig.kP = 0.02
+        TurretConfig.kI = 0.0
         TurretConfig.kD = 0.0
         TurretConfig.kS = 0.03
         TurretConfig.maxTurretDegPerS = 300.0
@@ -105,6 +106,32 @@ class TurretTrackingTest {
         assertEquals(0.0, tracker.update(sighting(6.0, 34), 100_000_000L, 0.0), 1e-9)
         assertEquals(0.0, tracker.update(sighting(4.0, 34, centred = true), 200_000_000L, 0.0), 1e-9)
         assertEquals(0.2, tracker.update(sighting(2.0, 34, centred = true), 300_000_000L, 0.0), 1e-9)
+    }
+
+    @Test
+    fun theIntegralBuildsPerFrameAndIsCapped() {
+        TurretConfig.kP = 0.0
+        TurretConfig.kS = 0.0
+        TurretConfig.kI = 0.1
+        assertEquals(0.0, tracker.update(sighting(2.0), 0L, 0.0), 1e-9)
+        assertEquals(-0.1 * 2.0 * 0.5, tracker.update(sighting(2.0), 500_000_000L, 0.0), 1e-9)
+        assertEquals(-0.1 * 2.0 * 0.5, tracker.update(sighting(2.0), 500_000_000L, 0.0), 1e-9)
+        assertEquals(-0.1 * 2.0 * 1.0, tracker.update(sighting(2.0), 1_000_000_000L, 0.0), 1e-9)
+        assertEquals(-0.5, tracker.update(sighting(2.0), 60_000_000_000L, 0.0), 1e-9)
+        assertEquals(0.1 * 2.0 * 0.5 - 0.5, tracker.update(sighting(-2.0), 60_500_000_000L, 0.0), 1e-9)
+    }
+
+    @Test
+    fun theTermsAddUpToThePower() {
+        TurretConfig.kI = 0.05
+        TurretConfig.kD = 0.002
+        tracker.update(sighting(10.0), 0L, 0.1)
+        val power = tracker.update(sighting(8.0), 100_000_000L, 0.1)
+        assertEquals(power, tracker.pTerm + tracker.iTerm + tracker.dTerm + tracker.turnTerm + tracker.kSTerm, 1e-9)
+        assertEquals(-0.16, tracker.pTerm, 1e-9)
+        assertEquals(-0.05 * 0.8, tracker.iTerm, 1e-9)
+        assertEquals(0.04, tracker.dTerm, 1e-9)
+        assertEquals(-0.03, tracker.kSTerm, 1e-9)
     }
 
     @Test

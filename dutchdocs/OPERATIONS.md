@@ -158,7 +158,15 @@ Download the pipeline file from the web interface after tuning and commit it.
 4. **Pivot aim.** From several spots, turn the robot to
    `GoalAim.pivotBearingRad`: the raised CELL's tags should be in view each time.
 
-## 9. Turret tracking (Turret Test)
+## 9. Turret tracking (Turret Tuning, then Turret Test)
+
+Tune the camera loop on the bench first with **Turret Tuning**: only the
+Limelight and turret servos, no drivetrain, so it also works at home with a
+printed tag (36h11, any ID 30–45, 3.25 in black square). Cross tracks, Square
+stops, dpad turns it by hand while stopped. Each term of the output is logged
+(`Turret/pTerm`, `iTerm`, `dTerm`, `kSTerm`, with `Turret/goalTxDeg` and
+`Turret/power`) for MaxScope's Signals tab. Then check the turn feedforward
+with **Turret Test**.
 
 The Diagnostics OpMode **Turret Test** drives normally and runs the turret.
 There is no turret encoder yet, so nothing stops it at its travel limits:
@@ -173,7 +181,7 @@ Gains are in `TurretConfig` (Panels); copy tuned values into the code.
 3. **Breakaway:** raise `kS` until a small `tx` error just starts the turret
    moving.
 4. **Lock-on:** press **Cross** facing the HIVE from about 2 m. Raise `kP`
-   until it snaps on, back off at the first overshoot; add `kD` if it rings.
+   until it snaps on, back off at the first overshoot; add `kD` if it rings, and a little `kI` only if it settles a steady degree or two off.
    **Square** stops tracking.
 5. **Turning:** rotate the robot slowly, then faster, while tracking. If `tx`
    lags the turn's direction, lower `maxTurretDegPerS`; if it leads, raise it.
@@ -191,7 +199,7 @@ Record results in `PROGRESS.md`.
 
 **Install and reload**
 - [ ] Full APK install succeeds; Driver Station shows Drive Only RED, Drive
-      Only BLUE, Vision Test, Turret Test, Just Path RED (no Pedro Tuning op-mode).
+      Only BLUE, Vision Test, Turret Test, Turret Tuning, Just Path RED (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live and goes back

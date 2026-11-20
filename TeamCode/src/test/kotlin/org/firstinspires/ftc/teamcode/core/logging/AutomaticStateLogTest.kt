@@ -60,7 +60,7 @@ class AutomaticStateLogTest {
         )
         val turret = Capture().also { TurretSubsystem().logState(it) }
         val shooter = Capture().also { ShooterSubsystem().logState(it) }
-        assertEquals(mapOf("power" to 0.0, "goalTxDeg" to Double.NaN, "goalCentred" to false, "onTarget" to false), turret.values)
+        assertEquals(mapOf("power" to 0.0, "goalTxDeg" to Double.NaN, "goalCentred" to false, "onTarget" to false, "pTerm" to 0.0, "iTerm" to 0.0, "dTerm" to 0.0, "turnTerm" to 0.0, "kSTerm" to 0.0), turret.values)
         assertEquals(mapOf("configured" to false), shooter.values)
     }
 

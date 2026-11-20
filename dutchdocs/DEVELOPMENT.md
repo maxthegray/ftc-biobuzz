@@ -296,8 +296,10 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   `tx`, and stops when the goal is out of view. `onTarget` is true once `tx`
   has stayed within `onTargetDeg` for `onTargetMs`. `manual(power)` is for
   bring-up.
-- Gains are placeholders in `TurretConfig`; tune them in Panels with the
-  **Turret Test** op-mode.
+- Gains are placeholders in `TurretConfig` (kP, kI, kD, kS, turn
+  feedforward); tune them in Panels with **Turret Tuning** (bench, camera and
+  servos only), then **Turret Test** (driving). Each term is public state
+  (`pTerm`, `iTerm`, `dTerm`, `turnTerm`, `kSTerm`), so it is logged.
 - There is no encoder yet, so nothing knows the turret's angle: no odometry
   aim when the tags are out of view, and no travel limits. Don't spin the
   robot further than the turret can travel while it tracks.
