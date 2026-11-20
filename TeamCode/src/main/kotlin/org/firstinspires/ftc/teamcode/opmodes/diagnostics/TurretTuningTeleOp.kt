@@ -22,6 +22,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalAim
  * printed tag (36h11, ID 30–45, 3.25 in black square) or a real HIVE; tracks
  * whichever alliance's goal is in view. Edit [TurretConfig] in Panels.
  *  - **Cross**: track. **Square**: stop.
+ *  - **Triangle**: zero the turret encoder here (line the turret up forward first).
  *  - **Dpad left / right** (held, while stopped): turn CCW / CW by hand.
  * Every term (`Turret/pTerm`, `iTerm`, `dTerm`, `kSTerm`) and `Turret/goalTxDeg`
  * are in the flight log for MaxScope.
@@ -54,9 +55,11 @@ class TurretTuningTeleOp : OpModeBase() {
                 goal = { Alliance.entries.firstNotNullOfOrNull { GoalAim.goal(it, limelight.tags) } },
                 frameNanos = { limelight.frameNanos },
                 robotTurnRate = { 0.0 },
+                captureNanos = { limelight.captureNanos },
             ),
         )
         driver.button(Button.SQUARE).onTrue(instant { }.requiring(turret))
+        driver.button(Button.TRIANGLE).onTrue(turret.zeroHere())
     }
 
     override fun onLoop() {
@@ -66,9 +69,12 @@ class TurretTuningTeleOp : OpModeBase() {
             put("centred", turret.goalCentred)
             put("distance / height (in)", "%.1f / %.1f".format(Locale.US, turret.goalDistanceIn, turret.goalHeightIn))
             put("onTarget", turret.onTarget)
+            put("angle / target deg", "%.1f / %.1f".format(Locale.US, turret.angleDeg, turret.targetDeg))
+            put("aim", turret.aimMode.name)
             put("power", turret.power)
             put("P / I / D / kS", "%.3f / %.3f / %.3f / %.3f".format(Locale.US, turret.pTerm, turret.iTerm, turret.dTerm, turret.kSTerm))
             put("gains kP / kI / kD / kS", "${TurretConfig.kP} / ${TurretConfig.kI} / ${TurretConfig.kD} / ${TurretConfig.kS}")
+            put("angle gains kP / kD", "${TurretConfig.angleKP} / ${TurretConfig.angleKD}")
             put("limelight", limelight.health())
         }
     }

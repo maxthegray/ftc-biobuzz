@@ -35,6 +35,10 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
     var frameNanos = 0L
         private set
 
+    /** When the latest fresh frame's image was taken (`System.nanoTime`): [frameNanos] minus capture and processing latency; 0 when not [fresh]. */
+    var captureNanos = 0L
+        private set
+
     /** How old the latest fresh frame's image is: capture and processing latency plus time since it arrived, ms; NaN when not [fresh]. */
     var frameAgeMs = Double.NaN
         private set
@@ -63,6 +67,7 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
             if (lastFrameNanos != 0L) frameIntervalMs = (frameNanos - lastFrameNanos) / 1e6
             lastFrameNanos = frameNanos
         }
+        captureNanos = result?.let { it.controlHubTimeStampNanos - ((it.captureLatency + it.targetingLatency) * 1e6).toLong() } ?: 0L
         frameAgeMs = result?.let { it.staleness + it.captureLatency + it.targetingLatency } ?: Double.NaN
         tags = result?.fiducialResults?.map {
             TagSighting(it.fiducialId, it.targetXDegrees, it.targetYDegrees, tagCentre(it.targetPoseCameraSpace?.position))

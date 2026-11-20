@@ -86,17 +86,32 @@ object RobotConfig {
         const val CAMERA_PITCH_UP_DEG = 40.0
 
         /**
-         * Motor port whose encoder input reads the turret's shaft encoder, by
-         * that motor's hardware-map name; null until the encoder is fitted
-         * (then nothing knows the turret's angle and tags never fix the pose).
+         * Motor port whose encoder input reads the turret's REV Through Bore
+         * encoder, by that motor's hardware-map name; null until it is fitted
+         * (then nothing knows the turret's angle: camera-only tracking, no
+         * travel limits, and tags never fix the pose). Nothing may ever set
+         * that motor to `STOP_AND_RESET_ENCODER`: the count is the turret's
+         * angle across op-modes (see `TurretZero`).
          */
         val ENCODER: String? = null
 
-        /** Encoder ticks per turret revolution; placeholder until the encoder and its gearing are known. */
-        const val ENCODER_TICKS_PER_TURRET_REV = 8192.0
+        /** REV Through Bore encoder counts per encoder revolution (quadrature, at the hub). */
+        const val ENCODER_COUNTS_PER_REV = 8192.0
+
+        /** Encoder revolutions per turret revolution; placeholder until the encoder's gearing is known. */
+        const val ENCODER_REVS_PER_TURRET_REV = 1.0
+
+        const val ENCODER_TICKS_PER_TURRET_REV = ENCODER_COUNTS_PER_REV * ENCODER_REVS_PER_TURRET_REV
 
         /** True when the encoder counts down while the turret turns counterclockwise. */
         const val ENCODER_REVERSED = false
+
+        /**
+         * How far the turret may turn each way from the robot's front, degrees
+         * CCW; null if it can spin forever. A placeholder until the team
+         * decides how the cables run. Enforced only with the encoder.
+         */
+        val TRAVEL_DEG: ClosedFloatingPointRange<Double>? = -180.0..180.0
     }
 
     /** BIOBUZZ period lengths and milestones measured from teleop start. */

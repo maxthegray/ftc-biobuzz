@@ -124,6 +124,17 @@ object GoalAim {
     }
 
     /**
+     * Field direction from the turret axis ([RobotConfig.Turret.AXIS_FORWARD_IN]
+     * ahead of the robot's centre) to [alliance]'s HIVE pivot, radians CCW.
+     */
+    fun pivotDirectionRad(robot: Pose, alliance: Alliance): Double {
+        val p = pivot(alliance)
+        val axisX = robot.x() + RobotConfig.Turret.AXIS_FORWARD_IN * cos(robot.heading())
+        val axisY = robot.y() + RobotConfig.Turret.AXIS_FORWARD_IN * sin(robot.heading())
+        return atan2(p.y() - axisY, p.x() - axisX)
+    }
+
+    /**
      * One CELL's visible tags as a goal. With two or more 3D tag centres, fit
      * the row through them (tag centre = middle + offset · along, using positions
      * only, never their rotations) and aim at its middle: the visible tags'

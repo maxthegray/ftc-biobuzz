@@ -208,19 +208,45 @@ Gains are in `TurretConfig` (Panels); copy tuned values into the code.
 5. **Turning:** rotate the robot slowly, then faster, while tracking. If `tx`
    lags the turn's direction, lower `maxTurretDegPerS`; if it leads, raise it.
 
-### Turret encoder (placeholder)
+### Turret encoder (REV Through Bore)
 
-The shaft encoder plugs into a motor port's encoder input. In
+The Through Bore plugs into a motor port's encoder input. In
 `RobotConfig.Turret` set `ENCODER` to that port's motor name (null until it
-is fitted: no turret angle, and the tag fix answers "no turret angle"),
-`ENCODER_TICKS_PER_TURRET_REV` to ticks per turret turn (8192 is a
-placeholder; include the gearing) and `ENCODER_REVERSED` if `Turret/angleRad`
-falls while the turret turns counterclockwise. Zero is where the turret
-faces at INIT, so **the turret must face the robot's front at every INIT**.
-Check: turn the turret a quarter turn by hand, `Turret/angleRad` reads about
-1.57. Teleop's INIT is after auto, so an auto that turns the turret must hand
-off the encoder zero the way `PoseHandoff` hands off the pose (not implemented
-yet).
+is fitted: camera-only tracking, no travel limits, and the tag fix answers
+"no turret angle"), `ENCODER_REVS_PER_TURRET_REV` to the encoder's gearing
+(8192 counts per encoder turn) and `ENCODER_REVERSED` if `Turret/angleDeg`
+falls while the turret turns counterclockwise. Nothing may set that port's
+motor to `STOP_AND_RESET_ENCODER`.
+
+**Zero.** The hub keeps counting between op-modes, so the angle carries from
+auto into teleop by itself. Count 0 (where the turret faced when the robot
+powered on) is the robot's front, so **power the robot on with the turret
+facing forward** (its forward mark). To re-zero without a power cycle, line
+the turret up forward and press **Triangle** in Turret Tuning (**dpad up** in
+Turret Test); that lasts until the app restarts (a deploy too). If the count
+jumps (a hub reset or brownout) the angle is lost: health says so, tracking
+falls back to camera-only with no limits, and the tag fix stops, until you
+zero it again.
+
+**Travel.** `TRAVEL_DEG` (±180° until the team decides how the cables run;
+null to spin forever) limits every command once there is an angle: power
+toward a limit fades over the last `slowZoneDeg` and stops at it, and aiming
+goes the long way round rather than past a limit.
+
+**With an angle, tracking works on the turret's angle** (`Turret/aimMode`):
+`CAMERA` sets a target from where the camera pointed when the frame was
+taken, `HOLD` keeps that direction for `holdMs` after the goal drops out, then
+`PIVOT` points at the HIVE pivot from odometry (Match teleop only), else
+`NONE`. A PD (`angleKP`, `angleKD`) drives `Turret/angleDeg` to
+`Turret/targetDeg` every loop.
+
+Checks:
+1. Turn the turret a quarter turn by hand: `Turret/angleDeg` reads about 90.
+2. Stop the op-mode, turn the turret by hand, start another op-mode: the angle
+   still matches where it points.
+3. Turret Tuning, Cross: raise `angleKP` until it snaps onto the tag, add
+   `angleKD` if it overshoots. Hide the tag: it holds for `holdMs`, then stops.
+4. Manual toward a limit: the turret slows and stops at the limit.
 
 ### Tag pose fix at the robot (#113)
 

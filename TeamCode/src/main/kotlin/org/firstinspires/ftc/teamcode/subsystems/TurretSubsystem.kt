@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.subsystems
 import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.commands.Commands.infinite
+import com.pedropathing.ivy.commands.Commands.instant
 import com.qualcomm.robotcore.hardware.CRServo
 import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.DcMotorSimple
@@ -26,35 +27,53 @@ import org.firstinspires.ftc.teamcode.vision.GoalSighting
  * at one power; positive turns the turret counterclockwise (seen from above).
  * The Limelight rides on the turret, so a goal's `tx` is the aim error.
  *
- * [track] locks onto the goal while the camera sees it ([TurretTracker]) and
- * stops the turret when it doesn't. [angleRad] comes from the shaft encoder
- * on the motor port [encoderName] (null until it is fitted); it is used only
- * for the teleop tag pose fix, so there is still no odometry aim and no
- * travel limits: don't spin the robot further than the turret can travel
- * while it tracks.
+ * [angleRad] comes from the REV Through Bore encoder on the motor port
+ * [encoderName], zeroed by [TurretZero] so it carries from auto into teleop.
+ * With an angle, [track] runs [TurretAim] (camera, hold, then the HIVE pivot,
+ * inside [travel]) and every command's power stops at the travel limits.
+ * Without one (no encoder yet, or [TurretZero.lost]) [track] is camera-only
+ * ([TurretTracker]) with no limits: don't spin the robot further than the
+ * turret can travel while it tracks.
  */
 class TurretSubsystem(
     private val clock: Clock = Clock.SYSTEM,
     private val encoderName: String? = RobotConfig.Turret.ENCODER,
     private val encoderReversed: Boolean = RobotConfig.Turret.ENCODER_REVERSED,
+    private val travel: ClosedFloatingPointRange<Double>? = RobotConfig.Turret.TRAVEL_DEG?.let {
+        Math.toRadians(it.start)..Math.toRadians(it.endInclusive)
+    },
 ) : SubsystemBase("Turret") {
 
     private var servos: List<CRServo> = emptyList()
     private val tracker = TurretTracker()
+    private val aim = TurretAim()
     private var onTargetSinceNs: Long? = null
 
     private var encoder: DcMotorEx? = null
-    private var zeroTicks: Int? = null
+    private var ticks: Int? = null
+    private var angleRateRadPerS = 0.0
     private var stillAtRad = 0.0
     private var stillSinceNs = 0L
 
     /**
-     * Turret angle, radians CCW from the robot's front: zero is where the
-     * turret faced at INIT, so it must start every match facing forward.
-     * Null without an encoder.
+     * Turret angle, radians CCW from the robot's front, from [TurretZero].
+     * Null without an encoder or while [TurretZero.lost].
      */
     var angleRad: Double? = null
         private set
+
+    /** [angleRad] in degrees for the log; NaN without an angle. */
+    val angleDeg: Double get() = angleRad?.let { Math.toDegrees(it) } ?: Double.NaN
+
+    /** Where [TurretAim] drives the turret, degrees; NaN when it isn't aiming by angle. */
+    var targetDeg: Double = Double.NaN
+        private set
+
+    var aimMode: AimMode = AimMode.NONE
+        private set
+
+    /** The encoder count jumped or was never zeroed after a jump: the turret needs [zeroHere]. */
+    val angleLost: Boolean get() = encoder != null && TurretZero.lost
 
     /** How long [angleRad] has stayed within 0.5° of where it last moved to, ms; 0 without an encoder. */
     var stillForMs: Double = 0.0
@@ -102,16 +121,25 @@ class TurretSubsystem(
             }
         }
         encoder = encoderName?.let { hardwareMap.get(DcMotorEx::class.java, it) }
-        zeroTicks = null
+        ticks = null
         angleRad = null
         stillForMs = 0.0
     }
 
     override fun periodic() {
-        val ticks = encoder?.currentPosition ?: return
-        val zero = zeroTicks ?: ticks.also { zeroTicks = it }
+        val encoder = encoder ?: return
+        val count = encoder.currentPosition
+        val previous = ticks
+        ticks = count
+        if (previous != null && abs(count - previous) * RAD_PER_TICK > MAX_JUMP_RAD) TurretZero.lost = true
+        if (TurretZero.lost) {
+            angleRad = null
+            stillForMs = 0.0
+            return
+        }
         val sign = if (encoderReversed) -1.0 else 1.0
-        val angle = sign * (ticks - zero) * 2 * PI / RobotConfig.Turret.ENCODER_TICKS_PER_TURRET_REV
+        val angle = sign * (count - TurretZero.zeroTicks) * RAD_PER_TICK
+        angleRateRadPerS = sign * encoder.velocity * RAD_PER_TICK
         val now = clock.nanos()
         if (angleRad == null || abs(angle - stillAtRad) >= STILL_RAD) {
             stillAtRad = angle
@@ -127,10 +155,21 @@ class TurretSubsystem(
 
     /**
      * Keeps the camera on [goal] until interrupted. [frameNanos] identifies the
-     * Limelight frame (`LimelightSubsystem.frameNanos`); [robotTurnRate] is the
-     * robot's turn rate, rad/s CCW (`drive.velocity.omega`).
+     * Limelight frame (`LimelightSubsystem.frameNanos`) and [captureNanos] is
+     * when its image was taken; [robotTurnRate] is the robot's turn rate,
+     * rad/s CCW (`drive.velocity.omega`). With an encoder angle, [heading]
+     * (robot heading, rad; null on the bench) holds the aim through robot turns
+     * and [pivotDirection] (`GoalAim.pivotDirectionRad`, null without a usable
+     * field pose) is where it points with no goal in view.
      */
-    fun track(goal: () -> GoalSighting?, frameNanos: () -> Long, robotTurnRate: () -> Double): Command =
+    fun track(
+        goal: () -> GoalSighting?,
+        frameNanos: () -> Long,
+        robotTurnRate: () -> Double,
+        captureNanos: () -> Long = frameNanos,
+        heading: () -> Double? = { null },
+        pivotDirection: () -> Double? = { null },
+    ): Command =
         logged(
             "Turret track",
             infinite {
@@ -140,12 +179,40 @@ class TurretSubsystem(
                 goalCentred = sighting?.centred ?: false
                 goalDistanceIn = sighting?.distanceIn ?: Double.NaN
                 goalHeightIn = sighting?.heightIn ?: Double.NaN
-                power = tracker.update(sighting, frameNanos(), robotTurnRate())
-                pTerm = tracker.pTerm
-                iTerm = tracker.iTerm
-                dTerm = tracker.dTerm
-                turnTerm = tracker.turnTerm
-                kSTerm = tracker.kSTerm
+                val angle = angleRad
+                if (angle == null) {
+                    aim.reset()
+                    aimMode = if (sighting != null) AimMode.CAMERA else AimMode.NONE
+                    targetDeg = Double.NaN
+                    power = tracker.update(sighting, frameNanos(), robotTurnRate())
+                    pTerm = tracker.pTerm
+                    iTerm = tracker.iTerm
+                    dTerm = tracker.dTerm
+                    turnTerm = tracker.turnTerm
+                    kSTerm = tracker.kSTerm
+                } else {
+                    tracker.reset()
+                    val input = TurretAim.Input(
+                        nowNanos = now,
+                        angleRad = angle,
+                        angleRateRadPerS = angleRateRadPerS,
+                        headingRad = heading() ?: 0.0,
+                        goal = sighting,
+                        frameNanos = frameNanos(),
+                        captureNanos = captureNanos(),
+                        pivotDirectionRad = pivotDirection(),
+                        robotTurnRateRadPerS = robotTurnRate(),
+                        travel = travel,
+                    )
+                    power = limited(aim.update(input))
+                    aimMode = aim.mode
+                    targetDeg = Math.toDegrees(aim.targetRad)
+                    pTerm = aim.pTerm
+                    iTerm = 0.0
+                    dTerm = aim.dTerm
+                    turnTerm = aim.turnTerm
+                    kSTerm = aim.kSTerm
+                }
                 val inside = sighting != null && abs(sighting.txDeg) <= TurretConfig.onTargetDeg
                 onTargetSinceNs = if (inside) onTargetSinceNs ?: now else null
                 onTarget = onTargetSinceNs?.let { (now - it) / 1e6 >= TurretConfig.onTargetMs } ?: false
@@ -154,10 +221,40 @@ class TurretSubsystem(
 
     /** Drives the turret at [power] (CCW positive) until interrupted, for bring-up. */
     fun manual(power: () -> Double): Command =
-        logged("Turret manual", infinite { this.power = power().coerceIn(-1.0, 1.0) }.requiring(this).setEnd { makeSafe() })
+        logged("Turret manual", infinite { this.power = limited(power().coerceIn(-1.0, 1.0)) }.requiring(this).setEnd { makeSafe() })
+
+    /**
+     * Makes where the turret faces now its zero (the robot's front), for every
+     * op-mode until the app restarts, and clears [TurretZero.lost]. Line the
+     * turret up with its forward mark first. Doesn't interrupt the turret.
+     */
+    fun zeroHere(): Command = logged(
+        "Turret zero",
+        instant {
+            val count = ticks ?: return@instant
+            TurretZero.zeroTicks = count
+            TurretZero.lost = false
+        },
+    )
+
+    /**
+     * [requested] with any push past a [travel] limit removed, and eased over
+     * the last [TurretConfig.slowZoneDeg] before it. Unchanged without an angle.
+     */
+    private fun limited(requested: Double): Double {
+        val angle = angleRad ?: return requested
+        val limits = travel ?: return requested
+        val zone = Math.toRadians(TurretConfig.slowZoneDeg).coerceAtLeast(1e-6)
+        val room = if (requested > 0) limits.endInclusive - angle else angle - limits.start
+        val scale = (room / zone).coerceIn(0.0, 1.0)
+        return requested * scale
+    }
 
     private fun makeSafe() {
         power = 0.0
+        targetDeg = Double.NaN
+        aimMode = AimMode.NONE
+        aim.reset()
         goalTxDeg = Double.NaN
         goalCentred = false
         goalDistanceIn = Double.NaN
@@ -173,6 +270,7 @@ class TurretSubsystem(
     }
 
     override fun health(): String = when {
+        angleLost -> "turret angle lost: line it up forward and zero it"
         onTarget -> "on target"
         goalTxDeg.isFinite() -> String.format(Locale.US, "tracking, tx %.1f°", goalTxDeg)
         else -> "no goal"
@@ -187,6 +285,8 @@ class TurretSubsystem(
         log.put("config/kS", TurretConfig.kS)
         log.put("config/maxTurretDegPerS", TurretConfig.maxTurretDegPerS)
         log.put("config/maxPower", TurretConfig.maxPower)
+        log.put("config/angleKP", TurretConfig.angleKP)
+        log.put("config/angleKD", TurretConfig.angleKD)
     }
 
     override fun onCommandFault() = makeSafe()
@@ -201,6 +301,10 @@ class TurretSubsystem(
         private val REVERSED = emptySet<String>()
 
         private val STILL_RAD = Math.toRadians(0.5)
+        private const val RAD_PER_TICK = 2 * PI / RobotConfig.Turret.ENCODER_TICKS_PER_TURRET_REV
+
+        /** More than the turret can turn in one loop: the count was reset (a hub reset or brownout). */
+        private val MAX_JUMP_RAD = Math.toRadians(30.0)
 
         /**
          * The angle to command for [target] (radians, CCW from the robot's
@@ -307,9 +411,43 @@ object TurretConfig {
     /** Turret speed at full power, degrees/second: the robot-turn feedforward is `turn rate / this`. */
     @JvmField var maxTurretDegPerS = 300.0
 
-    /** Power cap; low for bring-up, since nothing stops the turret at its travel limits yet. */
+    /** Power cap; low for bring-up. Travel limits only hold once the encoder gives an angle. */
     @JvmField var maxPower = 0.5
 
     @JvmField var onTargetDeg = 1.5
     @JvmField var onTargetMs = 100.0
+
+    /** With the encoder: power per degree between the turret's angle and its target. */
+    @JvmField var angleKP = 0.01
+
+    /** With the encoder: power per degree/second of turret speed; damps overshoot. */
+    @JvmField var angleKD = 0.0
+
+    /** How long a goal that dropped out keeps its direction before the turret turns to the HIVE pivot, ms. */
+    @JvmField var holdMs = 300.0
+
+    /** Power toward a travel limit fades to zero over this many degrees before it. */
+    @JvmField var slowZoneDeg = 20.0
+}
+
+/**
+ * The turret encoder's zero, kept for as long as the Robot Controller app
+ * runs. The hub keeps counting the encoder between op-modes, so auto's
+ * turret angle is still right in teleop with no handoff. The zero is count 0,
+ * where the turret faced when the hub powered on (power the robot up with
+ * the turret facing forward), until [TurretSubsystem.zeroHere] moves it; a
+ * deploy or app restart goes back to count 0. [lost] is set when the count
+ * jumps (a hub reset or brownout) and stays until the turret is zeroed again.
+ */
+object TurretZero {
+    var zeroTicks = 0
+        internal set
+
+    var lost = false
+        internal set
+
+    internal fun clear() {
+        zeroTicks = 0
+        lost = false
+    }
 }

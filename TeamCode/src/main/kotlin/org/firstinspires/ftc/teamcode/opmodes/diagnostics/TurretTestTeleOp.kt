@@ -21,8 +21,9 @@ import org.firstinspires.ftc.teamcode.vision.GoalAim
  *  - **Dpad left / right** (held): turn the turret CCW / CW at a fixed power.
  *    Check the direction first: dpad left must turn it counterclockwise.
  *  - **Cross**: start tracking. **Square**: stop tracking.
- * Tune the gains in Panels ([TurretConfig]). No encoder yet: keep the robot's
- * turning within the turret's travel while it tracks.
+ *  - **Dpad up**: zero the turret encoder here (line the turret up forward first).
+ * Tune the gains in Panels ([TurretConfig]). Without the encoder there are no
+ * travel limits: keep the robot's turning within the turret's travel.
  */
 @TeleOp(name = "Turret Test", group = "Diagnostics")
 class TurretTestTeleOp : TeleOpBase() {
@@ -53,8 +54,11 @@ class TurretTestTeleOp : TeleOpBase() {
                 goal = { Alliance.entries.firstNotNullOfOrNull { GoalAim.goal(it, limelight.tags) } },
                 frameNanos = { limelight.frameNanos },
                 robotTurnRate = { drive.velocity.omega },
+                captureNanos = { limelight.captureNanos },
+                heading = { drive.pose.heading() },
             ),
         )
+        driver.button(Button.DPAD_UP).onTrue(turret.zeroHere())
         driver.button(Button.SQUARE).onTrue(instant { }.requiring(turret))
     }
 
@@ -65,6 +69,8 @@ class TurretTestTeleOp : TeleOpBase() {
             put("tx", turret.goalTxDeg)
             put("centred", turret.goalCentred)
             put("onTarget", turret.onTarget)
+            put("angle / target deg", "%.1f / %.1f".format(java.util.Locale.US, turret.angleDeg, turret.targetDeg))
+            put("aim", turret.aimMode.name)
             put("robot turn", drive.velocity)
             put("limelight", limelight.health())
         }

@@ -372,18 +372,18 @@ implements the fault policy in lifecycle rule 5.
   fitted from the tags' 3D **positions** (Full 3D); the fit falls back to the
   plain tx average when its spacing or direction checks fail. Tag
   **rotations** are never used: the Limelight's angle order is unverified.
-  With no goal in view the turret aims at the HIVE pivot from odometry; never
-  shoot without a goal. No HIVE state or stored sightings: the full estimator
+  With no goal in view the turret holds the goal's last field direction for
+  `holdMs`, then aims at the HIVE pivot from odometry (only with the turret
+  encoder's angle; camera-only without it); never shoot without a goal. No HIVE state or stored sightings: the full estimator
   is at git tag `vision-full`; don't rebuild it unless asked.
 - **Tags fix x/y only in teleop** (`vision/TagFix`): on the driver's Square,
   or once on its own after the driver's Triangle when the pose is an assumed
   park (both wait for that Triangle, since the fix trusts the heading). It uses the
   CELL's fitted row middle (`GoalSighting.middle`, never single tags or tag
   rotations) and the turret encoder's angle, so it reports "no turret angle"
-  while `RobotConfig.Turret.ENCODER` is null. The encoder zero is where the
-  turret faced at INIT, and teleop's INIT is after auto: an auto that turns
-  the turret must hand off the zero as `PoseHandoff` does the pose (not
-  implemented yet). Only a still robot and turret,
+  while `RobotConfig.Turret.ENCODER` is null. The encoder zero is
+  `TurretZero` (the hub's count 0, power on with the turret forward), which
+  carries across op-modes, so no handoff is needed. Only a still robot and turret,
   raised-height CELLs within 120 in, positions agreeing within 3 in. Never in
   auto, never continuous; heading stays on the Pinpoint.
 

@@ -77,6 +77,8 @@ class ShotTestTeleOp : TeleOpBase() {
             goal = { Alliance.entries.firstNotNullOfOrNull { GoalAim.goal(it, limelight.tags) } },
             frameNanos = { limelight.frameNanos },
             robotTurnRate = { drive.velocity.omega },
+            captureNanos = { limelight.captureNanos },
+            heading = { drive.pose.heading() },
         )
 
         operator.button(Button.TRIANGLE).onTrue(

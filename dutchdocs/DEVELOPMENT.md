@@ -290,21 +290,28 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 **Turret tracks with the camera** (`TurretSubsystem.kt`):
 - Its servos are in continuous-rotation mode: names in
   `RobotConfig.Turret.SERVOS`, positive power turns it counterclockwise.
-- `track(goal, frameNanos, robotTurnRate)` keeps the Limelight on the goal:
-  it counter-rotates against the robot's turn (feedforward), adds P and D on
-  `tx`, and stops when the goal is out of view. `onTarget` is true once `tx`
-  has stayed within `onTargetDeg` for `onTargetMs`. `manual(power)` is for
-  bring-up.
+- `track(goal, frameNanos, robotTurnRate, captureNanos, heading,
+  pivotDirection)` keeps the Limelight on the goal. Without an encoder angle
+  it is camera-only (`TurretTracker`): it counter-rotates against the robot's
+  turn (feedforward), adds P and D on `tx`, and stops when the goal is out of
+  view. With one it runs `TurretAim`: each frame sets the goal's field
+  direction from where the camera pointed when the image was taken, held for
+  `holdMs` after the goal drops out, then the HIVE pivot from odometry
+  (`GoalAim.pivotDirectionRad`); a PD on the encoder angle drives the target,
+  wrapped into `RobotConfig.Turret.TRAVEL_DEG`. `onTarget` is true once `tx`
+  has stayed within `onTargetDeg` for `onTargetMs` (camera only, so shooting
+  still needs a goal in view). `manual(power)` is for bring-up; every
+  command's power stops at the travel limits once there is an angle.
 - Gains are placeholders in `TurretConfig` (kP, kI, kD, kS, turn
   feedforward); tune them in Panels with **Turret Tuning** (bench, camera and
   servos only), then **Turret Test** (driving). Each term is public state
   (`pTerm`, `iTerm`, `dTerm`, `turnTerm`, `kSTerm`), so it is logged.
-- `angleRad` (CCW from the robot's front, zero where the turret faced at
-  INIT) and `stillForMs` come from a shaft encoder read on the motor port
-  named `RobotConfig.Turret.ENCODER`. That is null until the encoder is
-  fitted, so `angleRad` is null. Only the tag pose fix uses it: there is no
-  odometry aim when the tags are out of view and no travel limits yet. Don't
-  spin the robot further than the turret can travel while it tracks.
+- `angleRad` (CCW from the robot's front) and `stillForMs` come from the REV
+  Through Bore read on the motor port named `RobotConfig.Turret.ENCODER`
+  (null until it is fitted, so `angleRad` is null). The zero is `TurretZero`:
+  the hub's count 0 (power on with the turret forward) unless `zeroHere()`
+  moved it, kept across op-modes, so auto's angle carries into teleop. A
+  count jump sets `TurretZero.lost` and `angleRad` is null until re-zeroed.
 
 **Shooter: flywheel and hood** (`ShooterSubsystem.kt`):
 - Hardware names are in `RobotConfig.Shooter`: flywheel `shooter_motor`

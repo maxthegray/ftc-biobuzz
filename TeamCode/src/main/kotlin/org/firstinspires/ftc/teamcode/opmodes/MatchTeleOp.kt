@@ -87,6 +87,12 @@ open class MatchTeleOp : TeleOpBase() {
             goal = { GoalAim.goal(alliance, limelight.tags) },
             frameNanos = { limelight.frameNanos },
             robotTurnRate = { drive.velocity.omega },
+            captureNanos = { limelight.captureNanos },
+            heading = { drive.pose.heading() },
+            pivotDirection = {
+                GoalAim.pivotDirectionRad(drive.pose, alliance)
+                    .takeIf { localizer.fault == null && localizer.statusFault == null }
+            },
         )
 
         driver.button(Button.SQUARE).onTrue(logged("Pose fix try", instant { startManualFix() }))
@@ -182,7 +188,8 @@ open class MatchTeleOp : TeleOpBase() {
             put("readyToFire", readyToFire(shooter, turret))
             put("poseSource", localizer.poseSource.name)
             put("pose fix", fixStatus)
-            put("turret angle deg", turret.angleRad?.let { Math.toDegrees(it) } ?: Double.NaN)
+            put("turret angle deg", turret.angleDeg)
+            put("turret aim", turret.aimMode.name)
         }
     }
 
