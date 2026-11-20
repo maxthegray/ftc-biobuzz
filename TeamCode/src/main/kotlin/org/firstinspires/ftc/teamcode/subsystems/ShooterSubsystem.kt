@@ -97,8 +97,17 @@ class ShooterSubsystem(
      * [ShooterConfig.defaultHood] if there has never been one. Ends with the
      * flywheel off and the hood where it was.
      */
-    fun spin(shot: () -> Shot?): Command = logged(
-        "Shooter spin",
+    fun spin(shot: () -> Shot?): Command = spinning("Shooter spin", shot)
+
+    /**
+     * [spin] at the shot for [distanceIn] (inches to the goal, NaN when not
+     * centred), from [ShotModel.shotFor]. A NaN distance keeps the last shot.
+     */
+    fun forDistance(distanceIn: () -> Double): Command =
+        spinning("Shooter for distance") { distanceIn().takeIf { it.isFinite() }?.let(ShotModel::shotFor) }
+
+    private fun spinning(logName: String, shot: () -> Shot?): Command = logged(
+        logName,
         infinite {
             shot()?.takeIf { it.rpm.isFinite() && it.hood.isFinite() }?.let { lastShot = it }
             val current = lastShot ?: Shot(ShooterConfig.defaultRpm, ShooterConfig.defaultHood).also { lastShot = it }
@@ -141,6 +150,9 @@ class ShooterSubsystem(
         val REVERSED = emptySet<String>()
     }
 }
+
+/** The flywheel is up to speed and the turret is on the goal: a shot can be fired. */
+fun readyToFire(shooter: ShooterSubsystem, turret: TurretSubsystem): Boolean = shooter.atSpeed && turret.onTarget
 
 /**
  * Flywheel control and shot defaults, live-editable in Panels. Placeholders

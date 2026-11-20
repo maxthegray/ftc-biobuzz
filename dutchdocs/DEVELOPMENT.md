@@ -324,6 +324,9 @@ op-mode yet:
   is `GoalSighting.distanceIn`. The table is empty until shots at measured
   distances are recorded; outside it, or with no distance, the answer is null,
   so `spin` keeps the last valid shot.
+- `forDistance { distanceIn }` is `spin` at `ShotModel.shotFor` of the goal
+  distance (logged as "Shooter for distance"). `readyToFire(shooter, turret)`
+  is `atSpeed && turret.onTarget`: the gate for feeding a shot.
 
 There is no generic mechanism base class. Build each lift/arm/turret as a
 plain `SubsystemBase` using the SDK's `DcMotorEx` and `Servo` directly. Unit

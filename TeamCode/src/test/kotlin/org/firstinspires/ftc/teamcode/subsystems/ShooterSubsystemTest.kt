@@ -2,11 +2,13 @@ package org.firstinspires.ftc.teamcode.subsystems
 
 import com.pedropathing.ivy.Scheduler
 import org.firstinspires.ftc.teamcode.RobotConfig
+import org.firstinspires.ftc.teamcode.core.sim.CRServoProbe
 import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
 import org.firstinspires.ftc.teamcode.core.sim.FakeClock
 import org.firstinspires.ftc.teamcode.core.sim.FakeHardwareMap
 import org.firstinspires.ftc.teamcode.core.sim.MotorProbe
 import org.firstinspires.ftc.teamcode.core.sim.ServoProbe
+import org.firstinspires.ftc.teamcode.vision.GoalSighting
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,21 +21,28 @@ class ShooterSubsystemTest {
     private val clock = FakeClock()
     private val motors = RobotConfig.Shooter.MOTORS.map { MotorProbe() }
     private val hoodServo = ServoProbe()
+    private val turretServos = RobotConfig.Turret.SERVOS.map { CRServoProbe() }
     private var volts = 12.0
     private val shooter = ShooterSubsystem(clock) { volts }
+    private val turret = TurretSubsystem(clock)
+    private var goalTx: Double? = null
 
     @Before
     fun setUp() {
         Scheduler.reset()
+        ShotModel.table.clear()
         val hardwareMap = FakeHardwareMap()
         RobotConfig.Shooter.MOTORS.forEachIndexed { i, name -> hardwareMap.put(name, motors[i].device) }
         hardwareMap.put(RobotConfig.Shooter.HOOD_SERVO, hoodServo.device)
+        RobotConfig.Turret.SERVOS.forEachIndexed { i, name -> hardwareMap.put(name, turretServos[i].device) }
         shooter.init(hardwareMap)
+        turret.init(hardwareMap)
     }
 
     @After
     fun tearDown() {
         Scheduler.reset()
+        ShotModel.table.clear()
         savedConfig.restore()
     }
 
@@ -181,5 +190,71 @@ class ShooterSubsystemTest {
         tick()
         shooter.stop()
         motors.forEach { assertEquals(0.0, it.power, 0.0) }
+    }
+
+    private fun forDistance(distanceIn: () -> Double) = Scheduler.schedule(shooter.forDistance(distanceIn))
+
+    @Test
+    fun forDistanceFollowsTheTable() {
+        ShotModel.table += ShotPoint(40.0, 2800.0, 0.10)
+        ShotModel.table += ShotPoint(80.0, 3600.0, 0.20)
+        forDistance { 60.0 }
+        tick()
+        assertEquals(3200.0, shooter.targetRpm, 1e-9)
+        assertEquals(0.15, hoodServo.position, 1e-9)
+    }
+
+    @Test
+    fun forDistanceHoldsTheLastShotWhenTheGoalIsNotCentred() {
+        ShotModel.table += ShotPoint(40.0, 2800.0, 0.10)
+        ShotModel.table += ShotPoint(80.0, 3600.0, 0.20)
+        var distance = 60.0
+        forDistance { distance }
+        tick()
+        distance = Double.NaN
+        tick()
+        assertEquals(3200.0, shooter.targetRpm, 1e-9)
+    }
+
+    @Test
+    fun forDistanceUsesTheDefaultsUntilTheFirstShot() {
+        forDistance { Double.NaN }
+        tick()
+        assertEquals(ShooterConfig.defaultRpm, shooter.targetRpm, 0.0)
+        assertEquals(ShooterConfig.defaultHood, hoodServo.position, 0.0)
+    }
+
+    @Test
+    fun readyToFireNeedsBoth() {
+        setRpm(3000.0)
+        spin { Shot(3000.0, 0.2) }
+        tick(0.0)
+        tick(0.0)
+        tick(ShooterConfig.atSpeedMs)
+        assertTrue(shooter.atSpeed)
+        assertFalse(readyToFire(shooter, turret))
+
+        goalTx = 10.0
+        Scheduler.schedule(
+            turret.track(
+                goal = { goalTx?.let { GoalSighting(listOf(34), it, 10.0) } },
+                frameNanos = { 1L },
+                robotTurnRate = { 0.0 },
+            ),
+        )
+        tick(1000.0)
+        assertFalse(turret.onTarget)
+        assertFalse(readyToFire(shooter, turret))
+
+        goalTx = 0.0
+        tick(0.0)
+        tick(1000.0)
+        assertTrue(turret.onTarget)
+        assertTrue(readyToFire(shooter, turret))
+
+        setRpm(0.0)
+        tick()
+        assertFalse(shooter.atSpeed)
+        assertFalse(readyToFire(shooter, turret))
     }
 }
