@@ -153,6 +153,26 @@ Download the pipeline file from the web interface after tuning and commit it.
 3. **Pivot aim.** From several spots, turn the robot to
    `GoalAim.pivotBearingRad`: the raised CELL's tags should be in view each time.
 
+## 9. Turret tracking (Turret Test)
+
+The Diagnostics OpMode **Turret Test** drives normally and runs the turret.
+There is no turret encoder yet, so nothing stops it at its travel limits:
+keep a hand near the robot and don't spin it more than the turret can follow.
+Gains are in `TurretConfig` (Panels); copy tuned values into the code.
+
+1. Servos in continuous-rotation mode (goBILDA Servo Programmer). Hold
+   **dpad left**: the turret must turn counterclockwise seen from above. If
+   not, add the servo's name to `REVERSED` in `TurretSubsystem`.
+2. **Speed:** hold dpad with `manual` power raised to 1.0 in code, time a
+   known swing, and set `maxTurretDegPerS`.
+3. **Breakaway:** raise `kS` until a small `tx` error just starts the turret
+   moving.
+4. **Lock-on:** press **Cross** facing the HIVE from about 2 m. Raise `kP`
+   until it snaps on, back off at the first overshoot; add `kD` if it rings.
+   **Square** stops tracking.
+5. **Turning:** rotate the robot slowly, then faster, while tracking. If `tx`
+   lags the turn's direction, lower `maxTurretDegPerS`; if it leads, raise it.
+
 ## Logging
 
 Logging is automatic; see [dutchdocs/LOGGING.md](LOGGING.md) for WPILOG channels,
@@ -166,7 +186,7 @@ Record results in `PROGRESS.md`.
 
 **Install and reload**
 - [ ] Full APK install succeeds; Driver Station shows Drive Only RED, Drive
-      Only BLUE, Vision Test, Just Path RED (no Pedro Tuning op-mode).
+      Only BLUE, Vision Test, Turret Test, Just Path RED (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live and goes back

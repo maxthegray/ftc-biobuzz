@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.core.sim
 
+import com.qualcomm.robotcore.hardware.CRServo
 import com.qualcomm.robotcore.hardware.DcMotor
 import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.DcMotorSimple
@@ -58,6 +59,25 @@ class ServoProbe(private val beforeWrite: (from: Double, to: Double) -> Unit = {
                 position = to
                 null
             }
+            else -> null
+        }
+    }
+}
+
+/** A [CRServo] that records the power written to it. */
+class CRServoProbe {
+    var power = 0.0
+    var direction = DcMotorSimple.Direction.FORWARD
+    val device = deviceProxy(CRServo::class.java) { name, args ->
+        when (name) {
+            "getPower" -> power
+            "setPower" -> {
+                power = args[0] as Double
+                check(power.isFinite() && power in -1.0..1.0) { "Invalid servo power: $power" }
+                null
+            }
+            "getDirection" -> direction
+            "setDirection" -> { direction = args[0] as DcMotorSimple.Direction; null }
             else -> null
         }
     }

@@ -1,30 +1,110 @@
 package org.firstinspires.ftc.teamcode.subsystems
 
+import com.bylazar.configurables.annotations.Configurable
+import com.pedropathing.ivy.Command
+import com.pedropathing.ivy.commands.Commands.infinite
+import com.qualcomm.robotcore.hardware.CRServo
+import com.qualcomm.robotcore.hardware.DcMotorSimple
 import com.qualcomm.robotcore.hardware.HardwareMap
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.sign
+import org.firstinspires.ftc.teamcode.RobotConfig
+import org.firstinspires.ftc.teamcode.core.Clock
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
+import org.firstinspires.ftc.teamcode.core.logging.logged
+import org.firstinspires.ftc.teamcode.vision.GoalSighting
 
 /**
- * Geared position servos; manual and camera aiming will share this hardware owner.
+ * The turret's continuous-rotation servos ([RobotConfig.Turret.SERVOS]), all
+ * at one power; positive turns the turret counterclockwise (seen from above).
+ * The Limelight rides on the turret, so a goal's `tx` is the aim error.
  *
- * The Limelight rides on the turret. Aim plan (see `vision/GoalAim`): with a
- * goal in view, drive its `tx` to zero; otherwise turn to
- * `GoalAim.pivotBearingRad(pose, alliance)`. Command angles through
- * [wrapToTravel] so the turret never winds past its travel.
+ * [track] locks onto the goal while the camera sees it ([TurretTracker]) and
+ * stops the turret when it doesn't. There is no encoder yet, so nothing knows
+ * the turret's angle: no odometry aim, and no travel limits. Until there is,
+ * don't spin the robot further than the turret can travel while it tracks.
  */
-class TurretSubsystem : SubsystemBase("Turret") {
-    val configured = false
+class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("Turret") {
+
+    private var servos: List<CRServo> = emptyList()
+    private val tracker = TurretTracker()
+    private var onTargetSinceNs: Long? = null
+
+    var power: Double = 0.0
+        private set
+
+    /** The goal's `tx` while tracking sees it, else NaN. */
+    var goalTxDeg: Double = Double.NaN
+        private set
+
+    /** Tracking with `tx` inside [TurretConfig.onTargetDeg] for at least [TurretConfig.onTargetMs]. */
+    var onTarget: Boolean = false
+        private set
 
     override fun init(hardwareMap: HardwareMap) {
-        error("Turret hardware is not configured yet")
+        servos = RobotConfig.Turret.SERVOS.map { name ->
+            hardwareMap.get(CRServo::class.java, name).apply {
+                direction = if (name in REVERSED) DcMotorSimple.Direction.REVERSE else DcMotorSimple.Direction.FORWARD
+            }
+        }
     }
 
-    override fun health(): String = "Hardware not configured"
+    override fun writeHardware() {
+        servos.forEach { it.power = power }
+    }
+
+    /**
+     * Keeps the camera on [goal] until interrupted. [frameNanos] identifies the
+     * Limelight frame (`LimelightSubsystem.frameNanos`); [robotTurnRate] is the
+     * robot's turn rate, rad/s CCW (`drive.velocity.omega`).
+     */
+    fun track(goal: () -> GoalSighting?, frameNanos: () -> Long, robotTurnRate: () -> Double): Command =
+        logged(
+            "Turret track",
+            infinite {
+                val sighting = goal()
+                val now = clock.nanos()
+                goalTxDeg = sighting?.txDeg ?: Double.NaN
+                power = tracker.update(sighting?.txDeg, frameNanos(), robotTurnRate())
+                val inside = sighting != null && abs(sighting.txDeg) <= TurretConfig.onTargetDeg
+                onTargetSinceNs = if (inside) onTargetSinceNs ?: now else null
+                onTarget = onTargetSinceNs?.let { (now - it) / 1e6 >= TurretConfig.onTargetMs } ?: false
+            }.requiring(this).setEnd { makeSafe() },
+        )
+
+    /** Drives the turret at [power] (CCW positive) until interrupted, for bring-up. */
+    fun manual(power: () -> Double): Command =
+        logged("Turret manual", infinite { this.power = power().coerceIn(-1.0, 1.0) }.requiring(this).setEnd { makeSafe() })
+
+    private fun makeSafe() {
+        power = 0.0
+        goalTxDeg = Double.NaN
+        onTarget = false
+        onTargetSinceNs = null
+        tracker.reset()
+    }
+
+    override fun health(): String = when {
+        onTarget -> "on target"
+        goalTxDeg.isFinite() -> String.format(Locale.US, "tracking, tx %.1f°", goalTxDeg)
+        else -> "no goal"
+    }
+
+    override fun onCommandFault() = makeSafe()
+
+    override fun stop() {
+        makeSafe()
+        servos.forEach { it.power = 0.0 }
+    }
 
     companion object {
+        /** Servo names whose positive power turns the turret clockwise. */
+        private val REVERSED = emptySet<String>()
+
         /**
          * The angle to command for [target] (radians, CCW from the robot's
          * front): of every `target + 2πk` inside [min]..[max], the one nearest
@@ -36,4 +116,72 @@ class TurretSubsystem : SubsystemBase("Turret") {
             return (first..last).map { target + it * 2 * PI }.minByOrNull { abs(it - current) }
         }
     }
+}
+
+/**
+ * Turret power from the camera alone. `tx` positive means the goal is right
+ * of the crosshair, so the turret turns clockwise (negative power):
+ *  - feedforward: counter-rotate against the robot's turn so the camera stays
+ *    on the goal without waiting for `tx` to grow;
+ *  - P and D on `tx`, the D measured between Limelight frames (a frame
+ *    repeated across loops adds nothing);
+ *  - [TurretConfig.kS] outside [TurretConfig.onTargetDeg] to get past the
+ *    servos' deadband.
+ * No goal means zero power and a fresh start on the next sighting.
+ */
+class TurretTracker {
+    private var lastFrameNanos: Long? = null
+    private var lastTxDeg = 0.0
+    private var txRateDegPerS = 0.0
+
+    fun update(txDeg: Double?, frameNanos: Long, robotTurnRateRadPerS: Double): Double {
+        if (txDeg == null || !txDeg.isFinite()) {
+            reset()
+            return 0.0
+        }
+        val last = lastFrameNanos
+        if (last == null) {
+            txRateDegPerS = 0.0
+        } else if (frameNanos != last) {
+            val dt = (frameNanos - last) / 1e9
+            txRateDegPerS = if (dt > 0) (txDeg - lastTxDeg) / dt else 0.0
+        }
+        if (last == null || frameNanos != last) {
+            lastFrameNanos = frameNanos
+            lastTxDeg = txDeg
+        }
+        val turnRateDegPerS = Math.toDegrees(robotTurnRateRadPerS).takeIf { it.isFinite() } ?: 0.0
+        val feedforward = -turnRateDegPerS / TurretConfig.maxTurretDegPerS
+        val feedback = -TurretConfig.kP * txDeg - TurretConfig.kD * txRateDegPerS
+        val breakaway = if (abs(txDeg) > TurretConfig.onTargetDeg) -TurretConfig.kS * sign(txDeg) else 0.0
+        return (feedforward + feedback + breakaway).coerceIn(-TurretConfig.maxPower, TurretConfig.maxPower)
+    }
+
+    fun reset() {
+        lastFrameNanos = null
+        lastTxDeg = 0.0
+        txRateDegPerS = 0.0
+    }
+}
+
+/** Turret tracking gains, live-editable in Panels. Placeholders until the turret is built and tuned. */
+@Configurable
+object TurretConfig {
+    /** Power per degree of `tx`. */
+    @JvmField var kP = 0.02
+
+    /** Power per degree/second of `tx` change; damps overshoot. */
+    @JvmField var kD = 0.0
+
+    /** Smallest power that moves the turret, added outside [onTargetDeg]. */
+    @JvmField var kS = 0.03
+
+    /** Turret speed at full power, degrees/second: the robot-turn feedforward is `turn rate / this`. */
+    @JvmField var maxTurretDegPerS = 300.0
+
+    /** Power cap; low for bring-up, since nothing stops the turret at its travel limits yet. */
+    @JvmField var maxPower = 0.5
+
+    @JvmField var onTargetDeg = 1.5
+    @JvmField var onTargetMs = 100.0
 }

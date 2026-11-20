@@ -288,21 +288,31 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   hardware, and `init` fails on a missing device.
 - `ballStaged` is null until a ball sensor is fitted.
 
-**Shooter and Turret are still unconfigured skeletons**; their `init` fails
-explicitly.
-- Shooter will accept target RPM from `ShotModel.rpmForDistance` (in `ShooterSubsystem.kt`), a
-  distance-to-speed function still to be fitted from shots at measured
-  distances (it returns null until then).
-- Turret owns all mechanically linked turret servos. It will aim with
-  `GoalAim` (below) and command angles through `TurretSubsystem.wrapToTravel`
-  so it never winds past its travel.
-- Once CAD defines their actuators: resolve them with `hardwareMap.get` in
-  `init`, add logged Ivy command factories requiring the subsystem, implement
-  reads/writes and fault/stop cleanup, then register in `configure()`.
+**Turret tracks with the camera** (`TurretSubsystem.kt`):
+- Its servos are in continuous-rotation mode: names in
+  `RobotConfig.Turret.SERVOS`, positive power turns it counterclockwise.
+- `track(goal, frameNanos, robotTurnRate)` keeps the Limelight on the goal:
+  it counter-rotates against the robot's turn (feedforward), adds P and D on
+  `tx`, and stops when the goal is out of view. `onTarget` is true once `tx`
+  has stayed within `onTargetDeg` for `onTargetMs`. `manual(power)` is for
+  bring-up.
+- Gains are placeholders in `TurretConfig`; tune them in Panels with the
+  **Turret Test** op-mode.
+- There is no encoder yet, so nothing knows the turret's angle: no odometry
+  aim when the tags are out of view, and no travel limits. Don't spin the
+  robot further than the turret can travel while it tracks.
+
+**Shooter is still an unconfigured skeleton**; its `init` fails explicitly.
+It will accept target RPM from `ShotModel.rpmForDistance` (in
+`ShooterSubsystem.kt`), a distance-to-speed function still to be fitted from
+shots at measured distances (it returns null until then). Once CAD defines
+its motors: resolve them with `hardwareMap.get` in `init`, add logged Ivy
+command factories requiring the subsystem, implement reads/writes and
+fault/stop cleanup, then register in `configure()`.
 
 There is no generic mechanism base class. Build each lift/arm/turret as a
 plain `SubsystemBase` using the SDK's `DcMotorEx` and `Servo` directly. Unit
-tests put fake devices (`MotorProbe`, `ServoProbe` in `test/…/core/sim/`)
+tests put fake devices (`MotorProbe`, `ServoProbe`, `CRServoProbe` in `test/…/core/sim/`)
 into a `FakeHardwareMap`. Add closed-loop control, homing, soft limits or profiles only once you can
 validate them on the mechanism.
 

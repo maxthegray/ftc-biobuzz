@@ -44,6 +44,11 @@ object RobotConfig {
         const val BLOCKER_SERVO = "blockerServo"
     }
 
+    /** Turret servos in continuous-rotation mode, all on the turret gear at one power; add a name when a second is fitted. */
+    object Turret {
+        val SERVOS = listOf("turretServo")
+    }
+
     /** BIOBUZZ period lengths and milestones measured from teleop start. */
     object Match {
         const val AUTO_NANOS = 30_000_000_000L

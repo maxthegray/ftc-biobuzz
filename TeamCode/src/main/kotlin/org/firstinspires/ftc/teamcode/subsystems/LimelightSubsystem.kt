@@ -27,6 +27,10 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
     var tags: List<TagSighting> = emptyList()
         private set
 
+    /** When the Control Hub received the latest fresh result (`System.nanoTime`); 0 when not [fresh]. A new value means a new frame. */
+    var frameNanos = 0L
+        private set
+
     private var targetTxDeg = 0.0
     private var targetTyDeg = 0.0
 
@@ -41,6 +45,7 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
         connected = limelight.isConnected
         val result = limelight.latestResult?.takeIf { connected && it.isValid && it.staleness < MAX_AGE_MS }
         fresh = result != null
+        frameNanos = result?.controlHubTimeStampNanos ?: 0L
         tags = result?.fiducialResults?.map { TagSighting(it.fiducialId, it.targetXDegrees, it.targetYDegrees) } ?: emptyList()
         targetTxDeg = result?.tx ?: 0.0
         targetTyDeg = result?.ty ?: 0.0

@@ -1,0 +1,154 @@
+package org.firstinspires.ftc.teamcode.subsystems
+
+import com.pedropathing.ivy.Scheduler
+import org.firstinspires.ftc.teamcode.RobotConfig
+import org.firstinspires.ftc.teamcode.core.sim.CRServoProbe
+import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
+import org.firstinspires.ftc.teamcode.core.sim.FakeClock
+import org.firstinspires.ftc.teamcode.core.sim.FakeHardwareMap
+import org.firstinspires.ftc.teamcode.vision.GoalSighting
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class TurretTrackingTest {
+    private val savedConfig = ConfigSnapshot(TurretConfig)
+    private val clock = FakeClock()
+    private val servos = RobotConfig.Turret.SERVOS.map { CRServoProbe() }
+    private val turret = TurretSubsystem(clock)
+    private val tracker = TurretTracker()
+
+    private var tx: Double? = null
+    private var frame = 1L
+    private var turnRate = 0.0
+
+    @Before
+    fun setUp() {
+        Scheduler.reset()
+        TurretConfig.kP = 0.02
+        TurretConfig.kD = 0.0
+        TurretConfig.kS = 0.03
+        TurretConfig.maxTurretDegPerS = 300.0
+        TurretConfig.maxPower = 0.5
+        TurretConfig.onTargetDeg = 1.5
+        TurretConfig.onTargetMs = 100.0
+        val hardwareMap = FakeHardwareMap()
+        RobotConfig.Turret.SERVOS.forEachIndexed { i, name -> hardwareMap.put(name, servos[i].device) }
+        turret.init(hardwareMap)
+    }
+
+    @After
+    fun tearDown() {
+        Scheduler.reset()
+        savedConfig.restore()
+    }
+
+    private fun tick(ms: Double = 20.0) {
+        clock.advanceMs(ms)
+        Scheduler.execute()
+        turret.writeHardware()
+    }
+
+    private fun track() = Scheduler.schedule(
+        turret.track(
+            goal = { tx?.let { GoalSighting(listOf(34), it, 10.0) } },
+            frameNanos = { frame },
+            robotTurnRate = { turnRate },
+        ),
+    )
+
+    @Test
+    fun aGoalToTheRightTurnsTheTurretClockwise() {
+        assertEquals(-(0.02 * 10.0 + 0.03), tracker.update(10.0, 1L, 0.0), 1e-9)
+        assertEquals(0.02 * 10.0 + 0.03, tracker.update(-10.0, 2L, 0.0), 1e-9)
+    }
+
+    @Test
+    fun theTurretCounterRotatesAgainstTheRobotsTurn() {
+        val robotTurningLeft = Math.toRadians(150.0)
+        assertEquals(-150.0 / 300.0, tracker.update(0.0, 1L, robotTurningLeft), 1e-9)
+    }
+
+    @Test
+    fun noBreakawayPowerInsideTheOnTargetBand() {
+        assertEquals(-0.02, tracker.update(1.0, 1L, 0.0), 1e-9)
+    }
+
+    @Test
+    fun powerIsCappedAtMaxPower() {
+        assertEquals(-0.5, tracker.update(60.0, 1L, 0.0), 1e-9)
+    }
+
+    @Test
+    fun theDerivativeIsMeasuredBetweenFramesNotLoops() {
+        TurretConfig.kP = 0.0
+        TurretConfig.kS = 0.0
+        TurretConfig.kD = 0.01
+        tracker.update(10.0, 0L, 0.0)
+        val afterNewFrame = tracker.update(8.0, 100_000_000L, 0.0)
+        assertEquals(0.2, afterNewFrame, 1e-9)
+        assertEquals(afterNewFrame, tracker.update(8.0, 100_000_000L, 0.0), 1e-9)
+    }
+
+    @Test
+    fun losingTheGoalStopsTheTurretAndStartsFresh() {
+        TurretConfig.kP = 0.0
+        TurretConfig.kS = 0.0
+        TurretConfig.kD = 0.01
+        tracker.update(10.0, 0L, 0.0)
+        tracker.update(8.0, 100_000_000L, 0.0)
+        assertEquals(0.0, tracker.update(null, 200_000_000L, Math.toRadians(150.0)), 0.0)
+        assertEquals(0.0, tracker.update(2.0, 300_000_000L, 0.0), 1e-9)
+    }
+
+    @Test
+    fun trackingDrivesEveryServoAndStopsWhenInterrupted() {
+        tx = 10.0
+        track()
+        tick()
+        servos.forEach { assertEquals(-0.23, it.power, 1e-9) }
+        Scheduler.schedule(turret.manual { 0.0 })
+        tick()
+        servos.forEach { assertEquals(0.0, it.power, 0.0) }
+    }
+
+    @Test
+    fun onTargetNeedsTheGoalHeldInsideTheBand() {
+        tx = 1.0
+        track()
+        tick()
+        assertFalse(turret.onTarget)
+        tick(TurretConfig.onTargetMs)
+        assertTrue(turret.onTarget)
+
+        tx = 3.0
+        frame++
+        tick()
+        assertFalse(turret.onTarget)
+
+        tx = null
+        tick()
+        assertFalse(turret.onTarget)
+        assertTrue(turret.goalTxDeg.isNaN())
+        servos.forEach { assertEquals(0.0, it.power, 0.0) }
+    }
+
+    @Test
+    fun faultsAndStopZeroTheServos() {
+        tx = 20.0
+        track()
+        tick()
+        turret.onCommandFault()
+        turret.writeHardware()
+        servos.forEach { assertEquals(0.0, it.power, 0.0) }
+
+        Scheduler.reset()
+        Scheduler.schedule(turret.manual { 1.0 })
+        tick()
+        turret.stop()
+        servos.forEach { assertEquals(0.0, it.power, 0.0) }
+    }
+}
