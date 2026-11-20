@@ -70,7 +70,9 @@ export function ballSources(cameras = []) {
 }
 
 // Logs from before the camera mount was logged. Measured on the robot; offset from the centre unknown.
-export const cameraMounts = {limelight: {heightIn: 110.75 / 25.4, pitchDownDeg: 10, forwardIn: 0, leftIn: 0, yawDeg: 0}};
+// The Limelight rides on the turret (RobotConfig.Turret, CAD 2026-11-20): this is its pose with the turret facing
+// the robot's front. Logs don't carry the turret angle yet, so sight lines are only right while it faces forward.
+export const cameraMounts = {limelight: {heightIn: (92.614 + 246.2) / 25.4, pitchDownDeg: -40, forwardIn: (26 + 120) / 25.4, leftIn: 0, yawDeg: 0}};
 export const POLLEN_DIAMETER_IN = 2.8;
 
 export function ballSighting(playback, time, cameras = [], maxAgeSec = 0.25) {

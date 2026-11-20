@@ -62,6 +62,7 @@ class TurretTuningTeleOp : OpModeBase() {
             put("status", turret.health())
             put("tx", turret.goalTxDeg)
             put("centred", turret.goalCentred)
+            put("distance / height (in)", "%.1f / %.1f".format(Locale.US, turret.goalDistanceIn, turret.goalHeightIn))
             put("onTarget", turret.onTarget)
             put("power", turret.power)
             put("P / I / D / kS", "%.3f / %.3f / %.3f / %.3f".format(Locale.US, turret.pTerm, turret.iTerm, turret.dTerm, turret.kSTerm))

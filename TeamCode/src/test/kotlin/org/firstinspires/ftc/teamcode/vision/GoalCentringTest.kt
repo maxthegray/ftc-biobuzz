@@ -45,7 +45,8 @@ class GoalCentringTest {
         assertTrue(g.centred)
         assertEquals(middle.txDeg, g.txDeg, 1e-9)
         assertEquals(middle.tyDeg, g.tyDeg, 1e-9)
-        assertEquals(middle.rangeIn, g.rangeIn!!, 1e-9)
+        assertEquals(middle.distanceFromTurretIn, g.distanceIn!!, 1e-9)
+        assertEquals(middle.heightIn, g.heightIn!!, 1e-9)
     }
 
     @Test
@@ -79,7 +80,8 @@ class GoalCentringTest {
         val tags = arrayOf(tag(30, scale = 1.5), tag(31, scale = 1.5))
         val g = goal(*tags)
         assertFalse(g.centred)
-        assertNull(g.rangeIn)
+        assertNull(g.distanceIn)
+        assertNull(g.heightIn)
         assertEquals(tags.map { it.txDeg }.average(), g.txDeg, 1e-9)
     }
 

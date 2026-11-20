@@ -126,6 +126,19 @@ picks for each alliance (see [Development](DEVELOPMENT.md#vision)).
 instruction). Driver Station → Configure Robot → Scan → the new **Ethernet
 Device** → rename `limelight`. Save and activate the configuration.
 
+**Mount (competition robot CAD, 2026-11-20)**, in `RobotConfig.Turret`:
+
+| What | Value |
+|---|---|
+| Turret rotation axis | 26 mm forward of the robot's centre, on the centreline |
+| Limelight lens | 120 mm forward of the turret axis (along the turret's front), no sideways offset |
+| Lens height | 92.614 + 246.2 = 338.8 mm (13.34 in) above the tiles |
+| Tilt | back face 50° from horizontal, so the line of sight is **40° up** |
+
+At 40° the camera sees the raised CELL's tags from about 2 ft to 8–9 ft
+(up to ~10 ft at the frame edge). Tape-measure all four on the built robot
+and correct the constants if they differ.
+
 ### Limelight pipeline (web interface)
 
 Configure over a laptop USB connection at `http://limelight.local:5801`
@@ -154,7 +167,11 @@ Download the pipeline file from the web interface after tuning and commit it.
 3. **CELL middle.** With Full 3D on, Vision Test's goal line says `centred`
    and a range. Cover tags at one end of the row with a hand: the goal's tx
    should barely move (well under a degree). If it never says `centred`,
-   check Full 3D and the 82.55 mm marker size.
+   check Full 3D and the 82.55 mm marker size. The goal line also shows the
+   distance from the turret axis and the tag row's height: tape-measure the
+   distance from two spots, and the height should match the CELL's measured
+   tag height (about 51–58 in). A height that drifts with distance means the
+   tilt or lens height in `RobotConfig.Turret` is off.
 4. **Pivot aim.** From several spots, turn the robot to
    `GoalAim.pivotBearingRad`: the raised CELL's tags should be in view each time.
 

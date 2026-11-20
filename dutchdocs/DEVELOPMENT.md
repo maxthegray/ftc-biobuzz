@@ -331,8 +331,9 @@ decides where to aim:
   offsets (−6.5, −2.75, 2.75, 6.5 in, in ID order). With the pipeline's Full
   3D on and two or more of its tags visible, `GoalAim` fits that row through
   the tags' 3D positions (never their rotations) and aims at its middle, so
-  the aim doesn't jump as tags come and go; it also gives the range to the
-  CELL. The fit is only trusted if the tags match their printed spacing and
+  the aim doesn't jump as tags come and go. With the Limelight mount in
+  `RobotConfig.Turret` it also gives `distanceIn` (horizontal, from the
+  turret axis: the shot model's input) and `heightIn` (a mount check). The fit is only trusted if the tags match their printed spacing and
   their 3D directions match the Limelight's tx/ty; otherwise, and with one
   tag, it falls back to the average `tx` of the visible tags. `GoalSighting
   .centred` says which.

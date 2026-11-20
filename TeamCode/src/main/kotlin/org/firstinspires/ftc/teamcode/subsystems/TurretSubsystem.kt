@@ -43,8 +43,12 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
     var goalTxDeg: Double = Double.NaN
         private set
 
-    /** Camera's straight-line distance to the CELL's middle while tracking a centred goal, else NaN. */
-    var goalRangeIn: Double = Double.NaN
+    /** Horizontal distance from the turret axis to the CELL's middle while tracking a centred goal, else NaN. */
+    var goalDistanceIn: Double = Double.NaN
+        private set
+
+    /** Height of the CELL's tag row middle above the tiles, from the camera mount, else NaN. */
+    var goalHeightIn: Double = Double.NaN
         private set
 
     /** The goal's tx points at the CELL's middle, not just the average of its visible tags (see `GoalAim`). */
@@ -92,7 +96,8 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
                 val now = clock.nanos()
                 goalTxDeg = sighting?.txDeg ?: Double.NaN
                 goalCentred = sighting?.centred ?: false
-                goalRangeIn = sighting?.rangeIn ?: Double.NaN
+                goalDistanceIn = sighting?.distanceIn ?: Double.NaN
+                goalHeightIn = sighting?.heightIn ?: Double.NaN
                 power = tracker.update(sighting, frameNanos(), robotTurnRate())
                 pTerm = tracker.pTerm
                 iTerm = tracker.iTerm
@@ -113,7 +118,8 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
         power = 0.0
         goalTxDeg = Double.NaN
         goalCentred = false
-        goalRangeIn = Double.NaN
+        goalDistanceIn = Double.NaN
+        goalHeightIn = Double.NaN
         onTarget = false
         onTargetSinceNs = null
         pTerm = 0.0

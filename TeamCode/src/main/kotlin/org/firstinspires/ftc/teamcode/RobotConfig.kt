@@ -44,9 +44,26 @@ object RobotConfig {
         const val BLOCKER_SERVO = "blockerServo"
     }
 
-    /** Turret servos in continuous-rotation mode, all on the turret gear at one power; add a name when a second is fitted. */
+    /**
+     * Turret servos in continuous-rotation mode, all on the turret gear at one
+     * power; add a name when a second is fitted. Plus where the turret and its
+     * Limelight sit, from the competition robot CAD (2026-11-20); check them
+     * on the built robot with a tape measure.
+     */
     object Turret {
         val SERVOS = listOf("turretServo")
+
+        /** Turret rotation axis forward of the robot's centre (26 mm). */
+        const val AXIS_FORWARD_IN = 26.0 / 25.4
+
+        /** Limelight lens forward of the turret axis, along the turret's front (120 mm); no sideways offset. */
+        const val LENS_FORWARD_OF_AXIS_IN = 120.0 / 25.4
+
+        /** Limelight lens above the tiles (92.614 + 246.2 mm). */
+        const val LENS_HEIGHT_IN = (92.614 + 246.2) / 25.4
+
+        /** The lens's line of sight above horizontal: the camera's back face is 50° from horizontal, so 90° − 50°. */
+        const val CAMERA_PITCH_UP_DEG = 40.0
     }
 
     /** BIOBUZZ period lengths and milestones measured from teleop start. */

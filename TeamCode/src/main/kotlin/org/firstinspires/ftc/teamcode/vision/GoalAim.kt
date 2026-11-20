@@ -3,6 +3,9 @@ package org.firstinspires.ftc.teamcode.vision
 import com.pedropathing.math.Pose
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.math.sqrt
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
@@ -13,6 +16,19 @@ data class CameraPoint(val x: Double, val y: Double, val z: Double) {
     val txDeg: Double get() = Math.toDegrees(atan2(x, z))
     val tyDeg: Double get() = Math.toDegrees(atan2(-y, z))
     val rangeIn: Double get() = sqrt(x * x + y * y + z * z)
+
+    /** Height above the tiles, for the Limelight mount in [RobotConfig.Turret] (pitched up, no roll). */
+    val heightIn: Double get() {
+        val pitch = Math.toRadians(RobotConfig.Turret.CAMERA_PITCH_UP_DEG)
+        return RobotConfig.Turret.LENS_HEIGHT_IN + z * sin(pitch) - y * cos(pitch)
+    }
+
+    /** Horizontal distance from the turret's rotation axis, for the same mount. */
+    val distanceFromTurretIn: Double get() {
+        val pitch = Math.toRadians(RobotConfig.Turret.CAMERA_PITCH_UP_DEG)
+        val forward = z * cos(pitch) + y * sin(pitch) + RobotConfig.Turret.LENS_FORWARD_OF_AXIS_IN
+        return hypot(forward, x)
+    }
 }
 
 /**
@@ -24,16 +40,19 @@ data class TagSighting(val id: Int, val txDeg: Double, val tyDeg: Double, val ce
 
 /**
  * The raised CELL as the camera sees it. [centred]: tx/ty point at the middle
- * of the CELL's tag row, whichever of its tags are visible, and [rangeIn] is
- * the camera's straight-line distance to it. Otherwise tx/ty are the plain
- * average of the visible tags and [rangeIn] is null.
+ * of the CELL's tag row, whichever of its tags are visible; [distanceIn] is
+ * that point's horizontal distance from the turret axis (the shot model's
+ * input) and [heightIn] its height above the tiles (a check on the camera
+ * mount: it should match the tape-measured tag height). Otherwise tx/ty are
+ * the plain average of the visible tags and both are null.
  */
 data class GoalSighting(
     val tagIds: List<Int>,
     val txDeg: Double,
     val tyDeg: Double,
     val centred: Boolean = false,
-    val rangeIn: Double? = null,
+    val distanceIn: Double? = null,
+    val heightIn: Double? = null,
 )
 
 /**
@@ -139,7 +158,8 @@ object GoalAim {
             txDeg = avgTx + middle.txDeg - points.map { it.txDeg }.average(),
             tyDeg = avgTy + middle.tyDeg - points.map { it.tyDeg }.average(),
             centred = true,
-            rangeIn = middle.rangeIn,
+            distanceIn = middle.distanceFromTurretIn,
+            heightIn = middle.heightIn,
         )
     }
 }
