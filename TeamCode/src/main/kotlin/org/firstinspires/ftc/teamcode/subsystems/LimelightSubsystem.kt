@@ -5,11 +5,15 @@ import com.qualcomm.robotcore.hardware.HardwareMap
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
 import org.firstinspires.ftc.teamcode.core.logging.StateLog
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit
+import org.firstinspires.ftc.robotcore.external.navigation.Position
+import org.firstinspires.ftc.teamcode.vision.CameraPoint
 import org.firstinspires.ftc.teamcode.vision.TagSighting
 
 /**
  * The Limelight 3A on pipeline [PIPELINE]: whether its latest result is fresh,
- * and every AprilTag in it. Read-only; which tags are the goal is
+ * and every AprilTag in it, with its 3D centre when the pipeline has Full 3D on
+ * (tag size 82.55 mm). Read-only; which tags are the goal is
  * [org.firstinspires.ftc.teamcode.vision.GoalAim]'s job.
  */
 class LimelightSubsystem : SubsystemBase("Limelight") {
@@ -46,7 +50,9 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
         val result = limelight.latestResult?.takeIf { connected && it.isValid && it.staleness < MAX_AGE_MS }
         fresh = result != null
         frameNanos = result?.controlHubTimeStampNanos ?: 0L
-        tags = result?.fiducialResults?.map { TagSighting(it.fiducialId, it.targetXDegrees, it.targetYDegrees) } ?: emptyList()
+        tags = result?.fiducialResults?.map {
+            TagSighting(it.fiducialId, it.targetXDegrees, it.targetYDegrees, tagCentre(it.targetPoseCameraSpace?.position))
+        } ?: emptyList()
         targetTxDeg = result?.tx ?: 0.0
         targetTyDeg = result?.ty ?: 0.0
     }
@@ -65,6 +71,9 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
         log.put("tags/id", DoubleArray(tags.size) { tags[it].id.toDouble() })
         log.put("tags/txDegrees", DoubleArray(tags.size) { tags[it].txDeg })
         log.put("tags/tyDegrees", DoubleArray(tags.size) { tags[it].tyDeg })
+        log.put("tags/xInches", DoubleArray(tags.size) { tags[it].centre?.x ?: Double.NaN })
+        log.put("tags/yInches", DoubleArray(tags.size) { tags[it].centre?.y ?: Double.NaN })
+        log.put("tags/zInches", DoubleArray(tags.size) { tags[it].centre?.z ?: Double.NaN })
     }
 
     override fun stop() {
@@ -74,5 +83,14 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
     private companion object {
         const val PIPELINE = 0
         const val MAX_AGE_MS = 100L
+
+        /**
+         * A tag centre from the Full 3D solve, in inches. The SDK fills in a
+         * zero pose when the pipeline has no 3D data, so zero means none.
+         */
+        fun tagCentre(position: Position?): CameraPoint? {
+            val p = position?.toUnit(DistanceUnit.INCH) ?: return null
+            return CameraPoint(p.x, p.y, p.z).takeIf { p.x.isFinite() && p.y.isFinite() && p.z > 0.0 }
+        }
     }
 }

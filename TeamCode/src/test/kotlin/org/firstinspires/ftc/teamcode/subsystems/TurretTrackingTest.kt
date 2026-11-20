@@ -60,26 +60,29 @@ class TurretTrackingTest {
         ),
     )
 
+    private fun sighting(tx: Double, vararg ids: Int = intArrayOf(34), centred: Boolean = false) =
+        GoalSighting(ids.toList(), tx, 10.0, centred)
+
     @Test
     fun aGoalToTheRightTurnsTheTurretClockwise() {
-        assertEquals(-(0.02 * 10.0 + 0.03), tracker.update(10.0, 1L, 0.0), 1e-9)
-        assertEquals(0.02 * 10.0 + 0.03, tracker.update(-10.0, 2L, 0.0), 1e-9)
+        assertEquals(-(0.02 * 10.0 + 0.03), tracker.update(sighting(10.0), 1L, 0.0), 1e-9)
+        assertEquals(0.02 * 10.0 + 0.03, tracker.update(sighting(-10.0), 2L, 0.0), 1e-9)
     }
 
     @Test
     fun theTurretCounterRotatesAgainstTheRobotsTurn() {
         val robotTurningLeft = Math.toRadians(150.0)
-        assertEquals(-150.0 / 300.0, tracker.update(0.0, 1L, robotTurningLeft), 1e-9)
+        assertEquals(-150.0 / 300.0, tracker.update(sighting(0.0), 1L, robotTurningLeft), 1e-9)
     }
 
     @Test
     fun noBreakawayPowerInsideTheOnTargetBand() {
-        assertEquals(-0.02, tracker.update(1.0, 1L, 0.0), 1e-9)
+        assertEquals(-0.02, tracker.update(sighting(1.0), 1L, 0.0), 1e-9)
     }
 
     @Test
     fun powerIsCappedAtMaxPower() {
-        assertEquals(-0.5, tracker.update(60.0, 1L, 0.0), 1e-9)
+        assertEquals(-0.5, tracker.update(sighting(60.0), 1L, 0.0), 1e-9)
     }
 
     @Test
@@ -87,10 +90,21 @@ class TurretTrackingTest {
         TurretConfig.kP = 0.0
         TurretConfig.kS = 0.0
         TurretConfig.kD = 0.01
-        tracker.update(10.0, 0L, 0.0)
-        val afterNewFrame = tracker.update(8.0, 100_000_000L, 0.0)
+        tracker.update(sighting(10.0), 0L, 0.0)
+        val afterNewFrame = tracker.update(sighting(8.0), 100_000_000L, 0.0)
         assertEquals(0.2, afterNewFrame, 1e-9)
-        assertEquals(afterNewFrame, tracker.update(8.0, 100_000_000L, 0.0), 1e-9)
+        assertEquals(afterNewFrame, tracker.update(sighting(8.0), 100_000_000L, 0.0), 1e-9)
+    }
+
+    @Test
+    fun aChangeInVisibleTagsIsNotMotion() {
+        TurretConfig.kP = 0.0
+        TurretConfig.kS = 0.0
+        TurretConfig.kD = 0.01
+        tracker.update(sighting(10.0, 34, 35), 0L, 0.0)
+        assertEquals(0.0, tracker.update(sighting(6.0, 34), 100_000_000L, 0.0), 1e-9)
+        assertEquals(0.0, tracker.update(sighting(4.0, 34, centred = true), 200_000_000L, 0.0), 1e-9)
+        assertEquals(0.2, tracker.update(sighting(2.0, 34, centred = true), 300_000_000L, 0.0), 1e-9)
     }
 
     @Test
@@ -98,10 +112,10 @@ class TurretTrackingTest {
         TurretConfig.kP = 0.0
         TurretConfig.kS = 0.0
         TurretConfig.kD = 0.01
-        tracker.update(10.0, 0L, 0.0)
-        tracker.update(8.0, 100_000_000L, 0.0)
+        tracker.update(sighting(10.0), 0L, 0.0)
+        tracker.update(sighting(8.0), 100_000_000L, 0.0)
         assertEquals(0.0, tracker.update(null, 200_000_000L, Math.toRadians(150.0)), 0.0)
-        assertEquals(0.0, tracker.update(2.0, 300_000_000L, 0.0), 1e-9)
+        assertEquals(0.0, tracker.update(sighting(2.0), 300_000_000L, 0.0), 1e-9)
     }
 
     @Test

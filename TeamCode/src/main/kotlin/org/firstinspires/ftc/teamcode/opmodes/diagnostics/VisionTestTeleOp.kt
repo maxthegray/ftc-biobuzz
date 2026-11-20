@@ -38,7 +38,10 @@ class VisionTestTeleOp : OpModeBase() {
             put("tags", limelight.tags.sortedBy { it.id }.joinToString("\n") { "${it.id}: tx ${it.txDeg.f()} ty ${it.tyDeg.f()}" })
             for (alliance in Alliance.entries) {
                 val goal = GoalAim.goal(alliance, limelight.tags)
-                put("$alliance goal", goal?.let { "tags ${it.tagIds} tx ${it.txDeg.f()} ty ${it.tyDeg.f()}" } ?: "none")
+                put("$alliance goal", goal?.let { g ->
+                    val centring = g.rangeIn?.let { "centred, range ${it.f()} in" } ?: "average"
+                    "tags ${g.tagIds} tx ${g.txDeg.f()} ty ${g.tyDeg.f()} ($centring)"
+                } ?: "none")
             }
         }
     }

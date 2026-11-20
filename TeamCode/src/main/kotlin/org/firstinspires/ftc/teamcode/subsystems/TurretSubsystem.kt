@@ -41,6 +41,10 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
     var goalTxDeg: Double = Double.NaN
         private set
 
+    /** The goal's tx points at the CELL's middle, not just the average of its visible tags (see `GoalAim`). */
+    var goalCentred: Boolean = false
+        private set
+
     /** Tracking with `tx` inside [TurretConfig.onTargetDeg] for at least [TurretConfig.onTargetMs]. */
     var onTarget: Boolean = false
         private set
@@ -69,7 +73,8 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
                 val sighting = goal()
                 val now = clock.nanos()
                 goalTxDeg = sighting?.txDeg ?: Double.NaN
-                power = tracker.update(sighting?.txDeg, frameNanos(), robotTurnRate())
+                goalCentred = sighting?.centred ?: false
+                power = tracker.update(sighting, frameNanos(), robotTurnRate())
                 val inside = sighting != null && abs(sighting.txDeg) <= TurretConfig.onTargetDeg
                 onTargetSinceNs = if (inside) onTargetSinceNs ?: now else null
                 onTarget = onTargetSinceNs?.let { (now - it) / 1e6 >= TurretConfig.onTargetMs } ?: false
@@ -83,6 +88,7 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
     private fun makeSafe() {
         power = 0.0
         goalTxDeg = Double.NaN
+        goalCentred = false
         onTarget = false
         onTargetSinceNs = null
         tracker.reset()
@@ -123,8 +129,9 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
  * of the crosshair, so the turret turns clockwise (negative power):
  *  - feedforward: counter-rotate against the robot's turn so the camera stays
  *    on the goal without waiting for `tx` to grow;
- *  - P and D on `tx`, the D measured between Limelight frames (a frame
- *    repeated across loops adds nothing);
+ *  - P and D on `tx`. The D is measured between Limelight frames (a frame
+ *    repeated across loops adds nothing) and only while the same tags are in
+ *    view, since a tag entering or leaving can shift `tx` with no real motion;
  *  - [TurretConfig.kS] outside [TurretConfig.onTargetDeg] to get past the
  *    servos' deadband.
  * No goal means zero power and a fresh start on the next sighting.
@@ -132,23 +139,23 @@ class TurretSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("
 class TurretTracker {
     private var lastFrameNanos: Long? = null
     private var lastTxDeg = 0.0
+    private var lastSource: Pair<Set<Int>, Boolean>? = null
     private var txRateDegPerS = 0.0
 
-    fun update(txDeg: Double?, frameNanos: Long, robotTurnRateRadPerS: Double): Double {
-        if (txDeg == null || !txDeg.isFinite()) {
+    fun update(goal: GoalSighting?, frameNanos: Long, robotTurnRateRadPerS: Double): Double {
+        if (goal == null || !goal.txDeg.isFinite()) {
             reset()
             return 0.0
         }
+        val txDeg = goal.txDeg
+        val source = goal.tagIds.toSet() to goal.centred
         val last = lastFrameNanos
-        if (last == null) {
-            txRateDegPerS = 0.0
-        } else if (frameNanos != last) {
-            val dt = (frameNanos - last) / 1e9
-            txRateDegPerS = if (dt > 0) (txDeg - lastTxDeg) / dt else 0.0
-        }
         if (last == null || frameNanos != last) {
+            val dt = if (last == null) 0.0 else (frameNanos - last) / 1e9
+            txRateDegPerS = if (source == lastSource && dt > 0) (txDeg - lastTxDeg) / dt else 0.0
             lastFrameNanos = frameNanos
             lastTxDeg = txDeg
+            lastSource = source
         }
         val turnRateDegPerS = Math.toDegrees(robotTurnRateRadPerS).takeIf { it.isFinite() } ?: 0.0
         val feedforward = -turnRateDegPerS / TurretConfig.maxTurretDegPerS
@@ -160,6 +167,7 @@ class TurretTracker {
     fun reset() {
         lastFrameNanos = null
         lastTxDeg = 0.0
+        lastSource = null
         txRateDegPerS = 0.0
     }
 }

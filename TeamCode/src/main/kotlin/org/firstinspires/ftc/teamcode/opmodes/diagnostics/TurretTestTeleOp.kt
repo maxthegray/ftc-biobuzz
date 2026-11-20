@@ -61,6 +61,7 @@ class TurretTestTeleOp : TeleOpBase() {
             put("status", turret.health())
             put("power", turret.power)
             put("tx", turret.goalTxDeg)
+            put("centred", turret.goalCentred)
             put("onTarget", turret.onTarget)
             put("robot turn", drive.velocity)
             put("limelight", limelight.health())

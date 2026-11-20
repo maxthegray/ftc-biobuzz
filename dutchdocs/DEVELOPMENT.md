@@ -323,14 +323,23 @@ the device adapter: freshness and every AprilTag's `tx`/`ty`. `vision/GoalAim.kt
 decides where to aim:
 
 - **Our tags in view** (RED 30–37, BLUE 38–45): their CELL is raised (a
-  lowered CELL's tags face away). Aim at the average `tx` of its visible tags.
-  If both of our CELLs show, the higher one (larger `ty`) wins.
+  lowered CELL's tags face away). If both of our CELLs show, the higher one
+  (larger `ty`) wins.
+- **Aim at the CELL's middle.** A CELL's four tags sit in a row at known
+  offsets (−6.5, −2.75, 2.75, 6.5 in, in ID order). With the pipeline's Full
+  3D on and two or more of its tags visible, `GoalAim` fits that row through
+  the tags' 3D positions (never their rotations) and aims at its middle, so
+  the aim doesn't jump as tags come and go; it also gives the range to the
+  CELL. The fit is only trusted if the tags match their printed spacing and
+  their 3D directions match the Limelight's tx/ty; otherwise, and with one
+  tag, it falls back to the average `tx` of the visible tags. `GoalSighting
+  .centred` says which.
 - **No goal in view:** aim at our HIVE's pivot from the odometry pose
   (`GoalAim.pivotBearingRad`). Both CELLs are near it, so whichever is raised
   comes into view. Never shoot without a goal.
 
 That is all of it on purpose. The earlier HIVE estimator (3D goal from tag
-poses, raised/lowered voting, held goals, latency compensation) and the USB
+rotations, raised/lowered voting, held goals, latency compensation) and the USB
 ball camera are at git tag `vision-full`; restore files from there if they
 are ever needed. The **Vision Test** op-mode (`opmodes/diagnostics/`) shows
 every tag and each alliance's goal.

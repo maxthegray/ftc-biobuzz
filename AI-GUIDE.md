@@ -367,10 +367,14 @@ implements the fault policy in lifecycle rule 5.
   Driver Station's re-bind chords, so driver chords use Create.
 - **Vision is deliberately simple.** `GoalAim` filters the Limelight's tags
   by our alliance's IDs; a visible CELL is the raised one (lowered tags face
-  away), and if both of our CELLs show, the higher `ty` wins. With no goal in
-  view the turret aims at the HIVE pivot from odometry; never shoot without a
-  goal. No 3D tag poses, HIVE state or stored sightings: the full estimator is
-  at git tag `vision-full`; don't rebuild it unless asked.
+  away), and if both of our CELLs show, the higher `ty` wins. With two or
+  more of its tags visible, the aim point is the middle of the CELL's tag row,
+  fitted from the tags' 3D **positions** (Full 3D); the fit falls back to the
+  plain tx average when its spacing or direction checks fail. Tag
+  **rotations** are never used: the Limelight's angle order is unverified.
+  With no goal in view the turret aims at the HIVE pivot from odometry; never
+  shoot without a goal. No HIVE state or stored sightings: the full estimator
+  is at git tag `vision-full`; don't rebuild it unless asked.
 - **Tags are never used for localization.**
 
 ## When the user asks you to add a subsystem

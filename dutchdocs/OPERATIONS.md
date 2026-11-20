@@ -138,6 +138,7 @@ Configure over a laptop USB connection at `http://limelight.local:5801`
 | Standard | Family | AprilTag Classic 36h11 |
 | Standard | Marker Size | **82.55 mm** (3.25 in black square, manual §9.9) |
 | Standard | ID Filter | `30,31,…,45` |
+| Advanced | Full 3D | **On** (tag positions find the CELL's middle; without it the turret aims at the plain average of the visible tags) |
 | Advanced | Camera pose in robot space / field map | Leave unset; tags are never used for localization |
 
 Download the pipeline file from the web interface after tuning and commit it.
@@ -150,7 +151,11 @@ Download the pipeline file from the web interface after tuning and commit it.
 2. **Lowered tags.** With a HIVE tipped, look at the lowered CELL from around
    the field. If its tags ever appear, check that the goal line still names the
    raised CELL whenever both are in view.
-3. **Pivot aim.** From several spots, turn the robot to
+3. **CELL middle.** With Full 3D on, Vision Test's goal line says `centred`
+   and a range. Cover tags at one end of the row with a hand: the goal's tx
+   should barely move (well under a degree). If it never says `centred`,
+   check Full 3D and the 82.55 mm marker size.
+4. **Pivot aim.** From several spots, turn the robot to
    `GoalAim.pivotBearingRad`: the raised CELL's tags should be in view each time.
 
 ## 9. Turret tracking (Turret Test)
