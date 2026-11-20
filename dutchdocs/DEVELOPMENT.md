@@ -334,7 +334,9 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 | R1 (hold) | collect: intake and transfer staging |
 | L1 (hold) | eject: intake and transfer reversed |
 | Triangle | toggle flywheel pre-spin for the goal distance |
-| R2 (hold) | shoot: spin for the goal distance, feed once `readyToFire` |
+| R2 (hold) | shoot: spin for the goal distance, feed only while `readyToFire` (pauses and resumes) |
+
+The newest command wins: R1, L1 or Triangle during R2 cancels the shot, so press R2 again afterwards.
 
 There is no generic mechanism base class. Build each lift/arm/turret as a
 plain `SubsystemBase` using the SDK's `DcMotorEx` and `Servo` directly. Unit

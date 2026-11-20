@@ -5,6 +5,8 @@ import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitUntil
 import com.pedropathing.ivy.groups.Groups.parallel
+import com.pedropathing.ivy.groups.Groups.loop
+import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
@@ -30,8 +32,10 @@ import org.firstinspires.ftc.teamcode.vision.GoalAim
  *  - **R1** (hold): collect, intake and transfer staging.
  *  - **L1** (hold): eject, intake and transfer reversed.
  *  - **Triangle**: pre-spin the flywheel for the goal distance, press again to stop.
- *  - **R2** (hold): shoot. Spins for the goal distance and feeds only once the
- *    flywheel is at speed and the turret is on a camera goal.
+ *  - **R2** (hold): shoot. Spins for the goal distance and feeds only while the
+ *    flywheel is at speed and the turret is on a camera goal; feeding pauses
+ *    when that stops being true and resumes when it returns. R1, L1 or Triangle
+ *    replace it (newest command wins), so press R2 again afterwards.
  */
 @TeleOp(name = "Match RED", group = "Match")
 open class MatchTeleOp : TeleOpBase() {
@@ -73,10 +77,7 @@ open class MatchTeleOp : TeleOpBase() {
         operator.trigger { operator.r2 > 0.5 }.whileTrue(
             parallel(
                 shooter.forDistance { turret.goalDistanceIn },
-                sequential(
-                    waitUntil { readyToFire(shooter, turret) },
-                    parallel(transfer.feed(), intake.collect()),
-                ),
+                feedWhile({ readyToFire(shooter, turret) }, parallel(transfer.feed(), intake.collect())),
             ),
         )
     }
@@ -108,3 +109,7 @@ open class MatchTeleOp : TeleOpBase() {
 class MatchTeleOpBlue : MatchTeleOp() {
     override val initialAlliance: Alliance get() = Alliance.BLUE
 }
+
+/** Runs [feed] only while [ready] is true, pausing and resuming within one hold. */
+internal fun feedWhile(ready: () -> Boolean, feed: Command): Command =
+    loop(sequential(waitUntil(ready), race(feed, waitUntil { !ready() })))
