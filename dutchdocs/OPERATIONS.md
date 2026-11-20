@@ -208,6 +208,25 @@ Gains are in `TurretConfig` (Panels); copy tuned values into the code.
 5. **Turning:** rotate the robot slowly, then faster, while tracking. If `tx`
    lags the turn's direction, lower `maxTurretDegPerS`; if it leads, raise it.
 
+## 10. Shot Test (collecting shot data)
+
+The Diagnostics OpMode **Shot Test** drives normally on gamepad1, tracks the
+goal with the turret, and lets the operator (gamepad2) fire test shots. Start
+with the HIVE in view so `distance` reads. Operator controls: **Triangle**
+flywheel on/off; **dpad up/down** test RPM +/-100, **R1/L1** +/-10; **dpad
+right/left** test hood +/-0.005; **Cross** feeds one ball (feed time
+`ShotTestConfig.feedMs`) and logs `SHOT FIRED`; **Circle** logs `SHOT MADE`,
+**Square** `SHOT MISSED`.
+
+1. Pick 4-5 distances across the range you will shoot from.
+2. At each, try several RPM / hood pairs. Wait for `atSpeed`, press Cross, then
+   mark the result with Circle or Square. Mark every shot.
+3. `make pull-logs`, then read the events: each `SHOT FIRED distance=<in>
+   rpm=<target> actual=<rpm> hood=<pos> onTarget=<b> atSpeed=<b>` followed by
+   `SHOT MADE` / `SHOT MISSED` gives a `(distance, rpm, hood, made)` row.
+4. Per distance, take the made shots that were `atSpeed` and `onTarget`, and
+   add the best `ShotPoint(distance, rpm, hood)` to `ShotModel.table`.
+
 ## Logging
 
 Logging is automatic; see [dutchdocs/LOGGING.md](LOGGING.md) for WPILOG channels,
@@ -221,7 +240,7 @@ Record results in `PROGRESS.md`.
 
 **Install and reload**
 - [ ] Full APK install succeeds; Driver Station shows Drive Only RED, Drive
-      Only BLUE, Vision Test, Turret Test, Turret Tuning, Just Path RED (no Pedro Tuning op-mode).
+      Only BLUE, Vision Test, Turret Test, Turret Tuning, Shot Test, Just Path RED (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live and goes back
