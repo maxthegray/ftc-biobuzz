@@ -294,9 +294,14 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   (`aimMode`). `MANUAL`: the operator's stick (past `manualDeadband`) turns
   it at up to `manualPower`. `CAMERA`: stick centred and a goal in view,
   `TurretTracker` counter-rotates against the robot's turn (feedforward) and
-  adds P, I and D on `tx`. `HOLD`: no stick, no goal, only the feedforward, so
-  the turret roughly keeps its field direction. The feedforward adds to the
-  stick too. `onTarget` is true once `tx` has stayed within `onTargetDeg` for
+  adds P, I and D on `tx`. `HOLD`: no stick, no goal, the turret keeps its
+  field direction (a P on the encoder angle, `angleKP`, whose target follows
+  the robot's turn; feedforward only without an encoder). `UNWIND`: the camera
+  or hold needed an angle past a travel limit, so it swings a full turn the
+  other way at up to `maxPower`, latched until within `unwindDoneDeg`; an idle
+  hold (`recentreAfterMs`) within `recentreDeg` of a limit also swings when
+  that gains `recentreGainDeg` of room. The stick cancels a swing. The
+  feedforward runs in every mode. `onTarget` is true once `tx` has stayed within `onTargetDeg` for
   `onTargetMs` (camera only, so shooting needs a goal in view). `manual(power)`
   is for bring-up; every command's power stops at the travel limits once
   there is an angle.
@@ -310,7 +315,8 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   the hub's count 0 (power on with the turret forward) unless `zeroHere()`
   moved it, kept across op-modes, so auto's angle carries into teleop. A
   count jump sets `TurretZero.lost` and `angleRad` is null until re-zeroed.
-  Its only use is the travel limits (`RobotConfig.Turret.TRAVEL_DEG`).
+  It gives the travel limits (`RobotConfig.Turret.TRAVEL_DEG`, which must span
+  more than 360°) and the unwind/hold angles.
 
 **Shooter: flywheel and hood** (`ShooterSubsystem.kt`):
 - Hardware names are in `RobotConfig.Shooter`: flywheel `shooter_motor`

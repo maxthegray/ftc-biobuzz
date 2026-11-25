@@ -226,23 +226,33 @@ Turret Test); that lasts until the app restarts (a deploy too). If the count
 jumps (a hub reset or brownout) the angle is lost: health says so and there
 are no limits until you zero it again.
 
-**Travel.** `TRAVEL_DEG` (±180° until the team decides how the cables run;
-null to spin forever) limits every command once there is an angle: power
-toward a limit fades over the last `slowZoneDeg` and stops at it.
+**Travel.** `TRAVEL_DEG` (±200° placeholder until the cables are routed; it
+must span more than 360°; null to spin forever) limits every command once
+there is an angle: power toward a limit fades over the last `slowZoneDeg` and
+stops at it. Tracking never pushes into a limit: when the camera or hold needs
+an angle past one, `Turret/aimMode` goes `UNWIND` and the turret swings a full
+turn the other way to the same direction (`Turret/targetDeg`). With no goal
+and the stick centred for `recentreAfterMs`, a turret within `recentreDeg` of
+a limit re-centres the same way, so the camera rarely meets a limit while
+locked on.
 
 Checks:
 1. Turn the turret a quarter turn by hand: `Turret/angleDeg` reads about 90.
 2. Stop the op-mode, turn the turret by hand, start another op-mode: the angle
    still matches where it points.
 3. Manual toward a limit: the turret slows and stops at the limit.
+4. Turret Test, Cross on a tag, then spin the robot slowly one way: at the
+   limit the turret swings round (`UNWIND`) and locks back on. Raise
+   `angleKP` until the swing is quick, lower it if it overshoots at the end.
+5. Hide the tag near a limit and wait: after `recentreAfterMs` it re-centres.
 
 ### Operator aim (Match)
 
 In Match, the operator's right stick turns the turret (`manualPower` at full
 stick); let go and the camera locks on once the goal is in view. With the
 stick centred and no goal, `Turret/aimMode` is `HOLD`: spin the robot and the
-turret should roughly keep pointing the same way on the field (only as good
-as `maxTurretDegPerS`).
+turret should keep pointing the same way on the field (by the encoder; only
+as good as `maxTurretDegPerS` without one).
 
 ## 10. Shot Test (collecting shot data)
 

@@ -108,10 +108,11 @@ object RobotConfig {
 
         /**
          * How far the turret may turn each way from the robot's front, degrees
-         * CCW; null if it can spin forever. A placeholder until the team
-         * decides how the cables run. Enforced only with the encoder.
+         * CCW; null if it can spin forever. Must span more than 360° so every
+         * direction fits (tracking swings the long way round at a limit). A
+         * placeholder until the cables are routed. Enforced only with the encoder.
          */
-        val TRAVEL_DEG: ClosedFloatingPointRange<Double>? = -180.0..180.0
+        val TRAVEL_DEG: ClosedFloatingPointRange<Double>? = -200.0..200.0
     }
 
     /** BIOBUZZ period lengths and milestones measured from teleop start. */

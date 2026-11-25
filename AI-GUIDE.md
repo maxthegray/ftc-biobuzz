@@ -376,7 +376,10 @@ implements the fault policy in lifecycle rule 5.
   the camera locks on; there is no odometry aim and teleop never uses x/y
   (field-centric needs only the heading). Never shoot without a goal. No HIVE state or stored sightings: the full estimator
   is at git tag `vision-full`; don't rebuild it unless asked.
-- **The turret encoder only enforces travel limits.** Its zero is
+- **The turret encoder is for travel, not aim.** It enforces the limits and
+  lets tracking swing the long way round at one (`AimMode.UNWIND`, plus an
+  idle re-centre and an encoder hold); the camera and the operator still do
+  the aiming. Its zero is
   `TurretZero` (the hub's count 0, power on with the turret forward), kept
   across op-modes. The tag pose fix and encoder aiming were removed
   (git 861f67f has them); don't bring them back unless asked.
