@@ -45,9 +45,8 @@ data class TagSighting(val id: Int, val txDeg: Double, val tyDeg: Double, val ce
  * of the CELL's tag row, whichever of its tags are visible; [distanceIn] is
  * that point's horizontal distance from the turret axis (the shot model's
  * input), [heightIn] its height above the tiles (a check on the camera
- * mount: it should match the tape-measured tag height) and [middle] the row
- * middle itself in camera space (the tag pose fix's input). Otherwise tx/ty
- * are the plain average of the visible tags and all three are null.
+ * mount: it should match the tape-measured tag height). Otherwise tx/ty
+ * are the plain average of the visible tags and both are null.
  */
 data class GoalSighting(
     val tagIds: List<Int>,
@@ -56,7 +55,6 @@ data class GoalSighting(
     val centred: Boolean = false,
     val distanceIn: Double? = null,
     val heightIn: Double? = null,
-    val middle: CameraPoint? = null,
 )
 
 /**
@@ -124,17 +122,6 @@ object GoalAim {
     }
 
     /**
-     * Field direction from the turret axis ([RobotConfig.Turret.AXIS_FORWARD_IN]
-     * ahead of the robot's centre) to [alliance]'s HIVE pivot, radians CCW.
-     */
-    fun pivotDirectionRad(robot: Pose, alliance: Alliance): Double {
-        val p = pivot(alliance)
-        val axisX = robot.x() + RobotConfig.Turret.AXIS_FORWARD_IN * cos(robot.heading())
-        val axisY = robot.y() + RobotConfig.Turret.AXIS_FORWARD_IN * sin(robot.heading())
-        return atan2(p.y() - axisY, p.x() - axisX)
-    }
-
-    /**
      * One CELL's visible tags as a goal. With two or more 3D tag centres, fit
      * the row through them (tag centre = middle + offset · along, using positions
      * only, never their rotations) and aim at its middle: the visible tags'
@@ -183,7 +170,6 @@ object GoalAim {
             centred = true,
             distanceIn = middle.distanceFromTurretIn,
             heightIn = middle.heightIn,
-            middle = middle,
         )
     }
 }

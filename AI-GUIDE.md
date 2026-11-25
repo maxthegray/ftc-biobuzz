@@ -21,7 +21,7 @@ Layout (flat on purpose; don't add one-file folders):
 
 - `subsystems/`: every mechanism, season or not (drive, localizer, Limelight,
   intake, transfer, shooter, turret).
-- `vision/`: season vision logic (`GoalAim`: which tags are the goal, pivot fallback; `TagFix`: teleop x/y from tags).
+- `vision/`: season vision logic (`GoalAim`: which tags are the goal, the HIVE pivot for auto).
 - `opmodes/`: teleop and autos, plus `diagnostics/` and `skeletons/`.
 - `core/`: the framework students don't touch (`Robot`, `OpModeBase`,
   `SubsystemBase`, `GamepadEx`, `Alliance`) and
@@ -372,20 +372,14 @@ implements the fault policy in lifecycle rule 5.
   fitted from the tags' 3D **positions** (Full 3D); the fit falls back to the
   plain tx average when its spacing or direction checks fail. Tag
   **rotations** are never used: the Limelight's angle order is unverified.
-  With no goal in view the turret holds the goal's last field direction for
-  `holdMs`, then aims at the HIVE pivot from odometry (only with the turret
-  encoder's angle; camera-only without it); never shoot without a goal. No HIVE state or stored sightings: the full estimator
+  In teleop the operator aims the turret roughly with the right stick until
+  the camera locks on; there is no odometry aim and teleop never uses x/y
+  (field-centric needs only the heading). Never shoot without a goal. No HIVE state or stored sightings: the full estimator
   is at git tag `vision-full`; don't rebuild it unless asked.
-- **Tags fix x/y only in teleop** (`vision/TagFix`): on the driver's Square,
-  or once on its own after the driver's Triangle when the pose is an assumed
-  park (both wait for that Triangle, since the fix trusts the heading). It uses the
-  CELL's fitted row middle (`GoalSighting.middle`, never single tags or tag
-  rotations) and the turret encoder's angle, so it reports "no turret angle"
-  while `RobotConfig.Turret.ENCODER` is null. The encoder zero is
-  `TurretZero` (the hub's count 0, power on with the turret forward), which
-  carries across op-modes, so no handoff is needed. Only a still robot and turret,
-  raised-height CELLs within 120 in, positions agreeing within 3 in. Never in
-  auto, never continuous; heading stays on the Pinpoint.
+- **The turret encoder only enforces travel limits.** Its zero is
+  `TurretZero` (the hub's count 0, power on with the turret forward), kept
+  across op-modes. The tag pose fix and encoder aiming were removed
+  (git 861f67f has them); don't bring them back unless asked.
 
 ## When the user asks you to add a subsystem
 

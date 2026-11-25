@@ -48,7 +48,6 @@ class TurretEncoderTest {
         clock.advanceMs(500.0)
         t.periodic()
         assertNull(t.angleRad)
-        assertEquals(0.0, t.stillForMs, 0.0)
     }
 
     @Test
@@ -139,20 +138,4 @@ class TurretEncoderTest {
 
     private fun ticksFor(deg: Double) = (deg / 360.0 * RobotConfig.Turret.ENCODER_TICKS_PER_TURRET_REV).toInt()
 
-    @Test
-    fun stillTimerResetsOnMotion() {
-        val t = turret("enc")
-        t.periodic()
-        clock.advanceMs(200.0)
-        encoder.position = 5
-        t.periodic()
-        assertEquals(200.0, t.stillForMs, 1e-6)
-        clock.advanceMs(100.0)
-        encoder.position = 20
-        t.periodic()
-        assertEquals(0.0, t.stillForMs, 1e-6)
-        clock.advanceMs(300.0)
-        t.periodic()
-        assertEquals(300.0, t.stillForMs, 1e-6)
-    }
 }

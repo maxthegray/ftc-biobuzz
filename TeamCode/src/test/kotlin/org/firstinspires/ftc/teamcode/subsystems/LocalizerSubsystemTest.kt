@@ -104,23 +104,6 @@ class LocalizerSubsystemTest {
     }
 
     @Test
-    fun aTagFixEndsTheAssumedParkWarning() {
-        val localizer = LocalizerSubsystem(
-            PedroDriveFixture(tuned = false).follower,
-            onFault = {},
-            onStatusFault = {},
-            poseSource = LocalizerSubsystem.PoseSource.ASSUMED_PARK,
-        ).also(::initialized)
-        assertTrue("POSE ASSUMED" in localizer.health())
-
-        localizer.setPose(Pose(30.0, 40.0, 0.0))
-        localizer.poseSource = LocalizerSubsystem.PoseSource.TAGS
-        localizer.periodic()
-
-        assertEquals("ok, x/y from tags", localizer.health())
-    }
-
-    @Test
     fun watchdogSurvivesThrowingFaultPolicy() {
         val h = WatchdogHarness()
         val localizer = LocalizerSubsystem(

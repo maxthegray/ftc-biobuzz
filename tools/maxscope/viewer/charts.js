@@ -467,7 +467,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       Overview: ['battery', 'loop/totalNanos'],
       Drive: ['velocity::0', 'velocity::1', 'velocity::2'],
       Timing: ['loop/totalNanos', 'loop/windowMaxTotalNanos', 'loop/recordNanos'],
-      Turret: ['Turret/goalTxDeg', 'Turret/power', 'Turret/pTerm', 'Turret/iTerm', 'Turret/dTerm', 'Turret/kSTerm', 'Turret/turnTerm', 'Turret/angleDeg', 'Turret/targetDeg'],
+      Turret: ['Turret/goalTxDeg', 'Turret/power', 'Turret/pTerm', 'Turret/iTerm', 'Turret/dTerm', 'Turret/kSTerm', 'Turret/turnTerm', 'Turret/angleDeg'],
       Vision: ['Limelight/frameAgeMs', 'Limelight/frameIntervalMs', 'BallCamera/frame/ageMs', 'BallCamera/frame/processingMs', 'BallCamera/target/horizontalDeg'],
     }[preset];
     chart.keys = [];

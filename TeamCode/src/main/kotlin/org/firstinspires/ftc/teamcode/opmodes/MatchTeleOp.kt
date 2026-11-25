@@ -8,14 +8,11 @@ import com.pedropathing.ivy.groups.Groups.loop
 import com.pedropathing.ivy.groups.Groups.parallel
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
-import com.pedropathing.math.Pose
 import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.CRServo
 import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.Servo
-import java.util.Locale
-import kotlin.math.hypot
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
@@ -23,17 +20,18 @@ import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
-import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem.PoseSource
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.readyToFire
 import org.firstinspires.ftc.teamcode.vision.GoalAim
-import org.firstinspires.ftc.teamcode.vision.TagFix
 
 /**
- * Match teleop. The driver drives on gamepad1 with [TeleOpBase]'s controls;
- * the turret tracks our alliance's goal. Operator (gamepad2):
+ * Match teleop. The driver drives on gamepad1 with [TeleOpBase]'s controls.
+ * Operator (gamepad2):
+ *  - **Right stick X**: aim the turret roughly by hand; centred, the camera
+ *    locks onto our alliance's goal once it's in view. The turn feedforward
+ *    always runs, so the turret roughly keeps its direction while the robot turns.
  *  - **R1** (hold): collect, intake and transfer staging.
  *  - **L1** (hold): eject, intake and transfer reversed.
  *  - **Triangle**: pre-spin the flywheel for the goal distance, press again to
@@ -43,12 +41,6 @@ import org.firstinspires.ftc.teamcode.vision.TagFix
  *    flywheel is at speed and the turret is on a camera goal; feeding pauses
  *    when that stops being true and resumes when it returns. R1 or L1 replace
  *    it (newest command wins), so press R2 again afterwards.
- *
- * Driver **Square**: fix the pose's x/y from the raised CELLs' tags
- * ([TagFix]) within 2 s; two blips on a fix, one on giving up, and telemetry
- * shows why not. On an assumed park pose it waits for the driver's Triangle
- * (squared up); after that Triangle one automatic attempt runs until the
- * first fix.
  */
 @TeleOp(name = "Match RED", group = "Match")
 open class MatchTeleOp : TeleOpBase() {
@@ -61,9 +53,6 @@ open class MatchTeleOp : TeleOpBase() {
 
     private var preSpinOn = false
     private var preSpin: Command? = null
-
-    private var manualFixUntilNs: Long? = null
-    private var fixStatus = "not tried"
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.standard +
@@ -87,15 +76,8 @@ open class MatchTeleOp : TeleOpBase() {
             goal = { GoalAim.goal(alliance, limelight.tags) },
             frameNanos = { limelight.frameNanos },
             robotTurnRate = { drive.velocity.omega },
-            captureNanos = { limelight.captureNanos },
-            heading = { drive.pose.heading() },
-            pivotDirection = {
-                GoalAim.pivotDirectionRad(drive.pose, alliance)
-                    .takeIf { localizer.fault == null && localizer.statusFault == null }
-            },
+            manual = { -operator.rightStickX },
         )
-
-        driver.button(Button.SQUARE).onTrue(logged("Pose fix try", instant { startManualFix() }))
 
         operator.button(Button.R1).whileTrue(parallel(intake.collect(), transfer.stage()))
         operator.button(Button.L1).whileTrue(parallel(intake.eject(), transfer.reverse()))
@@ -120,64 +102,7 @@ open class MatchTeleOp : TeleOpBase() {
         }
     }
 
-    private fun startManualFix() {
-        val blocked = TagFix.allowed(localizer.poseSource, headingReset)
-        if (blocked != null) {
-            fixStatus = blocked
-            return
-        }
-        manualFixUntilNs = robot.clock.nanos() + MANUAL_FIX_NS
-    }
-
-    /** Runs a fix attempt this loop: a Square try, or the one automatic try after Triangle on an assumed park pose. */
-    private fun tryPoseFix() {
-        val manualUntil = manualFixUntilNs
-        val automatic = headingReset && localizer.poseSource == PoseSource.ASSUMED_PARK
-        if (manualUntil == null && !automatic) return
-        if (localizer.fault != null || localizer.statusFault != null) {
-            manualFixUntilNs = null
-            fixStatus = "localizer fault"
-            return
-        }
-        val v = drive.velocity
-        val input = TagFix.Input(
-            goals = GoalAim.goals(limelight.tags),
-            pose = drive.pose,
-            speedInPerS = hypot(v.vx, v.vy),
-            turnDegPerS = Math.toDegrees(v.omega),
-            turretRad = turret.angleRad,
-            turretStillMs = turret.stillForMs,
-        )
-        when (val result = TagFix.evaluate(input)) {
-            is TagFix.Result.Fix -> {
-                manualFixUntilNs = null
-                fixStatus = String.format(Locale.US, "fixed x=%.1f y=%.1f", result.x, result.y)
-                Scheduler.schedule(applyFix(result))
-            }
-            is TagFix.Result.Rejected -> {
-                fixStatus = result.reason
-                if (manualUntil != null && robot.clock.nanos() >= manualUntil) {
-                    manualFixUntilNs = null
-                    driver.raw.rumbleBlips(1)
-                }
-            }
-        }
-    }
-
-    private fun applyFix(fix: TagFix.Result.Fix): Command = logged(
-        "Pose fix",
-        instant {
-            localizer.setPose(Pose(fix.x, fix.y, drive.pose.heading()))
-            localizer.poseSource = PoseSource.TAGS
-            robot.recordEvent(
-                String.format(Locale.US, "POSE FIX x=%.1f y=%.1f from=%s", fix.x, fix.y, fix.cells.joinToString(",")),
-            )
-            driver.raw.rumbleBlips(2)
-        }.requiring(drive),
-    )
-
     override fun onLoop() {
-        tryPoseFix()
         telemetryBag.section("Match") {
             put("goal centred", turret.goalCentred)
             put("goal distance in", turret.goalDistanceIn)
@@ -186,15 +111,9 @@ open class MatchTeleOp : TeleOpBase() {
             put("target rpm", shooter.targetRpm)
             put("actual rpm", shooter.rpm)
             put("readyToFire", readyToFire(shooter, turret))
-            put("poseSource", localizer.poseSource.name)
-            put("pose fix", fixStatus)
             put("turret angle deg", turret.angleDeg)
             put("turret aim", turret.aimMode.name)
         }
-    }
-
-    private companion object {
-        const val MANUAL_FIX_NS = 2_000_000_000L
     }
 }
 

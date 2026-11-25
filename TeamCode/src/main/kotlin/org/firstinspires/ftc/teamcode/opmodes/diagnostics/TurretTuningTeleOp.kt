@@ -55,7 +55,6 @@ class TurretTuningTeleOp : OpModeBase() {
                 goal = { Alliance.entries.firstNotNullOfOrNull { GoalAim.goal(it, limelight.tags) } },
                 frameNanos = { limelight.frameNanos },
                 robotTurnRate = { 0.0 },
-                captureNanos = { limelight.captureNanos },
             ),
         )
         driver.button(Button.SQUARE).onTrue(instant { }.requiring(turret))
@@ -69,12 +68,11 @@ class TurretTuningTeleOp : OpModeBase() {
             put("centred", turret.goalCentred)
             put("distance / height (in)", "%.1f / %.1f".format(Locale.US, turret.goalDistanceIn, turret.goalHeightIn))
             put("onTarget", turret.onTarget)
-            put("angle / target deg", "%.1f / %.1f".format(Locale.US, turret.angleDeg, turret.targetDeg))
+            put("angle deg", turret.angleDeg)
             put("aim", turret.aimMode.name)
             put("power", turret.power)
             put("P / I / D / kS", "%.3f / %.3f / %.3f / %.3f".format(Locale.US, turret.pTerm, turret.iTerm, turret.dTerm, turret.kSTerm))
             put("gains kP / kI / kD / kS", "${TurretConfig.kP} / ${TurretConfig.kI} / ${TurretConfig.kD} / ${TurretConfig.kS}")
-            put("angle gains kP / kD", "${TurretConfig.angleKP} / ${TurretConfig.angleKD}")
             put("limelight", limelight.health())
         }
     }

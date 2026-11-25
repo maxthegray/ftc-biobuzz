@@ -65,9 +65,6 @@ class LocalizerSubsystem(
 
         /** No usable handoff: the alliance park pose, a guess. */
         ASSUMED_PARK,
-
-        /** Teleop's tag pose fix (`vision/TagFix`) set x/y; heading stays the Pinpoint's. */
-        TAGS,
     }
 
     /** Where the current pose came from; set it together with [setPose]. */
@@ -236,7 +233,6 @@ class LocalizerSubsystem(
 
     override fun health(): String = fault?.let { "FAULT: $it" } ?: statusFault?.let { "FAULT (pose still live): $it" } ?: when {
         ready && poseSource == PoseSource.ASSUMED_PARK -> "ok, POSE ASSUMED AT PARK (no auto handoff)"
-        ready && poseSource == PoseSource.TAGS -> "ok, x/y from tags"
         ready -> "ok"
         !startPoseConfirmed -> "waiting for start pose ${startingPose} (status ${lastStatus ?: "unread"})"
         else -> "waiting for Pinpoint READY (status ${lastStatus ?: "unread"})"

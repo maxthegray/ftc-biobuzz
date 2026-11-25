@@ -24,6 +24,7 @@ class TurretTrackingTest {
     private var tx: Double? = null
     private var frame = 1L
     private var turnRate = 0.0
+    private var stick = 0.0
 
     @Before
     fun setUp() {
@@ -36,6 +37,8 @@ class TurretTrackingTest {
         TurretConfig.maxPower = 0.5
         TurretConfig.onTargetDeg = 1.5
         TurretConfig.onTargetMs = 100.0
+        TurretConfig.manualPower = 0.4
+        TurretConfig.manualDeadband = 0.1
         val hardwareMap = FakeHardwareMap()
         RobotConfig.Turret.SERVOS.forEachIndexed { i, name -> hardwareMap.put(name, servos[i].device) }
         turret.init(hardwareMap)
@@ -58,8 +61,52 @@ class TurretTrackingTest {
             goal = { tx?.let { GoalSighting(listOf(34), it, 10.0) } },
             frameNanos = { frame },
             robotTurnRate = { turnRate },
+            manual = { stick },
         ),
     )
+
+    @Test
+    fun theOperatorsStickOverridesTheCamera() {
+        tx = 0.0
+        stick = 0.5
+        track()
+        tick()
+        assertEquals(AimMode.MANUAL, turret.aimMode)
+        assertEquals(0.2, turret.power, 1e-9)
+        tick(200.0)
+        assertFalse(turret.onTarget)
+    }
+
+    @Test
+    fun aCentredStickHandsTheTurretBackToTheCamera() {
+        tx = 10.0
+        stick = 0.5
+        track()
+        tick()
+        stick = 0.05
+        tick()
+        assertEquals(AimMode.CAMERA, turret.aimMode)
+        assertEquals(-(0.02 * 10.0 + 0.03), turret.power, 1e-9)
+    }
+
+    @Test
+    fun withNoGoalOnlyTheTurnFeedforwardRuns() {
+        turnRate = Math.toRadians(150.0)
+        track()
+        tick()
+        assertEquals(AimMode.HOLD, turret.aimMode)
+        assertEquals(-0.5, turret.power, 1e-9)
+        assertEquals(-0.5, turret.turnTerm, 1e-9)
+    }
+
+    @Test
+    fun theTurnFeedforwardAddsToTheStick() {
+        stick = 0.5
+        turnRate = Math.toRadians(150.0)
+        track()
+        tick()
+        assertEquals(0.2 - 0.5, turret.power, 1e-9)
+    }
 
     private fun sighting(tx: Double, vararg ids: Int = intArrayOf(34), centred: Boolean = false) =
         GoalSighting(ids.toList(), tx, 10.0, centred)

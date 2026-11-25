@@ -290,28 +290,27 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 **Turret tracks with the camera** (`TurretSubsystem.kt`):
 - Its servos are in continuous-rotation mode: names in
   `RobotConfig.Turret.SERVOS`, positive power turns it counterclockwise.
-- `track(goal, frameNanos, robotTurnRate, captureNanos, heading,
-  pivotDirection)` keeps the Limelight on the goal. Without an encoder angle
-  it is camera-only (`TurretTracker`): it counter-rotates against the robot's
-  turn (feedforward), adds P and D on `tx`, and stops when the goal is out of
-  view. With one it runs `TurretAim`: each frame sets the goal's field
-  direction from where the camera pointed when the image was taken, held for
-  `holdMs` after the goal drops out, then the HIVE pivot from odometry
-  (`GoalAim.pivotDirectionRad`); a PD on the encoder angle drives the target,
-  wrapped into `RobotConfig.Turret.TRAVEL_DEG`. `onTarget` is true once `tx`
-  has stayed within `onTargetDeg` for `onTargetMs` (camera only, so shooting
-  still needs a goal in view). `manual(power)` is for bring-up; every
-  command's power stops at the travel limits once there is an angle.
+- `track(goal, frameNanos, robotTurnRate, manual)` aims the turret
+  (`aimMode`). `MANUAL`: the operator's stick (past `manualDeadband`) turns
+  it at up to `manualPower`. `CAMERA`: stick centred and a goal in view,
+  `TurretTracker` counter-rotates against the robot's turn (feedforward) and
+  adds P, I and D on `tx`. `HOLD`: no stick, no goal, only the feedforward, so
+  the turret roughly keeps its field direction. The feedforward adds to the
+  stick too. `onTarget` is true once `tx` has stayed within `onTargetDeg` for
+  `onTargetMs` (camera only, so shooting needs a goal in view). `manual(power)`
+  is for bring-up; every command's power stops at the travel limits once
+  there is an angle.
 - Gains are placeholders in `TurretConfig` (kP, kI, kD, kS, turn
   feedforward); tune them in Panels with **Turret Tuning** (bench, camera and
   servos only), then **Turret Test** (driving). Each term is public state
   (`pTerm`, `iTerm`, `dTerm`, `turnTerm`, `kSTerm`), so it is logged.
-- `angleRad` (CCW from the robot's front) and `stillForMs` come from the REV
+- `angleRad` (CCW from the robot's front) comes from the REV
   Through Bore read on the motor port named `RobotConfig.Turret.ENCODER`
   (null until it is fitted, so `angleRad` is null). The zero is `TurretZero`:
   the hub's count 0 (power on with the turret forward) unless `zeroHere()`
   moved it, kept across op-modes, so auto's angle carries into teleop. A
   count jump sets `TurretZero.lost` and `angleRad` is null until re-zeroed.
+  Its only use is the travel limits (`RobotConfig.Turret.TRAVEL_DEG`).
 
 **Shooter: flywheel and hood** (`ShooterSubsystem.kt`):
 - Hardware names are in `RobotConfig.Shooter`: flywheel `shooter_motor`
@@ -337,22 +336,17 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   is `atSpeed && turret.onTarget`: the gate for feeding a shot.
 
 **Match RED / Match BLUE** (`opmodes/MatchTeleOp.kt`) drive on gamepad1 as in
-`TeleOpBase`; the turret tracks our alliance's goal. Operator (gamepad2):
+`TeleOpBase`. Operator (gamepad2):
 
 | Control | Action |
 |---|---|
+| Right stick X | aim the turret by hand; centred, the camera locks onto our alliance's goal |
 | R1 (hold) | collect: intake and transfer staging |
 | L1 (hold) | eject: intake and transfer reversed |
 | Triangle | toggle flywheel pre-spin for the goal distance (kept through R2, resumes on release; shown as `pre-spin` in telemetry) |
 | R2 (hold) | shoot: spin for the goal distance, feed only while `readyToFire` (pauses and resumes) |
 
 The newest command wins: R1 or L1 during R2 cancels the shot, so press R2 again afterwards.
-
-The driver's **Square** fixes the pose's x/y from the tags (see
-[Vision](#vision)) within 2 s: two blips on a fix, one when it gives up, and
-the Match telemetry's `pose fix` line says why not. On an assumed park pose
-Square says "press Triangle first"; after the driver squares up and presses
-Triangle, one automatic fix runs until it lands.
 
 There is no generic mechanism base class. Build each lift/arm/turret as a
 plain `SubsystemBase` using the SDK's `DcMotorEx` and `Servo` directly. Unit
@@ -379,19 +373,10 @@ decides where to aim:
   their 3D directions match the Limelight's tx/ty; otherwise, and with one
   tag, it falls back to the average `tx` of the visible tags. `GoalSighting
   .centred` says which.
-- **No goal in view:** aim at our HIVE's pivot from the odometry pose
-  (`GoalAim.pivotBearingRad`). Both CELLs are near it, so whichever is raised
+- **No goal in view:** in teleop the operator turns the turret toward the
+  HIVE by hand. Auto knows its pose, so it can face our HIVE's pivot
+  (`GoalAim.pivotBearingRad`); both CELLs are near it, so whichever is raised
   comes into view. Never shoot without a goal.
-
-- **Tag pose fix** (`vision/TagFix.kt`, teleop only): a centred goal's row
-  middle (`GoalSighting.middle`) is a known field point
-  (`TagFix.rowMiddle(cell)`, from the manual geometry until #102 measures
-  it), so the camera mount, the turret encoder angle and the Pinpoint
-  heading give the robot's x/y. `GoalAim.goals` lists every CELL in view,
-  both alliances. A fix needs the turret angle, a still robot (< 2 in/s,
-  < 10°/s) and turret (300 ms), CELLs at the raised height (within 4 in)
-  and within 120 in, and agreeing positions (within 3 in); it takes their
-  median. Heading is never changed.
 
 That is all of it on purpose. The earlier HIVE estimator (3D goal from tag
 rotations, raised/lowered voting, held goals, latency compensation) and the USB

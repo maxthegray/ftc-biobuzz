@@ -157,7 +157,7 @@ Configure over a laptop USB connection at `http://limelight.local:5801`
 | Standard | Marker Size | **82.55 mm** (3.25 in black square, manual §9.9) |
 | Standard | ID Filter | `30,31,…,45` |
 | Advanced | Full 3D | **On** (tag positions find the CELL's middle; without it the turret aims at the plain average of the visible tags) |
-| Advanced | Camera pose in robot space / field map | Leave unset; the teleop tag fix uses its own mount numbers in `RobotConfig.Turret` |
+| Advanced | Camera pose in robot space / field map | Leave unset; the distance math uses its own mount numbers in `RobotConfig.Turret` |
 
 Download the pipeline file from the web interface after tuning and commit it.
 
@@ -212,8 +212,7 @@ Gains are in `TurretConfig` (Panels); copy tuned values into the code.
 
 The Through Bore plugs into a motor port's encoder input. In
 `RobotConfig.Turret` set `ENCODER` to that port's motor name (null until it
-is fitted: camera-only tracking, no travel limits, and the tag fix answers
-"no turret angle"), `ENCODER_REVS_PER_TURRET_REV` to the encoder's gearing
+is fitted: no travel limits), `ENCODER_REVS_PER_TURRET_REV` to the encoder's gearing
 (8192 counts per encoder turn) and `ENCODER_REVERSED` if `Turret/angleDeg`
 falls while the turret turns counterclockwise. Nothing may set that port's
 motor to `STOP_AND_RESET_ENCODER`.
@@ -224,48 +223,26 @@ powered on) is the robot's front, so **power the robot on with the turret
 facing forward** (its forward mark). To re-zero without a power cycle, line
 the turret up forward and press **Triangle** in Turret Tuning (**dpad up** in
 Turret Test); that lasts until the app restarts (a deploy too). If the count
-jumps (a hub reset or brownout) the angle is lost: health says so, tracking
-falls back to camera-only with no limits, and the tag fix stops, until you
-zero it again.
+jumps (a hub reset or brownout) the angle is lost: health says so and there
+are no limits until you zero it again.
 
 **Travel.** `TRAVEL_DEG` (±180° until the team decides how the cables run;
 null to spin forever) limits every command once there is an angle: power
-toward a limit fades over the last `slowZoneDeg` and stops at it, and aiming
-goes the long way round rather than past a limit.
-
-**With an angle, tracking works on the turret's angle** (`Turret/aimMode`):
-`CAMERA` sets a target from where the camera pointed when the frame was
-taken, `HOLD` keeps that direction for `holdMs` after the goal drops out, then
-`PIVOT` points at the HIVE pivot from odometry (Match teleop only), else
-`NONE`. A PD (`angleKP`, `angleKD`) drives `Turret/angleDeg` to
-`Turret/targetDeg` every loop.
+toward a limit fades over the last `slowZoneDeg` and stops at it.
 
 Checks:
 1. Turn the turret a quarter turn by hand: `Turret/angleDeg` reads about 90.
 2. Stop the op-mode, turn the turret by hand, start another op-mode: the angle
    still matches where it points.
-3. Turret Tuning, Cross: raise `angleKP` until it snaps onto the tag, add
-   `angleKD` if it overshoots. Hide the tag: it holds for `holdMs`, then stops.
-4. Manual toward a limit: the turret slows and stops at the limit.
+3. Manual toward a limit: the turret slows and stops at the limit.
 
-### Tag pose fix at the robot (#113)
+### Operator aim (Match)
 
-At a field with a real HIVE, a CELL raised:
-
-1. Put the robot on a tape-measured spot that isn't the park pose, init
-   Match with no auto before it (Health says POSE ASSUMED AT PARK) and start.
-   With raised tags in view nothing fixes on its own, and Square shows
-   `press Triangle first`.
-2. Square the robot up facing away from the wall and press Triangle: within
-   a second or so the automatic fix lands, the pose reads within ~2 in of the
-   tape spot and Health says `x/y from tags`.
-3. Drive, shove the robot sideways a few times, stop with raised tags in
-   view, press Square: the pose comes back within ~2 in.
-4. Square while driving or while the turret turns: `robot moving` /
-   `turret moving`, no fix.
-5. Tip the HIVE; Square where only the lowered or tipping CELL shows: no fix.
-
-Then pull the logs: each fix is a `POSE FIX x=… y=… from=<cells>` event.
+In Match, the operator's right stick turns the turret (`manualPower` at full
+stick); let go and the camera locks on once the goal is in view. With the
+stick centred and no goal, `Turret/aimMode` is `HOLD`: spin the robot and the
+turret should roughly keep pointing the same way on the field (only as good
+as `maxTurretDegPerS`).
 
 ## 10. Shot Test (collecting shot data)
 
