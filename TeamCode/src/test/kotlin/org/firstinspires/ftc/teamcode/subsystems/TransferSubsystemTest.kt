@@ -87,6 +87,28 @@ class TransferSubsystemTest {
     }
 
     @Test
+    fun aMagDumpOpensOnceReadyAndStaysOpenWhileItPauses() {
+        var ready = false
+        Scheduler.schedule(transfer.feed { ready })
+        tick()
+        assertSafe()
+
+        ready = true
+        tick(0.0)
+        tick(TransferConfig.blockerTravelMs)
+        motors.forEach { assertEquals(TransferConfig.feedPower, it.power, 0.0) }
+
+        ready = false
+        tick()
+        assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
+        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+
+        ready = true
+        tick()
+        motors.forEach { assertEquals(TransferConfig.feedPower, it.power, 0.0) }
+    }
+
+    @Test
     fun aDelayedFirstWriteDoesNotConsumeTheBlockerTravelTime() {
         transfer.writeHardware()
         Scheduler.schedule(transfer.feed())

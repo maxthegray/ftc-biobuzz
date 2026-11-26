@@ -37,10 +37,12 @@ import org.firstinspires.ftc.teamcode.vision.GoalAim
  *  - **Triangle**: pre-spin the flywheel for the goal distance, press again to
  *    stop. The pre-spin is the operator's intent: it survives R2 and comes
  *    back when R2 is released.
- *  - **R2** (hold): shoot. Spins for the goal distance and feeds only while the
- *    flywheel is at speed and the turret is on a camera goal; feeding pauses
- *    when that stops being true and resumes when it returns. R1 or L1 replace
- *    it (newest command wins), so press R2 again afterwards.
+ *  - **R2** (hold): dump the mag. Spins for the goal distance; the blocker
+ *    opens the first time the flywheel is at speed and the turret is on a
+ *    camera goal, and stays open until R2 is released. The transfer and intake
+ *    run only while that holds, so they pause while the flywheel recovers
+ *    between balls. R1 or L1 replace it (newest command wins), so press R2
+ *    again afterwards.
  */
 @TeleOp(name = "Match RED", group = "Match")
 open class MatchTeleOp : TeleOpBase() {
@@ -85,7 +87,8 @@ open class MatchTeleOp : TeleOpBase() {
         operator.trigger { operator.r2 > 0.5 }.whileTrue(
             parallel(
                 shooter.forDistance { turret.goalDistanceIn },
-                feedWhile({ readyToFire(shooter, turret) }, parallel(transfer.feed(), intake.collect())),
+                transfer.feed { readyToFire(shooter, turret) },
+                feedWhile({ readyToFire(shooter, turret) }, intake.collect()),
             ),
         )
         operator.trigger { operator.r2 <= 0.5 }.onTrue(logged("Pre-spin resume", instant { syncPreSpin() }))

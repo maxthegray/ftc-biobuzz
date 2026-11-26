@@ -20,8 +20,9 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
  * a feed:
  *  - [hold] (the default): blocker closed, motors off.
  *  - [stage]: blocker closed, motors pushing balls up against it.
- *  - [feed]: blocker open; motors run only once it has had
- *    [TransferConfig.blockerTravelMs] to swing clear.
+ *  - [feed]: one mag dump. The blocker opens the first time `ready` is true
+ *    and stays open until the command ends; motors run while `ready`, once
+ *    it has had [TransferConfig.blockerTravelMs] to swing clear.
  *  - [reverse]: blocker closed, motors backwards.
  * Every command closes the blocker and stops the motors when it ends.
  *
@@ -87,13 +88,19 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
         motorPower = TransferConfig.stagePower
     }
 
-    /** Opens the blocker and, once it is clear, feeds balls into the turret until interrupted. */
-    fun feed(): Command = transferCommand("Transfer feed") {
-        if (!blockerOpen) {
+    /**
+     * Dumps the mag into the turret until interrupted: opens the blocker the
+     * first time [ready] is true and keeps it open, then runs the motors
+     * whenever [ready] and the blocker is clear (pausing while, say, the
+     * flywheel recovers between balls).
+     */
+    fun feed(ready: () -> Boolean = { true }): Command = transferCommand("Transfer feed") {
+        val go = ready()
+        if (!blockerOpen && go) {
             blockerOpen = true
             blockerOpenedAtNs = null
         }
-        motorPower = if (blockerSettled) TransferConfig.feedPower else 0.0
+        motorPower = if (go && blockerSettled) TransferConfig.feedPower else 0.0
     }
 
     /** Runs the middle motors backwards with the blocker closed until interrupted. */

@@ -280,8 +280,9 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   never push into a closed blocker:
   - `hold()` is the default (blocker closed, motors off);
   - `stage()` pushes balls up against the closed blocker;
-  - `feed()` opens the blocker and runs the motors only after
-    `blockerTravelMs`;
+  - `feed(ready)` is one mag dump: the blocker opens the first time `ready`
+    is true and stays open until it ends; the motors run while `ready`,
+    after `blockerTravelMs`;
   - `reverse()` runs the motors backwards with the blocker closed.
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
 - Match RED / Match BLUE and Shot Test register them; `init` fails on a missing device.
@@ -350,7 +351,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 | R1 (hold) | collect: intake and transfer staging |
 | L1 (hold) | eject: intake and transfer reversed |
 | Triangle | toggle flywheel pre-spin for the goal distance (kept through R2, resumes on release; shown as `pre-spin` in telemetry) |
-| R2 (hold) | shoot: spin for the goal distance, feed only while `readyToFire` (pauses and resumes) |
+| R2 (hold) | dump the mag: spin for the goal distance; the blocker opens at the first `readyToFire` and stays open until release; transfer and intake run only while `readyToFire` (pause while the flywheel recovers) |
 
 The newest command wins: R1 or L1 during R2 cancels the shot, so press R2 again afterwards.
 
