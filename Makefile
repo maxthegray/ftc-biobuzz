@@ -4,6 +4,12 @@
 HUB_IP   ?= 192.168.43.1
 HUB_PORT ?= 5555
 GRADLE   ?= ./gradlew
+
+# Gradle here only runs on JDK 17; don't let a newer default `java` break the build.
+ifeq ($(JAVA_HOME),)
+  JAVA_HOME := $(shell /usr/libexec/java_home -v 17 2>/dev/null)
+  export JAVA_HOME
+endif
 HUB      := tools/hub-connect.sh $(HUB_IP) $(HUB_PORT)
 
 # `make pull-logs 5` passes 5 as the count; `make pull-logs N=5` works too.
