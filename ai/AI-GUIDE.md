@@ -45,7 +45,7 @@ and no robot profile switch; the last sensorbot commit gets tagged
 
 | Library | Coordinate | Version |
 |---|---|---|
-| FTC SDK | `org.firstinspires.ftc:*` | 11.2.1 |
+| FTC SDK | `org.firstinspires.ftc:*` | 12.0.0 |
 | Android Gradle Plugin / Gradle | `com.android.tools.build:gradle` | 8.7.0 / 8.9 |
 | Kotlin Android plugin | `org.jetbrains.kotlin:kotlin-gradle-plugin` | 2.0.21 |
 | Pedro Pathing core (pulled by revhub) | `com.pedropathing:core` | 3.0.1 |
