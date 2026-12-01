@@ -49,11 +49,11 @@ import org.firstinspires.ftc.teamcode.vision.GoalAim
 @TeleOp(name = "Match RED", group = "Match")
 open class MatchTeleOp : TeleOpBase() {
 
-    private lateinit var limelight: LimelightSubsystem
-    private lateinit var turret: TurretSubsystem
-    private lateinit var shooter: ShooterSubsystem
-    private lateinit var transfer: TransferSubsystem
-    private lateinit var intake: IntakeSubsystem
+    protected lateinit var limelight: LimelightSubsystem
+    protected lateinit var turret: TurretSubsystem
+    protected lateinit var shooter: ShooterSubsystem
+    protected lateinit var transfer: TransferSubsystem
+    protected lateinit var intake: IntakeSubsystem
 
     private var preSpinOn = false
     private var preSpin: Command? = null
