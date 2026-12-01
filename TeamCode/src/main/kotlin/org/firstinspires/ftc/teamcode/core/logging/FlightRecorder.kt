@@ -83,6 +83,7 @@ class FlightRecorder private constructor(
         writer.startEntry("loop/${LoopPhase.entries[i].label}Nanos", "int64")
     }
     private val loopWindowMaxTotal = writer.startEntry("loop/windowMaxTotalNanos", "int64")
+    private val loopHubPower = writer.startEntry("loop/hubPowerNanos", "int64")
     private val loopWindowMaxPhaseEntries = IntArray(LoopPhase.entries.size) { i ->
         writer.startEntry("loop/windowMax/${LoopPhase.entries[i].label}Nanos", "int64")
     }
@@ -235,9 +236,12 @@ class FlightRecorder private constructor(
             }
 
             subsystemSink.timestampUs = ts
+            writer.appendInt64(loopHubPower, robot.hubPowerNanos, ts)
             for (subsystem in robot.subsystems()) {
-                if (subsystem in disabledSubsystemLogs) continue
                 subsystemSink.prefix = subsystem.name + "/"
+                subsystemSink.put("loop/periodicNanos", subsystem.periodicNanos)
+                subsystemSink.put("loop/writeHardwareNanos", subsystem.writeHardwareNanos)
+                if (subsystem in disabledSubsystemLogs) continue
                 try {
                     subsystem.logState(subsystemSink)
                 } catch (t: Throwable) {

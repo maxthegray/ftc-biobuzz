@@ -201,6 +201,27 @@ def command_executions(records):
     return [executions[k] for k in sorted(executions)], orphan_failures
 
 
+_SUBSYSTEM_TIMING_RE = re.compile(r"^(.+)/loop/(periodic|writeHardware)Nanos$")
+
+
+def subsystem_timing(records):
+    """Mean and max ms of each subsystem's periodic and writeHardware, plus the hub power sample, costliest first."""
+    rows = {}
+    for key, series in records.items():
+        match = _SUBSYSTEM_TIMING_RE.match(key)
+        if match is None or not series:
+            continue
+        values = [v for _, v in series]
+        rows.setdefault(match.group(1), {})[match.group(2)] = {
+            "meanMs": round(statistics.mean(values) / 1e6, 3), "maxMs": round(max(values) / 1e6, 3)}
+    hub_power = [v for _, v in records.get("loop/hubPowerNanos", [])]
+    if hub_power:
+        rows["(hub power)"] = {"periodic": {"meanMs": round(statistics.mean(hub_power) / 1e6, 3),
+                                            "maxMs": round(max(hub_power) / 1e6, 3)}}
+    total = lambda row: sum(phase["meanMs"] for phase in row.values())
+    return {name: rows[name] for name in sorted(rows, key=lambda n: -total(rows[n]))}
+
+
 def build_report(records, channel_types, path, truncated=False):
     """Compute every metric once; both the text and JSON outputs read this."""
     report = {"file": os.path.basename(path), "truncated": truncated}
@@ -232,7 +253,8 @@ def build_report(records, channel_types, path, truncated=False):
                                "meanNs": statistics.mean(series)})
         report["loop"] = {"p50Ns": p50, "p90Ns": p90, "p99Ns": p99,
                           "maxNs": max(window_total_maxima) if window_total_maxima else totals[-1],
-                          "phases": phases}
+                          "phases": phases,
+                          "subsystems": subsystem_timing(records)}
 
     # --- battery -----------------------------------------------------------
     battery = [v for _, v in records.get("battery", [])]
@@ -347,6 +369,12 @@ def print_text_report(report):
         for phase in loop["phases"]:
             print(f"  {phase['label']:<14} max {fmt_ms(phase['maxNs']):>10}   "
                   f"mean {fmt_ms(phase['meanNs']):>10}")
+        if loop["subsystems"]:
+            print("by subsystem (mean / max ms; the first read of each hub pays its bulk read):")
+            for name, row in loop["subsystems"].items():
+                cells = "   ".join(f"{phase} {row[phase]['meanMs']:.2f} / {row[phase]['maxMs']:.2f}"
+                                   for phase in ("periodic", "writeHardware") if phase in row)
+                print(f"  {name:<14} {cells}")
 
     battery = report.get("battery")
     if battery:
@@ -432,6 +460,7 @@ def to_json_dict(report, from_start=True):
             "maxMs": round(loop["maxNs"] / 1e6, 3),
             "phaseMaxMs": {p["label"]: round(p["maxNs"] / 1e6, 3) for p in loop["phases"]},
             "phaseMeanMs": {p["label"]: round(p["meanNs"] / 1e6, 3) for p in loop["phases"]},
+            "subsystems": loop["subsystems"],
         }
 
     battery = report.get("battery")

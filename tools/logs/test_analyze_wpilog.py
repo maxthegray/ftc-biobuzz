@@ -102,6 +102,21 @@ class AnalyzeWpiLogTest(unittest.TestCase):
         self.assertEqual(200, report["loop"]["maxNs"])
         self.assertEqual(40, report["loop"]["phases"][0]["maxNs"])
 
+    def test_subsystem_timing_is_reported_costliest_first(self):
+        records = {
+            "loop/totalNanos": [(1, 10_000_000)],
+            "Drive/loop/periodicNanos": [(1, 1_000_000), (2, 3_000_000)],
+            "Drive/loop/writeHardwareNanos": [(1, 4_000_000), (2, 4_000_000)],
+            "Shooter/loop/writeHardwareNanos": [(1, 9_000_000)],
+            "loop/hubPowerNanos": [(1, 0), (2, 2_000_000)],
+        }
+
+        subsystems = analyze_wpilog.build_report(records, {}, "test.wpilog")["loop"]["subsystems"]
+
+        self.assertEqual(["Shooter", "Drive", "(hub power)"], list(subsystems))
+        self.assertEqual({"meanMs": 2.0, "maxMs": 3.0}, subsystems["Drive"]["periodic"])
+        self.assertEqual({"meanMs": 1.0, "maxMs": 2.0}, subsystems["(hub power)"]["periodic"])
+
     def test_logs_without_command_history_say_so_instead_of_reporting_no_commands(self):
         records = {
             "events": [(1, "COMMAND FAULT: IllegalStateException: boom (commands cleared, subsystems halted)")],

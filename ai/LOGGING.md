@@ -62,6 +62,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `gamepad1/buttons`, `gamepad2/buttons` | int64 | bits: Cross Circle Square Triangle L1 R1 up down left right Options Create L3 R3 Touchpad |
 | `battery` | double | volts: the Control Hub's input voltage from `Robot.hubPower` |
 | `loop/totalNanos`, `loop/<phase>Nanos`, `loop/windowMax…` | int64 | loop timing and per-window peaks |
+| `<Subsystem>/loop/periodicNanos`, `<Subsystem>/loop/writeHardwareNanos`, `loop/hubPowerNanos` | int64 | each subsystem's read and write time, and the hub current/voltage sample; a hub's bulk read is charged to the first subsystem that reads it that loop |
 | `<Subsystem>/…` | any | `SubsystemBase.logState` channels |
 | `Drive/motors/power`, `Drive/motors/velocityTps` | `double[]` | every tick, `[leftFront, rightFront, leftRear, rightRear]` (Pedro's mixer order): the power Pedro commanded (0 once the drivetrain stops) and the encoder velocity in ticks/s from the bulk read |
 | `Drive/motors/<wheel>/currentAmps` | double | one motor sampled every 200 ms round-robin (each every 800 ms), logged once at the next sample; `getCurrent` is a real Lynx transaction |

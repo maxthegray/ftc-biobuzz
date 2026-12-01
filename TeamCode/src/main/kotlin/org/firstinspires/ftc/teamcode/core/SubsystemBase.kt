@@ -33,6 +33,14 @@ abstract class SubsystemBase(val name: String) {
             field = value?.also(::cancelOnConflict)
         }
 
+    /** How long the last [periodic] took; [Robot] times it, the flight log records it. */
+    var periodicNanos: Long = 0
+        internal set
+
+    /** How long the last [writeHardware] took; [Robot] times it, the flight log records it. */
+    var writeHardwareNanos: Long = 0
+        internal set
+
     private fun cancelOnConflict(command: Command) {
         when (command) {
             is CommandBuilder -> command.setConflictBehavior(ConflictBehavior.CANCEL)

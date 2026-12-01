@@ -75,6 +75,10 @@ class Robot(
     var lastLoopNanos: Long = 0
         private set
 
+    /** How long the last loop's hub current/voltage sample took (part of the periodic phase). */
+    var hubPowerNanos: Long = 0
+        private set
+
     /** Per-phase breakdown of the most recent loop. */
     val profile = LoopProfile()
 
@@ -187,7 +191,12 @@ class Robot(
         phaseStart = mark(phaseStart, LoopPhase.CLEAR_CACHES)
 
         hubPower.sample()
-        for (s in subsystems) containSubsystem(s, "periodic") { s.periodic() }
+        hubPowerNanos = clock.nanos() - phaseStart
+        for (s in subsystems) {
+            val start = clock.nanos()
+            containSubsystem(s, "periodic") { s.periodic() }
+            s.periodicNanos = clock.nanos() - start
+        }
         phaseStart = mark(phaseStart, LoopPhase.PERIODIC)
 
         commandPhase(input)
@@ -205,7 +214,11 @@ class Robot(
         }
         phaseStart = mark(phaseStart, LoopPhase.SCHEDULER)
 
-        for (s in subsystems) containSubsystem(s, "writeHardware") { s.writeHardware() }
+        for (s in subsystems) {
+            val start = clock.nanos()
+            containSubsystem(s, "writeHardware") { s.writeHardware() }
+            s.writeHardwareNanos = clock.nanos() - start
+        }
         phaseStart = mark(phaseStart, LoopPhase.WRITE_HARDWARE)
 
         try {
