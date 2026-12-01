@@ -249,7 +249,8 @@ Checks:
 ### Operator aim (Match)
 
 In Match, the operator's right stick turns the turret (`manualPower` at full
-stick); let go and the camera locks on once the goal is in view. With the
+stick) until the camera sees our goal; then the camera takes over and the
+stick is ignored. Hold R3 (press the stick in) while turning to override it. With the
 stick centred and no goal, `Turret/aimMode` is `HOLD`: spin the robot and the
 turret should keep pointing the same way on the field (by the encoder; only
 as good as `maxTurretDegPerS` without one).

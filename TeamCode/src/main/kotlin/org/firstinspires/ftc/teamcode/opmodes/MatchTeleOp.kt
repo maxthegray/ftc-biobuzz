@@ -29,9 +29,11 @@ import org.firstinspires.ftc.teamcode.vision.GoalAim
 /**
  * Match teleop. The driver drives on gamepad1 with [TeleOpBase]'s controls.
  * Operator (gamepad2):
- *  - **Right stick X**: aim the turret roughly by hand; centred, the camera
- *    locks onto our alliance's goal once it's in view. The turn feedforward
- *    always runs, so the turret roughly keeps its direction while the robot turns.
+ *  - **Right stick X**: aim the turret by hand until the camera sees our
+ *    alliance's raised goal; then the camera takes over and the stick is
+ *    ignored. **R3 held + right stick X** overrides the camera. The turn
+ *    feedforward always runs, so the turret roughly keeps its direction while
+ *    the robot turns.
  *  - **R1** (hold): collect, intake and transfer staging.
  *  - **L1** (hold): eject, intake and transfer reversed.
  *  - **Triangle**: pre-spin the flywheel for the goal distance, press again to
@@ -79,6 +81,7 @@ open class MatchTeleOp : TeleOpBase() {
             frameNanos = { limelight.frameNanos },
             robotTurnRate = { drive.velocity.omega },
             manual = { -operator.rightStickX },
+            override = { operator.held(Button.R3) },
         )
 
         operator.button(Button.R1).whileTrue(parallel(intake.collect(), transfer.stage()))

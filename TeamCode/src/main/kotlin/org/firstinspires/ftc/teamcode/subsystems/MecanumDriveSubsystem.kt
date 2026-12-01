@@ -441,7 +441,7 @@ class MecanumDriveSubsystem(
 }
 
 /** Applies a signed power curve: preserves sign, scales magnitude by x^exponent. */
-private fun Double.curve(exponent: Double): Double = Math.copySign(Math.pow(Math.abs(this), exponent), this)
+internal fun Double.curve(exponent: Double): Double = Math.copySign(Math.pow(Math.abs(this), exponent), this)
 
 /**
  * The drive state the flight recorder and the Panels field view consume, so

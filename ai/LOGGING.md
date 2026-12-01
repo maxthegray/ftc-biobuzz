@@ -69,7 +69,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `Limelight/tags/id`, `tags/txDegrees`, `tags/tyDegrees` | `double[]` | every AprilTag in the latest fresh result (empty when stale) |
 | `Limelight/tags/xInches`, `tags/yInches`, `tags/zInches` | `double[]` | each tag's centre from the Full 3D solve, camera space (+x right, +y down, +z out); NaN without Full 3D |
 | `Limelight/frameAgeMs`, `Limelight/frameIntervalMs` | double | age of the latest frame's image (capture + processing latency + time since it arrived; NaN when stale) and the time between the last two new frames |
-| `Turret/config/<gain>` | double | the `TurretConfig` gains in use (kP, kI, kD, kS, maxTurretDegPerS, maxPower, manualPower, angleKP), so a log shows what Panels had set |
+| `Turret/config/<gain>` | double | the `TurretConfig` gains in use (kP, kI, kD, kS, maxTurretDegPerS, maxPower, manualPower, manualExponent, angleKP), so a log shows what Panels had set |
 | `Turret/angleDeg`, `Turret/targetDeg` | double | encoder angle (CCW from the robot's front), and the angle an `UNWIND` swing or encoder `HOLD` drives to; NaN without one |
 | `Turret/aimMode`, `Turret/angleLost` | string, boolean | `MANUAL` (operator stick) / `CAMERA` / `HOLD` / `UNWIND` (long way round at a limit) / `NONE`, and whether the encoder count jumped and needs re-zeroing |
 | `events` | string | explicit events with their own timestamps (not sampled); strictly increasing, a same-microsecond event moves 1 µs later |

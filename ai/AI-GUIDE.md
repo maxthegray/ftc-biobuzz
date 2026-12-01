@@ -377,7 +377,7 @@ implements the fault policy in lifecycle rule 5.
   plain tx average when its spacing or direction checks fail. Tag
   **rotations** are never used: the Limelight's angle order is unverified.
   In teleop the operator aims the turret roughly with the right stick until
-  the camera locks on; there is no odometry aim and teleop never uses x/y
+  the camera sees the goal, which then takes over (R3 + stick overrides); there is no odometry aim and teleop never uses x/y
   (field-centric needs only the heading). Never shoot without a goal. No HIVE state or stored sightings: the full estimator
   is at git tag `vision-full`; don't rebuild it unless asked.
 - **The turret encoder is for travel, not aim.** It enforces the limits and

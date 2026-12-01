@@ -292,8 +292,9 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 - Its servos are in continuous-rotation mode: names in
   `RobotConfig.Turret.SERVOS`, positive power turns it counterclockwise.
 - `track(goal, frameNanos, robotTurnRate, manual)` aims the turret
-  (`aimMode`). `MANUAL`: the operator's stick (past `manualDeadband`) turns
-  it at up to `manualPower`. `CAMERA`: stick centred and a goal in view,
+  (`aimMode`). The camera wins. `MANUAL`: the operator's stick (past
+  `manualDeadband`) turns it at up to `manualPower`, only with no goal in
+  view or while `override` (R3 in Match) is held. `CAMERA`: a goal in view,
   `TurretTracker` counter-rotates against the robot's turn (feedforward) and
   adds P, I and D on `tx`. `HOLD`: no stick, no goal, the turret keeps its
   field direction (a P on the encoder angle, `angleKP`, whose target follows
@@ -301,7 +302,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   or hold needed an angle past a travel limit, so it swings a full turn the
   other way at up to `maxPower`, latched until within `unwindDoneDeg`; an idle
   hold (`recentreAfterMs`) within `recentreDeg` of a limit also swings when
-  that gains `recentreGainDeg` of room. The stick cancels a swing. The
+  that gains `recentreGainDeg` of room. A steering stick cancels a swing. The
   feedforward runs in every mode. `onTarget` is true once `tx` has stayed within `onTargetDeg` for
   `onTargetMs` (camera only, so shooting needs a goal in view). `manual(power)`
   is for bring-up; every command's power stops at the travel limits once
@@ -347,7 +348,8 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 
 | Control | Action |
 |---|---|
-| Right stick X | aim the turret by hand; centred, the camera locks onto our alliance's goal |
+| Right stick X | aim the turret by hand until the camera sees our alliance's raised goal; then the camera takes over and the stick is ignored |
+| R3 (hold) + right stick X | override the camera |
 | R1 (hold) | collect: intake and transfer staging |
 | L1 (hold) | eject: intake and transfer reversed |
 | Triangle | toggle flywheel pre-spin for the goal distance (kept through R2, resumes on release; shown as `pre-spin` in telemetry) |

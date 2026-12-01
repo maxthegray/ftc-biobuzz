@@ -23,6 +23,7 @@ class TurretUnwindTest {
     private var tx: Double? = null
     private var turnDegPerS = 0.0
     private var stick = 0.0
+    private var overrideHeld = false
     private var angleDeg = 0.0
 
     @Before
@@ -84,6 +85,7 @@ class TurretUnwindTest {
             frameNanos = { 1L },
             robotTurnRate = { Math.toRadians(turnDegPerS) },
             manual = { stick },
+            override = { overrideHeld },
         ),
     )
 
@@ -130,9 +132,11 @@ class TurretUnwindTest {
         track()
         tick()
         stick = 0.5
+        overrideHeld = true
         tick()
         assertEquals(AimMode.MANUAL, turret.aimMode)
         stick = 0.0
+        overrideHeld = false
         tx = null
         tick()
         assertEquals(AimMode.HOLD, turret.aimMode)

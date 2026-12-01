@@ -24,7 +24,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalSighting
 
 /** What [TurretSubsystem.track] is doing this loop. */
 enum class AimMode {
-    /** The operator's stick is turning the turret. */
+    /** The operator's stick is turning the turret (no goal in view, or overriding the camera). */
     MANUAL,
 
     /** The camera sees the goal and tracks it. */
@@ -167,10 +167,12 @@ class TurretSubsystem(
     }
 
     /**
-     * Aims the turret until interrupted ([aimMode]). While [manual] (-1..1, CCW
-     * positive) is past [TurretConfig.manualDeadband] it turns the turret at up
-     * to [TurretConfig.manualPower], and cancels any swing; otherwise
-     * [TurretTracker] keeps the camera on [goal], and with no goal it holds.
+     * Aims the turret until interrupted ([aimMode]). The camera wins: while
+     * [goal] is in view, [TurretTracker] keeps the camera on it and the stick
+     * is ignored unless [override] is held. With no goal (or [override]), a
+     * [manual] stick (-1..1, CCW positive) past [TurretConfig.manualDeadband]
+     * turns the turret at up to [TurretConfig.manualPower] and cancels any
+     * swing; with no goal and no stick it holds.
      * With an encoder angle, a camera or hold angle past a travel limit swings
      * the long way round to the same direction. [frameNanos] identifies the
      * Limelight frame (`LimelightSubsystem.frameNanos`); [robotTurnRate] is the
@@ -183,6 +185,7 @@ class TurretSubsystem(
         frameNanos: () -> Long,
         robotTurnRate: () -> Double,
         manual: () -> Double = { 0.0 },
+        override: () -> Boolean = { false },
     ): Command =
         logged(
             "Turret track",
@@ -195,10 +198,11 @@ class TurretSubsystem(
                 goalHeightIn = sighting?.heightIn ?: Double.NaN
                 val turnRate = robotTurnRate().takeIf { it.isFinite() } ?: 0.0
                 val stick = manual().takeIf { it.isFinite() } ?: 0.0
-                planAngles(now, turnRate, sighting, steering = abs(stick) > TurretConfig.manualDeadband)
+                val steering = abs(stick) > TurretConfig.manualDeadband && (sighting == null || override())
+                planAngles(now, turnRate, sighting, steering)
 
                 aimMode = when {
-                    abs(stick) > TurretConfig.manualDeadband -> AimMode.MANUAL
+                    steering -> AimMode.MANUAL
                     unwindTargetRad != null -> AimMode.UNWIND
                     sighting != null -> AimMode.CAMERA
                     else -> AimMode.HOLD
@@ -225,7 +229,8 @@ class TurretSubsystem(
                         pTerm = TurretConfig.angleKP * errorDeg
                         kSTerm = if (abs(errorDeg) > TurretConfig.onTargetDeg) TurretConfig.kS * sign(errorDeg) else 0.0
                     }
-                    val manualPower = if (aimMode == AimMode.MANUAL) stick.coerceIn(-1.0, 1.0) * TurretConfig.manualPower else 0.0
+                    val exp = TurretConfig.manualExponent.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+                    val manualPower = if (aimMode == AimMode.MANUAL) stick.coerceIn(-1.0, 1.0).curve(exp) * TurretConfig.manualPower else 0.0
                     val cap = if (aimMode == AimMode.MANUAL) 1.0 else TurretConfig.maxPower
                     power = limited((manualPower + pTerm + kSTerm + turnTerm).coerceIn(-cap, cap))
                 }
@@ -352,6 +357,7 @@ class TurretSubsystem(
         log.put("config/maxTurretDegPerS", TurretConfig.maxTurretDegPerS)
         log.put("config/maxPower", TurretConfig.maxPower)
         log.put("config/manualPower", TurretConfig.manualPower)
+        log.put("config/manualExponent", TurretConfig.manualExponent)
         log.put("config/angleKP", TurretConfig.angleKP)
     }
 
@@ -497,7 +503,10 @@ object TurretConfig {
     @JvmField var onTargetMs = 100.0
 
     /** Turret power at full operator stick. */
-    @JvmField var manualPower = 0.4
+    @JvmField var manualPower = 1.0
+
+    /** Operator stick curve: 1 linear, 2 squared (fine control near centre), 3 cubic. */
+    @JvmField var manualExponent = 2.0
 
     /** Operator stick below this leaves the turret to the camera. */
     @JvmField var manualDeadband = 0.1

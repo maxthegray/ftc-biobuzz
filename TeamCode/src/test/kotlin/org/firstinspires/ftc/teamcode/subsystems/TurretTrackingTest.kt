@@ -25,6 +25,7 @@ class TurretTrackingTest {
     private var frame = 1L
     private var turnRate = 0.0
     private var stick = 0.0
+    private var overrideHeld = false
 
     @Before
     fun setUp() {
@@ -38,6 +39,7 @@ class TurretTrackingTest {
         TurretConfig.onTargetDeg = 1.5
         TurretConfig.onTargetMs = 100.0
         TurretConfig.manualPower = 0.4
+        TurretConfig.manualExponent = 1.0
         TurretConfig.manualDeadband = 0.1
         val hardwareMap = FakeHardwareMap()
         RobotConfig.Turret.SERVOS.forEachIndexed { i, name -> hardwareMap.put(name, servos[i].device) }
@@ -62,13 +64,45 @@ class TurretTrackingTest {
             frameNanos = { frame },
             robotTurnRate = { turnRate },
             manual = { stick },
+            override = { overrideHeld },
         ),
     )
 
     @Test
-    fun theOperatorsStickOverridesTheCamera() {
+    fun theCameraIgnoresTheStickWhileItSeesTheGoal() {
+        tx = 10.0
+        stick = 0.5
+        track()
+        tick()
+        assertEquals(AimMode.CAMERA, turret.aimMode)
+        assertEquals(-(0.02 * 10.0 + 0.03), turret.power, 1e-9)
+    }
+
+    @Test
+    fun theStickSteersUntilTheCameraSeesTheGoal() {
+        stick = 0.5
+        track()
+        tick()
+        assertEquals(AimMode.MANUAL, turret.aimMode)
+        tx = 10.0
+        tick()
+        assertEquals(AimMode.CAMERA, turret.aimMode)
+    }
+
+    @Test
+    fun theStickIsCurved() {
+        TurretConfig.manualExponent = 2.0
+        stick = -0.5
+        track()
+        tick()
+        assertEquals(-0.25 * 0.4, turret.power, 1e-9)
+    }
+
+    @Test
+    fun theOverrideLetsTheStickBeatTheCamera() {
         tx = 0.0
         stick = 0.5
+        overrideHeld = true
         track()
         tick()
         assertEquals(AimMode.MANUAL, turret.aimMode)
@@ -81,6 +115,7 @@ class TurretTrackingTest {
     fun aCentredStickHandsTheTurretBackToTheCamera() {
         tx = 10.0
         stick = 0.5
+        overrideHeld = true
         track()
         tick()
         stick = 0.05

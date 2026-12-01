@@ -145,7 +145,8 @@ toggles field-centric.
 
 | Operator (gamepad2) | Action |
 |---|---|
-| Right stick X | aim the turret; let go and the camera locks on |
+| Right stick X | aim the turret until the camera sees our goal; then the camera takes over |
+| R3 held + right stick X | override the camera |
 | R1 (hold) | collect (intake + transfer stage) |
 | L1 (hold) | eject |
 | Triangle | toggle flywheel pre-spin |
