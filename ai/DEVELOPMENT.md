@@ -202,7 +202,7 @@ scheduled.
 
 ## Logging
 
-Logging is automatic; see [dutchdocs/LOGGING.md](LOGGING.md) for state logging,
+Logging is automatic; see [ai/LOGGING.md](LOGGING.md) for state logging,
 WPILOG channels, command history, viewers and post-match debugging.
 
 ## Commands and faults
@@ -320,7 +320,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   more than 360°) and the unwind/hold angles.
 
 **Shooter: flywheel and hood** (`ShooterSubsystem.kt`):
-- Hardware names are in `RobotConfig.Shooter`: flywheel `shooter_motor`
+- Hardware names are in `RobotConfig.Shooter`: flywheel `shooterMotor`
   (a list, so a second motor is one more name; goBILDA 6000 rpm, 28 ticks
   per revolution, gear ratio placeholder 1.0) and the hood servo `hoodServo`
   (position `HOOD_MIN` 0.0 to `HOOD_MAX` 0.3).
@@ -397,7 +397,7 @@ every tag and each alliance's goal.
    `Follower.update()`.
 2. For several auxiliary I²C sensors, use an SRS Hub read inline in
    `periodic()`: in the August lab test it saved about 19 ms a loop over
-   direct I²C (`PROGRESS.md`). Its driver and subsystem were removed until a
+   direct I²C. Its driver and subsystem were removed until a
    sensor needs them; restore `SRSHub.java` and `SRSHubSubsystem.kt` from
    commit `33e20b6`.
 3. Don't read sensors on a background thread unless measurements prove the

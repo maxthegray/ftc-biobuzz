@@ -3,12 +3,16 @@
 Canonical instructions for every AI assistant working in this repository.
 Read this entire file before changing code.
 
-Human documentation has four entry points:
+Documentation is split by reader. For people: `README.md` (setup, repo map,
+Driver Station device names) and `dutchdocs/GUIDE.md` (the short student
+guide; keep it short). For AI, in this `ai/` folder, as detailed as needed:
 
-- `README.md` — setup and repository map
-- `dutchdocs/DEVELOPMENT.md` — student workflows: subsystems, buttons, autos
-- `dutchdocs/OPERATIONS.md` — hardware bring-up, AutoTune, diagnosis, validation
-- `dutchdocs/LOGGING.md` — automatic logs, channel contract, viewers and post-match debugging
+- `DEVELOPMENT.md` — subsystems, buttons, autos, mechanisms, vision, sensors
+- `OPERATIONS.md` — hardware bring-up, AutoTune, diagnosis, validation checklists
+- `LOGGING.md` — automatic logs, channel contract, viewers and post-match debugging
+
+When behaviour changes, update the `ai/` docs and, if a student would notice,
+`dutchdocs/GUIDE.md`.
 
 ## What this repo is
 
@@ -146,7 +150,7 @@ Semantics verified against the 1.1.1 artifact (`LibraryContractTest` pins them):
 - There are no command names, no running-command registry and no lifecycle
   hooks. The one exception this repo adds is `logged(name, command)`
   (`core/logging/CommandHistory.kt`), a forwarding `Command` that traces its
-  lifecycle into the flight log (see [Logging](dutchdocs/LOGGING.md#command-history)).
+  lifecycle into the flight log (see [Logging](LOGGING.md#command-history)).
 
 **No priorities.** Every command uses Ivy's default priority 0, so the newest
 command for a subsystem replaces the running one. The only exception is
@@ -331,7 +335,7 @@ reload never run.
 
 ## Logging
 
-Logging is automatic; see [dutchdocs/LOGGING.md](dutchdocs/LOGGING.md) for
+Logging is automatic; see [LOGGING.md](LOGGING.md) for
 state logging, WPILOG channels, events, command history, power sampling, viewers
 and post-match debugging. Never rename tool-read channels (exact-name lookups),
 and never remove, bypass or weaken `logged(...)` or its exception handling: it
@@ -386,7 +390,7 @@ implements the fault policy in lifecycle rule 5.
 
 ## When the user asks you to add a subsystem
 
-Follow `dutchdocs/DEVELOPMENT.md` → *Add a subsystem*: extend `SubsystemBase`, resolve
+Follow `DEVELOPMENT.md` → *Add a subsystem*: extend `SubsystemBase`, resolve
 hardware in `init` with the SDK's `hardwareMap.get` (set direction, mode and
 zero-power behaviour there), read in `periodic()`, flush in
 `writeHardware()`, expose Ivy command factories that `requiring(this)`, zero
@@ -398,7 +402,7 @@ There is deliberately no generic mechanism base class.
 
 ## When the user asks you to add an I²C sensor
 
-Read the sensor section in `dutchdocs/DEVELOPMENT.md` first. Pinpoint stays direct;
+Read the sensor section in `DEVELOPMENT.md` first. Pinpoint stays direct;
 several auxiliary sensors go on one SRS Hub read **inline** in `periodic()`
 (restore its driver from git history, as described there). Do not background
 sensor reads by default.
@@ -460,7 +464,7 @@ time, then `--channel commands/active,driveMode,pose` around it. State the
 coverage: an absent command may simply be unlogged. When a log doesn't
 determine the cause, give ranked hypotheses and the one channel or
 reproduction that decides it. Times count from the op-mode start (init is
-negative); see [Logging](dutchdocs/LOGGING.md#post-match-debugging) for the
+negative); see [Logging](LOGGING.md#post-match-debugging) for the
 bundle's fields and the full workflow.
 
 ## Running the project

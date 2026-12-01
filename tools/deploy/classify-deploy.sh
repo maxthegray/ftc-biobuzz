@@ -47,7 +47,7 @@ while IFS= read -r line; do
   [[ -n "$line" ]] && files+=("$line")
 done < <(collect | sort -u)
 
-# No marker yet -> first deploy against this checkout. AI-GUIDE.md: the first
+# No marker yet -> first deploy against this checkout. ai/AI-GUIDE.md: the first
 # deploy of a session is a full install. Honour that regardless of diff.
 if [[ ! -f "$MARKER" ]]; then
   echo "RECOMMENDATION: FULL"

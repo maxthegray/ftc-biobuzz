@@ -66,7 +66,7 @@ returns 200 and contains a `.pom`).
 - Check the candidate's `.module`/`.pom` dependencies too: `tuning:1.0.0`
   requests Sloth 0.3.0 and revhub/tuning request kotlin-stdlib 2.3.21, which
   `TeamCode/build.gradle` deliberately holds at Sloth 0.2.4 and stdlib 2.1.20
-  (see `AI-GUIDE.md`). Report any new transitive requirement.
+  (see `ai/AI-GUIDE.md`). Report any new transitive requirement.
 - Do not propose bumping FTC SDK, Pedro, Ivy, Kotlin, AGP, Sloth or Panels versions on your own —
   only verify what the user asked about.
 - Verification only: never edit the gradle files yourself.

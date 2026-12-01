@@ -41,7 +41,7 @@ import org.firstinspires.ftc.teamcode.pedro.VoltageCompensatedMecanum
  *    wait, so the routine moves on).
  *
  * Each command cleans up at most once per start, because Ivy 1.1.1 can end
- * a command that never started, or end one twice (AI-GUIDE.md).
+ * a command that never started, or end one twice (ai/AI-GUIDE.md).
  */
 class MecanumDriveSubsystem(
     val follower: Follower,

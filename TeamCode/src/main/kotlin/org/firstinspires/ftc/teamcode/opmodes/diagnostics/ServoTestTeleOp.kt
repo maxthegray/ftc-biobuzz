@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
+import org.firstinspires.ftc.teamcode.RobotConfig
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.DcMotor
 import com.qualcomm.robotcore.hardware.DcMotorEx
@@ -15,8 +16,8 @@ class ServoTestTeleOp : LinearOpMode() {
         // Encoder ticks per output rev: 28.0 for the goBILDA 6000 rpm motor, 103.8 for the 1620.
         val ticksPerRev = 28.0
 
-        val servo = hardwareMap.get(Servo::class.java, "servo")
-        val motor = hardwareMap.get(DcMotorEx::class.java, "shooter_motor")
+        val servo = hardwareMap.get(Servo::class.java, RobotConfig.Shooter.HOOD_SERVO)
+        val motor = hardwareMap.get(DcMotorEx::class.java, RobotConfig.Shooter.MOTORS.first())
         motor.mode = DcMotor.RunMode.RUN_USING_ENCODER
         var position = min
         var velocity = 0.0

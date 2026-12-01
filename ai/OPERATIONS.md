@@ -140,7 +140,7 @@ At 40° the camera sees the raised CELL's tags from about 2 ft to 8–9 ft
 and correct the constants if they differ.
 
 **Shooter and turret devices** (Driver Station configuration names, in
-`RobotConfig`): flywheel motor `shooter_motor`, hood servo `hoodServo`
+`RobotConfig`): flywheel motor `shooterMotor`, hood servo `hoodServo`
 (rename the configuration's old `servo`), turret servos `turretLeft` and
 `turretRight` (continuous rotation).
 
@@ -275,14 +275,13 @@ right/left** test hood +/-0.005; **Cross** feeds one ball (feed time
 
 ## Logging
 
-Logging is automatic; see [dutchdocs/LOGGING.md](LOGGING.md) for WPILOG channels,
+Logging is automatic; see [ai/LOGGING.md](LOGGING.md) for WPILOG channels,
 settings and power samples, MaxScope, pulling logs, diagnosis and recorder
 validation (including the hardware recording checklist).
 
 ## Physical validation checklist
 
 Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
-Record results in `PROGRESS.md`.
 
 **Install and reload**
 - [ ] Full APK install succeeds; Driver Station shows Drive Only RED, Drive

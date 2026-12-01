@@ -347,7 +347,7 @@ Three separate levels; passing one says nothing about the next.
 
 ## Hardware recording checklist
 
-Hardware checks remain unverified; record results in [Progress](PROGRESS.md).
+Hardware checks remain unverified.
 
 - [ ] `IntegrationSample.wpilog` passes the AdvantageScope GUI checks under
       "Flight recorder validation".

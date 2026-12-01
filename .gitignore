@@ -92,3 +92,6 @@ __pycache__/
 
 # Local Control Hub flight logs (binary and can get very large)
 robot-logs/
+
+# Stray AI-generated images
+generated_images/

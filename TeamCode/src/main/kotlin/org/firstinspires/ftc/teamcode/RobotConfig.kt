@@ -50,7 +50,7 @@ object RobotConfig {
      * into flywheel RPM.
      */
     object Shooter {
-        val MOTORS = listOf("shooter_motor")
+        val MOTORS = listOf("shooterMotor")
         const val HOOD_SERVO = "hoodServo"
 
         /** goBILDA 6000 rpm motor: encoder ticks per motor output revolution. */
@@ -159,7 +159,7 @@ object RobotConfig {
          * BIOBUZZ is +1: the red ALLIANCE AREA is on the left wall (Pedro
          * x = 0) as seen from the audience (manual Figure 9-17). Display only:
          * paths, start poses and `Alliance` stay in Pedro's frame. Verify with
-         * the axis check in dutchdocs/OPERATIONS.md.
+         * the axis check in ai/LOGGING.md.
          */
         const val FIELD_VIEW_QUARTER_TURNS = 1
     }

@@ -25,7 +25,7 @@ import org.junit.Test
  * Behaviour of the published Ivy 1.1.1 and Pedro Pathing 3.0.1 artifacts that
  * this repo's design depends on or works around. A library upgrade that
  * changes any of these fails here, naming the assumption to revisit.
- * AI-GUIDE.md → Library workarounds says what to clean up for each one.
+ * ai/AI-GUIDE.md → Library workarounds says what to clean up for each one.
  */
 class LibraryContractTest {
 
@@ -34,7 +34,7 @@ class LibraryContractTest {
 
     private companion object {
         /** Prefix for failures that mean a workaround may be removable. */
-        const val CHANGED = "Library behaviour changed; see AI-GUIDE.md → Library workarounds:"
+        const val CHANGED = "Library behaviour changed; see ai/AI-GUIDE.md → Library workarounds:"
     }
 
     @Test
