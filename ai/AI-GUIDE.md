@@ -17,7 +17,7 @@ When behaviour changes, update the `ai/` docs and, if a student would notice,
 ## What this repo is
 
 BioBuzz's robot code for the current FTC season, built on an unmodified clone
-of `FIRST-Tech-Challenge/FtcRobotController` (now 11.2.1). It was forked from
+of `FIRST-Tech-Challenge/FtcRobotController` (now 12.0). It was forked from
 `maxthegray/ftc-starter`, which is legacy: nothing flows back to it, and this
 is the main repo.
 
