@@ -57,6 +57,7 @@ class TurretSubsystem(
     private var frameCaptureNs = 0L
     private var frameGoalDeg = Double.NaN
     private var frameHeadingDeg = 0.0
+    private var lastFieldGoalDeg = Double.NaN
     private var onTargetSinceNs: Long? = null
 
     /** The angle the servos are told to hold, degrees CCW from the robot's front. */
@@ -84,6 +85,14 @@ class TurretSubsystem(
      * image was taken. NaN without a goal.
      */
     var goalAngleDeg: Double = Double.NaN
+        private set
+
+    /**
+     * How fast the goal moves across the field as the camera sees it, degrees/s
+     * CCW (robot heading taken out, so turning in place reads 0; driving past it
+     * doesn't). Smoothed over [RATE_SMOOTHING_S]; 0 without a goal.
+     */
+    var goalRateDegPerS: Double = 0.0
         private set
 
     /** [goalAngleDeg] minus [angleDeg]: how far the turret is off the goal. NaN without a goal. */
@@ -180,7 +189,11 @@ class TurretSubsystem(
                 }
                 else -> aimAt(targetDeg - turnedDeg)
             }
-            if (aimMode != AimMode.CAMERA) frameGoalDeg = Double.NaN
+            if (aimMode != AimMode.CAMERA) {
+                frameGoalDeg = Double.NaN
+                lastFieldGoalDeg = Double.NaN
+                goalRateDegPerS = 0.0
+            }
             goalAngleDeg = frameGoalDeg - (headingDeg - frameHeadingDeg)
             aimErrorDeg = goalAngleDeg - angleDeg
 
@@ -215,11 +228,25 @@ class TurretSubsystem(
         val then = history.at(captureNs)
         frameGoalDeg = (then?.angleDeg ?: angleDeg) - sighting.txDeg
         frameHeadingDeg = then?.headingDeg ?: headingDeg
+        updateGoalRate(frameGoalDeg + frameHeadingDeg, sinceLastS)
         val errorDeg = frameGoalDeg - (headingDeg - frameHeadingDeg) - targetDeg
-        if (abs(errorDeg) < TurretConfig.cameraDeadbandDeg) return
+        val goalStill = abs(goalRateDegPerS) < TurretConfig.goalStillDegPerS
+        if (goalStill && abs(errorDeg) < TurretConfig.cameraDeadbandDeg) return
         val smoothingS = TurretConfig.cameraSmoothingMs / 1e3
         val share = if (smoothingS > 0.0) 1.0 - exp(-sinceLastS / smoothingS) else 1.0
         aimAt(targetDeg + share * errorDeg)
+    }
+
+    /** Smooths the goal's field-direction change per frame into [goalRateDegPerS]. */
+    private fun updateGoalRate(fieldGoalDeg: Double, sinceLastS: Double) {
+        val last = lastFieldGoalDeg
+        lastFieldGoalDeg = fieldGoalDeg
+        if (last.isNaN() || sinceLastS <= 0.0) {
+            goalRateDegPerS = 0.0
+            return
+        }
+        val share = 1.0 - exp(-sinceLastS / RATE_SMOOTHING_S)
+        goalRateDegPerS += share * ((fieldGoalDeg - last) / sinceLastS - goalRateDegPerS)
     }
 
     private fun aimAt(deg: Double) {
@@ -251,6 +278,8 @@ class TurretSubsystem(
         history.clear()
         frameCaptureNs = 0L
         frameGoalDeg = Double.NaN
+        lastFieldGoalDeg = Double.NaN
+        goalRateDegPerS = 0.0
         goalTxDeg = Double.NaN
         goalAngleDeg = Double.NaN
         aimErrorDeg = Double.NaN
@@ -277,6 +306,7 @@ class TurretSubsystem(
         log.put("config/servoLagMs", TurretConfig.servoLagMs)
         log.put("config/cameraSmoothingMs", TurretConfig.cameraSmoothingMs)
         log.put("config/cameraDeadbandDeg", TurretConfig.cameraDeadbandDeg)
+        log.put("config/goalStillDegPerS", TurretConfig.goalStillDegPerS)
     }
 
     override fun onCommandFault() = makeSafe()
@@ -286,6 +316,9 @@ class TurretSubsystem(
     private companion object {
         /** Glide time credited to the first frame of a lock-on, seconds (about two Limelight frames). */
         const val FIRST_FRAME_S = 0.02
+
+        /** Time constant smoothing [goalRateDegPerS]: frames are ~11 ms apart and the goal angle jitters ~0.2°. */
+        const val RATE_SMOOTHING_S = 0.15
     }
 }
 
@@ -355,8 +388,11 @@ object TurretConfig {
     /** How long the target takes to glide most of the way (63%) to a new goal, ms: lower snappier, higher smoother. */
     @JvmField var cameraSmoothingMs = 60.0
 
-    /** Camera errors smaller than this aren't corrected, degrees: stops jitter. */
-    @JvmField var cameraDeadbandDeg = 0.5
+    /** While the goal is still, camera errors smaller than this aren't corrected, degrees: stops jitter. */
+    @JvmField var cameraDeadbandDeg = 1.0
+
+    /** The goal counts as still below this speed, degrees/s: only then are errors under [cameraDeadbandDeg] left alone. */
+    @JvmField var goalStillDegPerS = 4.0
 
     @JvmField var onTargetDeg = 1.5
     @JvmField var onTargetMs = 100.0

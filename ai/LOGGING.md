@@ -73,6 +73,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `Turret/config/<name>` | double | the `TurretConfig` calibration in use (forwardPosition, degPerPosition, secondServoTrim, maxTurretDegPerS, servoLagMs, cameraSmoothingMs, cameraDeadbandDeg), so a log shows what Panels had set |
 | `Turret/targetDeg`, `Turret/angleDeg`, `Turret/servoPosition` | double | commanded angle (CCW from the robot's front), the modelled real angle (servo delay + speed), and the first servo's commanded position |
 | `Turret/goalTxDeg`, `Turret/goalAngleDeg`, `Turret/aimErrorDeg` | double | the camera's tx, the goal's angle after the image-delay correction, and goal minus modelled angle; NaN without a goal |
+| `Turret/goalRateDegPerS` | double | how fast the goal's field direction moves as the camera sees it (robot heading taken out), smoothed |
 | `Turret/aimMode` | string | `MANUAL` (operator stick) / `CAMERA` / `HOLD` / `NONE` |
 | `events` | string | explicit events with their own timestamps (not sampled); strictly increasing, a same-microsecond event moves 1 µs later |
 | `commands/events` | string | lifecycle records of `logged` commands, own timestamps, strictly increasing (see below) |

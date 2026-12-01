@@ -306,8 +306,10 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   image was taken (`LimelightSubsystem.captureNanos`, about 50 ms back, from a
   1 s history of target, model and robot heading) minus `tx`, less the
   robot's turn since (`goalAngleDeg`). The target glides there with a
-  `cameraSmoothingMs` time constant; errors under `cameraDeadbandDeg` are
-  left alone. Between frames the target follows the robot's turn. Comparing
+  `cameraSmoothingMs` time constant. While the goal is still (its field
+  direction moving under `goalStillDegPerS`, `goalRateDegPerS`), errors under
+  `cameraDeadbandDeg` are left alone, so it doesn't twitch; while it moves,
+  every frame corrects. Between frames the target follows the robot's turn. Comparing
   frames with the model, not the command, is what keeps the servos' delay
   from making it overshoot: an under-estimated `servoLagMs` oscillates, an
   over-estimated one is only slower (simulated: 100 ms / 60 ms is stable for a

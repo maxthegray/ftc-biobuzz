@@ -125,6 +125,25 @@ class TurretTrackingTest {
     }
 
     @Test
+    fun aMovingGoalIsFollowedThroughTheDeadband() {
+        TurretConfig.cameraDeadbandDeg = 1.0
+        TurretConfig.goalStillDegPerS = 4.0
+        TurretConfig.servoLagMs = 0.0
+        TurretConfig.maxTurretDegPerS = 10000.0
+        track()
+        tick()
+        // The goal drifts 0.4° per 20 ms frame (20°/s): every step is under the deadband.
+        var goal = 0.0
+        repeat(40) {
+            goal += 0.4
+            frame(-(goal - turret.angleDeg))
+            tick()
+        }
+        assertTrue(turret.goalRateDegPerS > 15.0)
+        assertEquals(goal, turret.targetDeg, 0.5)
+    }
+
+    @Test
     fun aTinyErrorIsLeftAlone() {
         track()
         tick()

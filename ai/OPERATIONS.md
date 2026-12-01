@@ -200,7 +200,9 @@ in `TurretConfig` (Panels); copy the final values into the code.
    then turn at `maxTurretDegPerS`) and uses every camera frame. Overshoots
    and swings back and forth: raise `servoLagMs` (by 20) or
    `cameraSmoothingMs`. Stable but slow to realign: lower `cameraSmoothingMs`,
-   then `servoLagMs`. Small jitter on target: raise `cameraDeadbandDeg`.
+   then `servoLagMs` (below 60 ms smoothing it oscillates unless `servoLagMs`
+   matches the real delay closely). Small jitter on target: raise
+   `cameraDeadbandDeg` (it only applies while the goal is still).
 5. **Tracking:** press **Cross** facing a tag (a real HIVE or a printed one:
    36h11, ID 30–45). `error deg` should settle under `onTargetDeg`. Then turn
    the robot slowly, then faster: the turret should stay on the goal; `goal
