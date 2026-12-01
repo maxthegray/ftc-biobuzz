@@ -104,6 +104,19 @@ decisions, not the *quantity* of work: it is **not** licence to over-engineer
 or add speculative abstractions. Prefer the libraries' public APIs over
 custom infrastructure.
 
+## Use the game's simplicity, not more sensors
+
+Use as few subsystems and sensors as possible; lean on what the field and
+the game already guarantee. In autonomous, every place we collect from (the
+preload, the GARDEN, the FLOWERS, …) holds only four balls, so a routine
+knows it is full by having driven its pickup path through one of them.
+**Autonomous uses no ball sensor**: not to decide it has its balls, not to
+end a sweep. Build autos from the field's known layout and path completion.
+Before adding a sensor or subsystem, ask whether a game fact, timing, or a
+value we already measure (flywheel RPM, drive pose) answers the question.
+The team wants the minimum hardware: at most one "mag full" sensor at the
+4th ball's spot, for teleop only, and never a ball counter.
+
 ## Ivy (the only scheduler)
 
 Ivy's `Scheduler` is **static**. `Robot` resets it when constructed and at
