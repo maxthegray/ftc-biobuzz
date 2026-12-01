@@ -33,21 +33,24 @@ make viewer       # open maxscope to look at logs (http://127.0.0.1:8008)
 
 ## Driver Station config
 
-name every device exactly this in Configure Robot (names live in `RobotConfig.kt`):
+name every device exactly this in Configure Robot (names live in `RobotConfig.kt`).
+Ports count from 0, the top one on the hub.
 
-- Front left drive motor: `frontLeftMotor`
-- Front right drive motor: `frontRightMotor`
-- Back left drive motor: `backLeftMotor`
-- Back right drive motor: `backRightMotor`
-- Pinpoint: `pinpoint`
-- Limelight: `limelight`
-- Intake motor: `intakeMotor`
-- Transfer (feeder) motor: `transferMotor`
-- Blocker servo: `blockerServo`
-- Shooter motor: `shooterMotor`
-- Hood servo: `hoodServo`
-- Left turret servo: `turretLeft`
-- Right turret servo: `turretRight`
+| Device | Name | Hub | Port |
+|---|---|---|---|
+| Front left drive motor | `frontLeftMotor` | Control | motor 0 |
+| Front right drive motor | `frontRightMotor` | Control | motor 1 |
+| Back left drive motor | `backLeftMotor` | Control | motor 2 |
+| Back right drive motor | `backRightMotor` | Control | motor 3 |
+| Blocker servo | `blockerServo` | Control | servo 0 |
+| Hood servo | `hoodServo` | Control | servo 1 |
+| Left turret servo | `turretLeft` | Control | servo 2 |
+| Right turret servo | `turretRight` | Control | servo 3 |
+| Pinpoint | `pinpoint` | Control | I²C bus 1 |
+| Limelight (Ethernet Device) | `limelight` | Control | USB |
+| Intake motor | `intakeMotor` | Expansion (address 2) | motor 0 |
+| Transfer (feeder) motor | `transferMotor` | Expansion (address 2) | motor 1 |
+| Shooter motor | `shooterMotor` | Expansion (address 2) | motor 2 |
 
 Code paths are relative to `TeamCode/src/main/kotlin/org/firstinspires/ftc/teamcode/`.
 
