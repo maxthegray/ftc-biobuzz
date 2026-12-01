@@ -19,6 +19,9 @@ class GoalCentringTest {
     private val along = unit(1.0, 0.1, 0.6)
     private val offsets = mapOf(30 to -6.5, 31 to -2.75, 32 to 2.75, 33 to 6.5)
 
+    /** Where the goal is: the CELL opening's centre for this row (its own test is in [OpeningCentreTest]). */
+    private val aim get() = GoalAim.openingCentre(middle, along)
+
     private fun unit(x: Double, y: Double, z: Double): CameraPoint {
         val n = sqrt(x * x + y * y + z * z)
         return CameraPoint(x / n, y / n, z / n)
@@ -40,23 +43,23 @@ class GoalCentringTest {
     private fun goal(vararg tags: TagSighting) = GoalAim.goal(Alliance.RED, tags.toList())!!
 
     @Test
-    fun allFourTagsAimAtTheRowMiddle() {
+    fun allFourTagsAimAtTheOpening() {
         val g = goal(tag(30), tag(31), tag(32), tag(33))
         assertTrue(g.centred)
-        assertEquals(middle.txDeg, g.txDeg, 1e-9)
-        assertEquals(middle.tyDeg, g.tyDeg, 1e-9)
-        assertEquals(middle.distanceFromTurretIn, g.distanceIn!!, 1e-9)
-        assertEquals(middle.heightIn, g.heightIn!!, 1e-9)
+        assertEquals(aim.txDeg, g.txDeg, 1e-9)
+        assertEquals(aim.tyDeg, g.tyDeg, 1e-9)
+        assertEquals(aim.distanceFromTurretIn, g.distanceIn!!, 1e-9)
+        assertEquals(aim.heightIn, g.heightIn!!, 1e-9)
     }
 
     @Test
-    fun tagsFromOneSideStillAimAtTheMiddle() {
+    fun tagsFromOneSideStillAimAtTheOpening() {
         val plainAverage = (tag(30).txDeg + tag(31).txDeg) / 2
         assertTrue("the plain average must be visibly off for this test to mean anything", kotlin.math.abs(plainAverage - middle.txDeg) > 3.0)
         val g = goal(tag(30), tag(31))
         assertTrue(g.centred)
-        assertEquals(middle.txDeg, g.txDeg, 1e-9)
-        assertEquals(middle.tyDeg, g.tyDeg, 1e-9)
+        assertEquals(aim.txDeg, g.txDeg, 1e-9)
+        assertEquals(aim.tyDeg, g.tyDeg, 1e-9)
     }
 
     @Test
@@ -64,7 +67,7 @@ class GoalCentringTest {
         val sets = listOf(listOf(30, 31, 32, 33), listOf(31, 32, 33), listOf(32, 33), listOf(30, 33), listOf(30, 31, 32))
         for (ids in sets) {
             val g = goal(*ids.map { tag(it) }.toTypedArray())
-            assertEquals("tags $ids", middle.txDeg, g.txDeg, 1e-9)
+            assertEquals("tags $ids", aim.txDeg, g.txDeg, 1e-9)
         }
     }
 
@@ -72,7 +75,7 @@ class GoalCentringTest {
     fun theCrosshairOffsetIsKept() {
         val g = goal(tag(32, crosshairTxDeg = 2.0), tag(33, crosshairTxDeg = 2.0))
         assertTrue(g.centred)
-        assertEquals(middle.txDeg + 2.0, g.txDeg, 1e-9)
+        assertEquals(aim.txDeg + 2.0, g.txDeg, 1e-9)
     }
 
     @Test
@@ -109,7 +112,7 @@ class GoalCentringTest {
             val alliance = if (first < 38) Alliance.RED else Alliance.BLUE
             val g = GoalAim.goal(alliance, tags)!!
             assertTrue("cell $first", g.centred)
-            assertEquals("cell $first", middle.txDeg, g.txDeg, 1e-9)
+            assertEquals("cell $first", aim.txDeg, g.txDeg, 1e-9)
         }
     }
 }

@@ -194,7 +194,7 @@ data class ShotPoint(val distanceIn: Double, val rpm: Double, val hood: Double)
 /**
  * Shot for a distance to the HIVE goal, by linear interpolation over [table].
  * The input is `GoalSighting.distanceIn`: horizontal distance from the turret
- * axis to the middle of the raised CELL's tag row, inches.
+ * axis to the centre of the raised CELL's opening, inches.
  *
  * [table] is empty until shots at measured distances are recorded; add a
  * [ShotPoint] per measured distance (any order). Outside the table, or with

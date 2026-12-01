@@ -371,13 +371,21 @@ decides where to aim:
   lowered CELL's tags face away). `GoalLock` (one per op-mode, per alliance)
   picks the higher CELL (larger `ty`) if both show, then **stays locked** on
   it while any of its tags are visible.
-- **Aim at the CELL's middle.** A CELL's four tags sit in a row at known
-  offsets (−6.5, −2.75, 2.75, 6.5 in, in ID order). With the pipeline's Full
-  3D on and two or more of its tags visible, `GoalAim` fits that row through
-  the tags' 3D positions (never their rotations) and aims at its middle, so
-  the aim doesn't jump as tags come and go. With the Limelight mount in
-  `RobotConfig.Turret` it also gives `distanceIn` (horizontal, from the
-  turret axis: the shot model's input) and `heightIn` (a mount check). The fit is only trusted if the tags match their printed spacing and
+- **Aim at the centre of the CELL's opening.** A CELL's four tags sit in a
+  row at known offsets (−6.5, −2.75, 2.75, 6.5 in, in ID order). With the
+  pipeline's Full 3D on and two or more of its tags visible, `GoalAim` fits
+  that row through the tags' 3D positions (never their rotations). The SDK's
+  BIOBUZZ cluster (`AprilTagGameDatabase`, SDK 12.0) puts its origin at the
+  opening's centre, each tag 7.1874 in from it towards the sticker's label
+  band and 5.622 in in front; raised, the CELL leans 30° (manual Figure
+  9-10), opening up and towards the robots, sticker facing them 30° down. So
+  `GoalAim.openingCentre` puts the goal 9.0 in straight above the row's
+  middle and 1.3 in further from the camera, perpendicular to the row: the
+  same point from every tag and every angle (checked: a raised CELL's row
+  measured 51.3 in up; the opening's centre is about 59.5). With the
+  Limelight mount in `RobotConfig.Turret` it also gives `distanceIn`
+  (horizontal, from the turret axis: the shot model's input) and `heightIn`
+  (a mount check: about 59.5 in). The fit is only trusted if the tags match their printed spacing and
   their 3D directions match the Limelight's tx/ty.
 - **One tag left:** while the row fits, `GoalLock` remembers its direction in
   the field's frame: the camera-space direction un-pitched
@@ -389,7 +397,7 @@ decides where to aim:
   (driving doesn't change the row's direction). The memory lasts 3 s without
   a fit (the HIVE pivots) and resets when the CELL changes. Without it, a lone
   tag is aimed at as it is. `GoalSighting.centred` says whether it aims at the
-  middle.
+  opening.
 - **No goal in view:** in teleop the operator turns the turret toward the
   HIVE by hand. Auto knows its pose, so it can face our HIVE's pivot
   (`GoalAim.pivotBearingRad`); both CELLs are near it, so whichever is raised

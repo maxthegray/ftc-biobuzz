@@ -156,7 +156,7 @@ Configure over a laptop USB connection at `http://limelight.local:5801`
 | Standard | Family | AprilTag Classic 36h11 |
 | Standard | Marker Size | **82.55 mm** (3.25 in black square, manual §9.9) |
 | Standard | ID Filter | `30,31,…,45` |
-| Advanced | Full 3D | **On** (tag positions find the CELL's middle; without it the turret aims at the plain average of the visible tags) |
+| Advanced | Full 3D | **On** (tag positions find the CELL's opening; without it the turret aims at the plain average of the visible tags) |
 | Advanced | Camera pose in robot space / field map | Leave unset; the distance math uses its own mount numbers in `RobotConfig.Turret` |
 
 Download the pipeline file from the web interface after tuning and commit it.

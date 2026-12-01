@@ -90,15 +90,15 @@ class TurretSubsystem(
     var aimErrorDeg: Double = Double.NaN
         private set
 
-    /** Horizontal distance from the turret axis to the CELL's middle while tracking a centred goal, else NaN. */
+    /** Horizontal distance from the turret axis to the CELL opening's centre while tracking a centred goal, else NaN. */
     var goalDistanceIn: Double = Double.NaN
         private set
 
-    /** Height of the CELL's tag row middle above the tiles, from the camera mount, else NaN. */
+    /** Height of the CELL opening's centre above the tiles, from the camera mount (about 59.5 in. raised), else NaN. */
     var goalHeightIn: Double = Double.NaN
         private set
 
-    /** The goal's tx points at the CELL's middle, not just the average of its visible tags (see `GoalAim`). */
+    /** The goal's tx points at the CELL opening's centre, not just the average of its visible tags (see `GoalAim`). */
     var goalCentred: Boolean = false
         private set
 

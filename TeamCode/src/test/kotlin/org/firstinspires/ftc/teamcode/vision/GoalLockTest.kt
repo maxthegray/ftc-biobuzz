@@ -31,7 +31,7 @@ class GoalLockTest {
         val middle = Level(forward, left, up)
     }
 
-    private fun Scene.middleCamera() = middle.toCamera()
+    private fun Scene.middleCamera() = GoalAim.openingCentre(middle.toCamera(), rowInField.turned(-yawDeg).toCamera())
 
     private fun Scene.tag(id: Int): TagSighting {
         val along = rowInField.turned(-yawDeg)

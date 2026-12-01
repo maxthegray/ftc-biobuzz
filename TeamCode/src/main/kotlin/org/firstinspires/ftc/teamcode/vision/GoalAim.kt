@@ -42,12 +42,12 @@ data class CameraPoint(val x: Double, val y: Double, val z: Double) {
 data class TagSighting(val id: Int, val txDeg: Double, val tyDeg: Double, val centre: CameraPoint? = null)
 
 /**
- * The raised CELL as the camera sees it. [centred]: tx/ty point at the middle
- * of the CELL's tag row, whichever of its tags are visible; [distanceIn] is
- * that point's horizontal distance from the turret axis (the shot model's
- * input), [heightIn] its height above the tiles (a check on the camera
- * mount: it should match the tape-measured tag height). Otherwise tx/ty
- * are the plain average of the visible tags and both are null.
+ * The raised CELL as the camera sees it. [centred]: tx/ty point at the
+ * centre of the CELL's opening, whichever of its tags are visible;
+ * [distanceIn] is that point's horizontal distance from the turret axis (the
+ * shot model's input), [heightIn] its height above the tiles (a check on the
+ * camera mount: about 59.5 in. for a raised CELL). Otherwise tx/ty are the
+ * plain average of the visible tags and both are null.
  */
 data class GoalSighting(
     val tagIds: List<Int>,
@@ -90,6 +90,13 @@ object GoalAim {
      * CELL (manual Figure 9-15; the same as `BiobuzzAprilTags` at `vision-full`).
      */
     private val ROW_OFFSETS_IN = doubleArrayOf(-6.5, -2.75, 2.75, 6.5)
+
+    /** The CELL opening's centre from the tag row: along the sticker away from its label band, and behind its face (SDK cluster). */
+    private const val OPENING_ALONG_FACE_IN = 7.1874
+    private const val OPENING_BEHIND_FACE_IN = 5.622
+
+    /** How far a raised CELL leans from upright (manual Figure 9-10). */
+    private const val CELL_TILT_DEG = 30.0
 
     /** A row fit is trusted only if its tags are this close to their printed spacing (fraction). */
     private const val SPACING_TOLERANCE = 0.2
@@ -164,7 +171,7 @@ object GoalAim {
             mean.z - meanOffset * along.z,
         )
         if (!(middle.z > 0.0)) return plain
-        return CellFit(centredOn(seen, middle, points), along)
+        return CellFit(centredOn(seen, middle, along, points), along)
     }
 
     /**
@@ -182,25 +189,63 @@ object GoalAim {
         }
         val middle = CameraPoint(middles.map { it.x }.average(), middles.map { it.y }.average(), middles.map { it.z }.average())
         if (!(middle.z > 0.0)) return null
-        return centredOn(located, middle, located.map { it.centre!! })
+        return centredOn(located, middle, along, located.map { it.centre!! })
     }
 
-    /** Aims at [middle], keeping the Limelight's own crosshair: its tx/ty for the tags, moved by the 3D difference. */
-    private fun centredOn(seen: List<TagSighting>, middle: CameraPoint, points: List<CameraPoint>) = GoalSighting(
-        tagIds = seen.map { it.id },
-        txDeg = seen.map { it.txDeg }.average() + middle.txDeg - points.map { it.txDeg }.average(),
-        tyDeg = seen.map { it.tyDeg }.average() + middle.tyDeg - points.map { it.tyDeg }.average(),
-        centred = true,
-        distanceIn = middle.distanceFromTurretIn,
-        heightIn = middle.heightIn,
-    )
+    /**
+     * Aims at the CELL opening's centre, from the tag row's [middle] and
+     * direction [along], keeping the Limelight's own crosshair: its tx/ty for
+     * the tags, moved by the 3D difference to that point.
+     */
+    private fun centredOn(seen: List<TagSighting>, middle: CameraPoint, along: CameraPoint, points: List<CameraPoint>): GoalSighting {
+        val opening = openingCentre(middle, along)
+        return GoalSighting(
+            tagIds = seen.map { it.id },
+            txDeg = seen.map { it.txDeg }.average() + opening.txDeg - points.map { it.txDeg }.average(),
+            tyDeg = seen.map { it.tyDeg }.average() + opening.tyDeg - points.map { it.tyDeg }.average(),
+            centred = true,
+            distanceIn = opening.distanceFromTurretIn,
+            heightIn = opening.heightIn,
+        )
+    }
+
+    /**
+     * The raised CELL opening's centre, camera space, from its tag row's
+     * [middle] and direction [along]. The SDK's BIOBUZZ cluster puts its
+     * origin there (`AprilTagGameDatabase`, FTC SDK 12.0): each tag is
+     * [OPENING_ALONG_FACE_IN] from it towards the sticker's label band and
+     * [OPENING_BEHIND_FACE_IN] in front of it. Raised, the HIVE tilts the CELL
+     * [CELL_TILT_DEG] (manual Figure 9-10): its opening faces up, leaning
+     * towards the side its tags face, and the sticker faces down that much
+     * towards the robots. So from the row the opening's centre is straight up
+     * and slightly further away, perpendicular to the row: 9.0 in and 1.3 in.
+     * (A raised CELL's tag row measured 51.3 in up; Figure 9-10 puts the
+     * opening's centre at about 59.5 in.)
+     */
+    internal fun openingCentre(middle: CameraPoint, along: CameraPoint): CameraPoint {
+        val m = Level.of(middle)
+        val row = Level.of(along)
+        val rowLength = hypot(row.forward, row.left)
+        if (!(rowLength > 1e-6)) return middle
+        // Horizontal, perpendicular to the row, from the row towards the camera.
+        var awayF = -row.left / rowLength
+        var awayL = row.forward / rowLength
+        if (awayF * -m.forward + awayL * -m.left < 0) {
+            awayF = -awayF
+            awayL = -awayL
+        }
+        val tilt = Math.toRadians(CELL_TILT_DEG)
+        val up = OPENING_ALONG_FACE_IN * cos(tilt) + OPENING_BEHIND_FACE_IN * sin(tilt)
+        val towardCamera = OPENING_ALONG_FACE_IN * sin(tilt) - OPENING_BEHIND_FACE_IN * cos(tilt)
+        return Level(m.forward + towardCamera * awayF, m.left + towardCamera * awayL, m.up + up).toCamera()
+    }
 }
 
 /** A CELL as [GoalAim.cellFit] sees it, plus its row's direction (camera space) when the row fit worked. */
 internal data class CellFit(val sighting: GoalSighting, val along: CameraPoint?)
 
 /**
- * Aims at one CELL's middle as its tags come and go, from any angle.
+ * Aims at one CELL's opening as its tags come and go, from any angle.
  *  - Locks onto a CELL (the higher of ours, as [GoalAim.goal] picks) and keeps
  *    it while any of its tags are in view, so the other CELL at the edge of
  *    the image can't steal the aim.
