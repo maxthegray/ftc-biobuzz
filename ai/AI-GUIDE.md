@@ -3,16 +3,16 @@
 Canonical instructions for every AI assistant working in this repository.
 Read this entire file before changing code.
 
-Documentation is split by reader. For people: `README.md` (setup, repo map,
-Driver Station device names) and `dutchdocs/GUIDE.md` (the short student
-guide; keep it short). For AI, in this `ai/` folder, as detailed as needed:
+Documentation is split by reader. For people: `README.md` only (setup, repo
+map, Driver Station device names and the short student guide; keep it short).
+For AI, in this `ai/` folder, as detailed as needed:
 
 - `DEVELOPMENT.md` — subsystems, buttons, autos, mechanisms, vision, sensors
 - `OPERATIONS.md` — hardware bring-up, AutoTune, diagnosis, validation checklists
 - `LOGGING.md` — automatic logs, channel contract, viewers and post-match debugging
 
 When behaviour changes, update the `ai/` docs and, if a student would notice,
-`dutchdocs/GUIDE.md`.
+`README.md`.
 
 ## What this repo is
 
