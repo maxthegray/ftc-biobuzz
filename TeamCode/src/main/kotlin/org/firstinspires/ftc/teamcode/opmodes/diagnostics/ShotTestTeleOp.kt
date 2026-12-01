@@ -8,7 +8,6 @@ import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
-import com.qualcomm.robotcore.hardware.CRServo
 import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.Servo
 import java.util.Locale
@@ -25,7 +24,7 @@ import org.firstinspires.ftc.teamcode.subsystems.ShooterConfig
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
-import org.firstinspires.ftc.teamcode.vision.GoalAim
+import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
  * Collects shot data to fill `ShotModel.table`. The driver drives on gamepad1;
@@ -58,10 +57,9 @@ class ShotTestTeleOp : TeleOpBase() {
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.standard +
             Preflight.Requirement(RobotConfig.Vision.LIMELIGHT, Limelight3A::class.java) +
-            RobotConfig.Turret.SERVOS.map { Preflight.Requirement(it, CRServo::class.java) } +
+            RobotConfig.Turret.SERVOS.map { Preflight.Requirement(it, Servo::class.java) } +
             RobotConfig.Shooter.MOTORS.map { Preflight.Requirement(it, DcMotorEx::class.java) } +
             Preflight.Requirement(RobotConfig.Shooter.HOOD_SERVO, Servo::class.java) +
-            listOfNotNull(RobotConfig.Turret.ENCODER).map { Preflight.Requirement(it, DcMotorEx::class.java) } +
             RobotConfig.Transfer.MOTORS.map { Preflight.Requirement(it, DcMotorEx::class.java) } +
             Preflight.Requirement(RobotConfig.Transfer.BLOCKER_SERVO, Servo::class.java) +
             RobotConfig.Intake.MOTORS.map { Preflight.Requirement(it, DcMotorEx::class.java) }
@@ -72,11 +70,12 @@ class ShotTestTeleOp : TeleOpBase() {
         shooter = robot.register(ShooterSubsystem(robot.clock) { robot.hubPower.batteryVolts })
         transfer = robot.register(TransferSubsystem(robot.clock))
         intake = robot.register(IntakeSubsystem())
+        val goalLocks = Alliance.entries.map { GoalLock(it, robot.clock) }
 
         turret.defaultCommand = turret.track(
-            goal = { Alliance.entries.firstNotNullOfOrNull { GoalAim.goal(it, limelight.tags) } },
-            frameNanos = { limelight.frameNanos },
-            robotTurnRate = { drive.velocity.omega },
+            goal = { yaw -> goalLocks.firstNotNullOfOrNull { it.goal(limelight.tags, yaw) } },
+            captureNanos = { limelight.captureNanos },
+            robotHeading = { drive.pose.heading() },
         )
 
         operator.button(Button.TRIANGLE).onTrue(

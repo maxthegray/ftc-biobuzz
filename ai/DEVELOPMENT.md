@@ -289,36 +289,34 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 - `ballStaged` is null until a ball sensor is fitted.
 
 **Turret tracks with the camera** (`TurretSubsystem.kt`):
-- Its servos are in continuous-rotation mode: names in
-  `RobotConfig.Turret.SERVOS`, positive power turns it counterclockwise.
-- `track(goal, frameNanos, robotTurnRate, manual)` aims the turret
+- Two goBILDA 5-turn servos in **positional** mode (names in
+  `RobotConfig.Turret.SERVOS`), geared 2.75:1, both commanded to one angle:
+  `targetDeg`, degrees CCW from the robot's front, clamped to
+  `RobotConfig.Turret.TRAVEL_DEG`. The servos hold it themselves. Servo
+  position = `forwardPosition` + `targetDeg` / `degPerPosition`, plus
+  `secondServoTrim` on the second servo so the two agree instead of fighting
+  (calibrate all three in Turret Test). Nothing reads the real angle, so
+  `angleDeg` models it: the target from `servoLagMs` ago, reached at
+  `maxTurretDegPerS`.
+- `track(goal, captureNanos, robotHeading, manual, override)` aims it
   (`aimMode`). The camera wins. `MANUAL`: the operator's stick (past
-  `manualDeadband`) turns it at up to `manualPower`, only with no goal in
-  view or while `override` (R3 in Match) is held. `CAMERA`: a goal in view,
-  `TurretTracker` counter-rotates against the robot's turn (feedforward) and
-  adds P, I and D on `tx`. `HOLD`: no stick, no goal, the turret keeps its
-  field direction (a P on the encoder angle, `angleKP`, whose target follows
-  the robot's turn; feedforward only without an encoder). `UNWIND`: the camera
-  or hold needed an angle past a travel limit, so it swings a full turn the
-  other way at up to `maxPower`, latched until within `unwindDoneDeg`; an idle
-  hold (`recentreAfterMs`) within `recentreDeg` of a limit also swings when
-  that gains `recentreGainDeg` of room. A steering stick cancels a swing. The
-  feedforward runs in every mode. `onTarget` is true once `tx` has stayed within `onTargetDeg` for
-  `onTargetMs` (camera only, so shooting needs a goal in view). `manual(power)`
-  is for bring-up; every command's power stops at the travel limits once
-  there is an angle.
-- Gains are placeholders in `TurretConfig` (kP, kI, kD, kS, turn
-  feedforward); tune them in Panels with **Turret Tuning** (bench, camera and
-  servos only), then **Turret Test** (driving). Each term is public state
-  (`pTerm`, `iTerm`, `dTerm`, `turnTerm`, `kSTerm`), so it is logged.
-- `angleRad` (CCW from the robot's front) comes from the REV
-  Through Bore read on the motor port named `RobotConfig.Turret.ENCODER`
-  (null until it is fitted, so `angleRad` is null). The zero is `TurretZero`:
-  the hub's count 0 (power on with the turret forward) unless `zeroHere()`
-  moved it, kept across op-modes, so auto's angle carries into teleop. A
-  count jump sets `TurretZero.lost` and `angleRad` is null until re-zeroed.
-  It gives the travel limits (`RobotConfig.Turret.TRAVEL_DEG`, which must span
-  more than 360°) and the unwind/hold angles.
+  `manualDeadband`) moves the target at up to `manualDegPerS`, only with no
+  goal in view or while `override` (R3 in Match) is held. `CAMERA`: every
+  new frame (~90 a second) puts the goal at the **modelled** angle when its
+  image was taken (`LimelightSubsystem.captureNanos`, about 50 ms back, from a
+  1 s history of target, model and robot heading) minus `tx`, less the
+  robot's turn since (`goalAngleDeg`). The target glides there with a
+  `cameraSmoothingMs` time constant; errors under `cameraDeadbandDeg` are
+  left alone. Between frames the target follows the robot's turn. Comparing
+  frames with the model, not the command, is what keeps the servos' delay
+  from making it overshoot: an under-estimated `servoLagMs` oscillates, an
+  over-estimated one is only slower (simulated: 100 ms / 60 ms is stable for a
+  real delay of 40–160 ms). `HOLD`: no stick, no goal, the target counter-rotates the robot's
+  turn, so the turret keeps its field direction. Heading only, never x/y.
+- `onTarget`: `aimErrorDeg` (goal minus modelled angle) within
+  `onTargetDeg` for `onTargetMs`, camera only, so shooting needs a goal in view.
+  `aim(deg)` points it at a fixed angle, for bring-up. Stopping keeps the
+  servos holding the last target.
 
 **Shooter: flywheel and hood** (`ShooterSubsystem.kt`):
 - Hardware names are in `RobotConfig.Shooter`: flywheel `shooterMotor`
@@ -370,8 +368,9 @@ the device adapter: freshness and every AprilTag's `tx`/`ty`. `vision/GoalAim.kt
 decides where to aim:
 
 - **Our tags in view** (RED 30–37, BLUE 38–45): their CELL is raised (a
-  lowered CELL's tags face away). If both of our CELLs show, the higher one
-  (larger `ty`) wins.
+  lowered CELL's tags face away). `GoalLock` (one per op-mode, per alliance)
+  picks the higher CELL (larger `ty`) if both show, then **stays locked** on
+  it while any of its tags are visible.
 - **Aim at the CELL's middle.** A CELL's four tags sit in a row at known
   offsets (−6.5, −2.75, 2.75, 6.5 in, in ID order). With the pipeline's Full
   3D on and two or more of its tags visible, `GoalAim` fits that row through
@@ -379,16 +378,25 @@ decides where to aim:
   the aim doesn't jump as tags come and go. With the Limelight mount in
   `RobotConfig.Turret` it also gives `distanceIn` (horizontal, from the
   turret axis: the shot model's input) and `heightIn` (a mount check). The fit is only trusted if the tags match their printed spacing and
-  their 3D directions match the Limelight's tx/ty; otherwise, and with one
-  tag, it falls back to the average `tx` of the visible tags. `GoalSighting
-  .centred` says which.
+  their 3D directions match the Limelight's tx/ty.
+- **One tag left:** while the row fits, `GoalLock` remembers its direction in
+  the field's frame: the camera-space direction un-pitched
+  (`CAMERA_PITCH_UP_DEG`) and turned by the camera's yaw when the image was
+  taken (turret target + robot heading, which `TurretSubsystem.track` passes
+  in; NaN while the turret is still moving, then nothing is learned). With
+  fewer tags it turns that direction back by the current yaw and steps from
+  each tag along the row by its offset to the middle, from any viewing angle
+  (driving doesn't change the row's direction). The memory lasts 3 s without
+  a fit (the HIVE pivots) and resets when the CELL changes. Without it, a lone
+  tag is aimed at as it is. `GoalSighting.centred` says whether it aims at the
+  middle.
 - **No goal in view:** in teleop the operator turns the turret toward the
   HIVE by hand. Auto knows its pose, so it can face our HIVE's pivot
   (`GoalAim.pivotBearingRad`); both CELLs are near it, so whichever is raised
   comes into view. Never shoot without a goal.
 
-That is all of it on purpose. The earlier HIVE estimator (3D goal from tag
-rotations, raised/lowered voting, held goals, latency compensation) and the USB
+The earlier HIVE estimator (3D goal from tag rotations, raised/lowered
+voting, held goals) and the USB
 ball camera are at git tag `vision-full`; restore files from there if they
 are ever needed. The **Vision Test** op-mode (`opmodes/diagnostics/`) shows
 every tag and each alliance's goal.

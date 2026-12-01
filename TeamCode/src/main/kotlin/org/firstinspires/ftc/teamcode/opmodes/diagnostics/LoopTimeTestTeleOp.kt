@@ -10,7 +10,7 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem.TeleopInp
 import org.firstinspires.ftc.teamcode.subsystems.Shot
 import org.firstinspires.ftc.teamcode.subsystems.ShooterConfig
 import org.firstinspires.ftc.teamcode.subsystems.TurretConfig
-import org.firstinspires.ftc.teamcode.vision.GoalAim
+import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
  * Match RED under a chosen load, to measure loop times: every subsystem
@@ -55,10 +55,11 @@ class LoopTimeTestTeleOp : MatchTeleOp() {
 
     override fun configureTeleop() {
         super.configureTeleop()
+        val goalLock = GoalLock(alliance, robot.clock)
         turret.defaultCommand = turret.track(
-            goal = { GoalAim.goal(alliance, limelight.tags) },
-            frameNanos = { limelight.frameNanos },
-            robotTurnRate = { drive.velocity.omega },
+            goal = { yaw -> goalLock.goal(limelight.tags, yaw) },
+            captureNanos = { limelight.captureNanos },
+            robotHeading = { drive.pose.heading() },
             manual = { sign * (TurretConfig.manualDeadband + 0.1) },
         )
         drive.defaultCommand = drive.teleopCommand("Loop test drive") { driveInput() }

@@ -382,24 +382,24 @@ implements the fault policy in lifecycle rule 5.
   Square, Triangle, L1/R1, L2/R2 analog, L3/R3, Options, Create, Touchpad).
   Never write Xbox names (A/B/X/Y, Back/Start). Options+Cross/Circle are the
   Driver Station's re-bind chords, so driver chords use Create.
-- **Vision is deliberately simple.** `GoalAim` filters the Limelight's tags
-  by our alliance's IDs; a visible CELL is the raised one (lowered tags face
-  away), and if both of our CELLs show, the higher `ty` wins. With two or
-  more of its tags visible, the aim point is the middle of the CELL's tag row,
-  fitted from the tags' 3D **positions** (Full 3D); the fit falls back to the
-  plain tx average when its spacing or direction checks fail. Tag
-  **rotations** are never used: the Limelight's angle order is unverified.
-  In teleop the operator aims the turret roughly with the right stick until
-  the camera sees the goal, which then takes over (R3 + stick overrides); there is no odometry aim and teleop never uses x/y
-  (field-centric needs only the heading). Never shoot without a goal. No HIVE state or stored sightings: the full estimator
-  is at git tag `vision-full`; don't rebuild it unless asked.
-- **The turret encoder is for travel, not aim.** It enforces the limits and
-  lets tracking swing the long way round at one (`AimMode.UNWIND`, plus an
-  idle re-centre and an encoder hold); the camera and the operator still do
-  the aiming. Its zero is
-  `TurretZero` (the hub's count 0, power on with the turret forward), kept
-  across op-modes. The tag pose fix and encoder aiming were removed
-  (git 861f67f has them); don't bring them back unless asked.
+- **Vision aims at the raised CELL's middle.** Our alliance's tag IDs only;
+  a visible CELL is the raised one (lowered tags face away). `GoalLock` locks
+  onto one CELL (the higher if both show) and keeps it while any of its tags
+  are visible. With two or more of its tags located in 3D (Full 3D), the aim
+  point is the middle of the tag row, fitted from the tags' **positions**; the
+  lock remembers the row's direction in the field's frame (turned by turret
+  angle + robot heading at the image) for 3 s, so a single tag still aims at
+  the middle from any angle. Tag **rotations** are never used: the
+  Limelight's angle order is unverified. In teleop the operator aims roughly
+  with the right stick until the camera sees the goal, which then takes over
+  (R3 + stick overrides); teleop never uses x/y. Never shoot without a goal.
+  The full HIVE estimator is at git tag `vision-full`.
+- **The turret is positional servos.** It commands an angle; the servos
+  hold it. A camera frame is applied to where the turret and robot pointed
+  when its image was taken (heading only, never x/y). There is no encoder:
+  the old continuous-rotation tracker, encoder zero, unwind and the tag pose
+  fix are in git history (861f67f and before); don't bring them back unless
+  asked.
 
 ## When the user asks you to add a subsystem
 
@@ -434,7 +434,7 @@ overrides `initialAlliance` only. Start delay on dpad in init, as in the example
 
 ## Naming op-modes
 
-Currently enabled: Drive Only RED, Drive Only BLUE, Vision Test, Turret Test, Turret Tuning, Shot Test, Servo Test, Loop Time Test, Match RED, Match BLUE, Just Path RED.
+Currently enabled: Drive Only RED, Drive Only BLUE, Vision Test, Turret Test, Shot Test, Servo Test, Loop Time Test, Match RED, Match BLUE, Just Path RED.
 AutoTune is a web page, not a Driver Station op-mode. `opmodes/skeletons/` holds `@Disabled` op-modes; keep them disabled unless the
 user asks.
 

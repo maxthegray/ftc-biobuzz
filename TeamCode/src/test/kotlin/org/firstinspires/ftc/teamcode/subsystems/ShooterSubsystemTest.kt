@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.subsystems
 
 import com.pedropathing.ivy.Scheduler
 import org.firstinspires.ftc.teamcode.RobotConfig
-import org.firstinspires.ftc.teamcode.core.sim.CRServoProbe
 import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
 import org.firstinspires.ftc.teamcode.core.sim.FakeClock
 import org.firstinspires.ftc.teamcode.core.sim.FakeHardwareMap
@@ -21,7 +20,7 @@ class ShooterSubsystemTest {
     private val clock = FakeClock()
     private val motors = RobotConfig.Shooter.MOTORS.map { MotorProbe() }
     private val hoodServo = ServoProbe()
-    private val turretServos = RobotConfig.Turret.SERVOS.map { CRServoProbe() }
+    private val turretServos = RobotConfig.Turret.SERVOS.map { ServoProbe() }
     private var volts = 12.0
     private val shooter = ShooterSubsystem(clock) { volts }
     private val turret = TurretSubsystem(clock)
@@ -258,8 +257,8 @@ class ShooterSubsystemTest {
         Scheduler.schedule(
             turret.track(
                 goal = { goalTx?.let { GoalSighting(listOf(34), it, 10.0) } },
-                frameNanos = { 1L },
-                robotTurnRate = { 0.0 },
+                captureNanos = { clock.nanos() },
+                robotHeading = { 0.0 },
             ),
         )
         tick(1000.0)
@@ -267,7 +266,7 @@ class ShooterSubsystemTest {
         assertFalse(readyToFire(shooter, turret))
 
         goalTx = 0.0
-        tick(0.0)
+        tick(1000.0)
         tick(1000.0)
         assertTrue(turret.onTarget)
         assertTrue(readyToFire(shooter, turret))

@@ -9,6 +9,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
+import org.firstinspires.ftc.teamcode.core.Clock
 import org.firstinspires.ftc.teamcode.subsystems.shortestAngleDelta
 
 /** A point in Limelight camera space, inches: +x right, +y down, +z out of the lens. */
@@ -107,7 +108,7 @@ object GoalAim {
         Cell.entries
             .map { cell -> cell to tags.filter { it.id in cell.ids } }
             .filter { it.second.isNotEmpty() }
-            .map { (cell, seen) -> cell to cellSighting(seen) }
+            .map { (cell, seen) -> cell to cellFit(seen).sighting }
 
     /** [alliance]'s HIVE pivot in Pedro field inches. */
     fun pivot(alliance: Alliance): Pose {
@@ -131,11 +132,11 @@ object GoalAim {
      * its checks (wrong spacing means bad tag size or IDs; directions that
      * disagree with tx/ty mean a misread pose).
      */
-    private fun cellSighting(seen: List<TagSighting>): GoalSighting {
+    internal fun cellFit(seen: List<TagSighting>): CellFit {
         val ids = seen.map { it.id }
         val avgTx = seen.map { it.txDeg }.average()
         val avgTy = seen.map { it.tyDeg }.average()
-        val plain = GoalSighting(ids, avgTx, avgTy)
+        val plain = CellFit(GoalSighting(ids, avgTx, avgTy), along = null)
 
         val located = seen.filter { it.centre != null }
         if (located.size < 2 || located.size != seen.size) return plain
@@ -163,13 +164,124 @@ object GoalAim {
             mean.z - meanOffset * along.z,
         )
         if (!(middle.z > 0.0)) return plain
-        return GoalSighting(
-            tagIds = ids,
-            txDeg = avgTx + middle.txDeg - points.map { it.txDeg }.average(),
-            tyDeg = avgTy + middle.tyDeg - points.map { it.tyDeg }.average(),
-            centred = true,
-            distanceIn = middle.distanceFromTurretIn,
-            heightIn = middle.heightIn,
-        )
+        return CellFit(centredOn(seen, middle, points), along)
+    }
+
+    /**
+     * The middle of the row through [seen], which runs along [along] (inches
+     * per inch, camera space): each 3D-located tag stepped back by its spot on
+     * the row, averaged. Null if no tag has a 3D centre.
+     */
+    internal fun fromRow(seen: List<TagSighting>, along: CameraPoint): GoalSighting? {
+        val located = seen.filter { it.centre != null }
+        if (located.isEmpty()) return null
+        val middles = located.map {
+            val c = it.centre!!
+            val s = ROW_OFFSETS_IN[(it.id - 30) % 4]
+            CameraPoint(c.x - s * along.x, c.y - s * along.y, c.z - s * along.z)
+        }
+        val middle = CameraPoint(middles.map { it.x }.average(), middles.map { it.y }.average(), middles.map { it.z }.average())
+        if (!(middle.z > 0.0)) return null
+        return centredOn(located, middle, located.map { it.centre!! })
+    }
+
+    /** Aims at [middle], keeping the Limelight's own crosshair: its tx/ty for the tags, moved by the 3D difference. */
+    private fun centredOn(seen: List<TagSighting>, middle: CameraPoint, points: List<CameraPoint>) = GoalSighting(
+        tagIds = seen.map { it.id },
+        txDeg = seen.map { it.txDeg }.average() + middle.txDeg - points.map { it.txDeg }.average(),
+        tyDeg = seen.map { it.tyDeg }.average() + middle.tyDeg - points.map { it.tyDeg }.average(),
+        centred = true,
+        distanceIn = middle.distanceFromTurretIn,
+        heightIn = middle.heightIn,
+    )
+}
+
+/** A CELL as [GoalAim.cellFit] sees it, plus its row's direction (camera space) when the row fit worked. */
+internal data class CellFit(val sighting: GoalSighting, val along: CameraPoint?)
+
+/**
+ * Aims at one CELL's middle as its tags come and go, from any angle.
+ *  - Locks onto a CELL (the higher of ours, as [GoalAim.goal] picks) and keeps
+ *    it while any of its tags are in view, so the other CELL at the edge of
+ *    the image can't steal the aim.
+ *  - While two or more of its tags fit the row, it remembers the row's
+ *    direction in the field's frame: turned by the camera's yaw (turret angle
+ *    plus robot heading) when the image was taken. With one tag it turns that
+ *    direction back by the camera's yaw now, and steps from the tag along the
+ *    row to the middle. The robot driving somewhere doesn't matter: the row is
+ *    the same direction from anywhere.
+ * The direction is forgotten after [MEMORY_NANOS] without a fit (the HIVE
+ * pivots, which tilts the row) or when the CELL changes.
+ */
+class GoalLock(private val alliance: Alliance, private val clock: Clock = Clock.SYSTEM) {
+    private var cell: Cell? = null
+    private var rowInField: Level? = null
+    private var learnedAtNs = 0L
+
+    /** The CELL being aimed at, null when none of ours is in view. */
+    val locked: Cell? get() = cell
+
+    /**
+     * Our goal in [tags]. [cameraYawDeg] is where the camera pointed when
+     * the image was taken, degrees CCW (turret angle + robot heading); NaN when
+     * unknown (the turret was still moving), and then nothing is learned or
+     * turned.
+     */
+    fun goal(tags: List<TagSighting>, cameraYawDeg: Double): GoalSighting? {
+        val visible = Cell.entries
+            .filter { it.alliance == alliance }
+            .associateWith { c -> tags.filter { it.id in c.ids } }
+            .filterValues { it.isNotEmpty() }
+        if (visible.isEmpty()) {
+            cell = null
+            return null
+        }
+        val fits = visible.mapValues { (_, seen) -> GoalAim.cellFit(seen) }
+        val current = cell?.takeIf { it in visible } ?: fits.maxBy { it.value.sighting.tyDeg }.key
+        if (current != cell) {
+            cell = current
+            rowInField = null
+        }
+        val fit = fits.getValue(current)
+        val now = clock.nanos()
+        if (fit.along != null) {
+            if (cameraYawDeg.isFinite()) {
+                rowInField = Level.of(fit.along).turned(cameraYawDeg)
+                learnedAtNs = now
+            }
+            return fit.sighting
+        }
+        val row = rowInField?.takeIf { cameraYawDeg.isFinite() && now - learnedAtNs <= MEMORY_NANOS } ?: return fit.sighting
+        return GoalAim.fromRow(visible.getValue(current), row.turned(-cameraYawDeg).toCamera()) ?: fit.sighting
+    }
+
+    private companion object {
+        const val MEMORY_NANOS = 3_000_000_000L
+    }
+}
+
+/**
+ * A direction in a level frame: [forward] and [left] horizontal, [up]
+ * vertical. From the camera's frame by undoing its pitch
+ * ([RobotConfig.Turret.CAMERA_PITCH_UP_DEG]); [turned] spins it about the vertical.
+ */
+internal data class Level(val forward: Double, val left: Double, val up: Double) {
+
+    /** This direction turned [yawDeg] counterclockwise (seen from above). */
+    fun turned(yawDeg: Double): Level {
+        val r = Math.toRadians(yawDeg)
+        return Level(forward * cos(r) - left * sin(r), forward * sin(r) + left * cos(r), up)
+    }
+
+    fun toCamera(): CameraPoint {
+        val pitch = Math.toRadians(RobotConfig.Turret.CAMERA_PITCH_UP_DEG)
+        return CameraPoint(-left, forward * sin(pitch) - up * cos(pitch), forward * cos(pitch) + up * sin(pitch))
+    }
+
+    companion object {
+        fun of(p: CameraPoint): Level {
+            val pitch = Math.toRadians(RobotConfig.Turret.CAMERA_PITCH_UP_DEG)
+            return Level(p.z * cos(pitch) + p.y * sin(pitch), -p.x, p.z * sin(pitch) - p.y * cos(pitch))
+        }
     }
 }

@@ -65,8 +65,9 @@ object RobotConfig {
     }
 
     /**
-     * Turret servos in continuous-rotation mode, all on the turret gear at one
-     * power. Plus where the turret and its
+     * Turret servos: goBILDA 5-turn servos in positional mode, geared 2.75:1
+     * to the turret and all commanded to one angle (calibration in
+     * `TurretConfig`). Plus where the turret and its
      * Limelight sit, from the competition robot CAD (2026-11-20); check them
      * on the built robot with a tape measure.
      */
@@ -86,33 +87,11 @@ object RobotConfig {
         const val CAMERA_PITCH_UP_DEG = 40.0
 
         /**
-         * Motor port whose encoder input reads the turret's REV Through Bore
-         * encoder, by that motor's hardware-map name; null until it is fitted
-         * (then nothing knows the turret's angle: camera-only tracking, no
-         * travel limits, and tags never fix the pose). Nothing may ever set
-         * that motor to `STOP_AND_RESET_ENCODER`: the count is the turret's
-         * angle across op-modes (see `TurretZero`).
-         */
-        val ENCODER: String? = null
-
-        /** REV Through Bore encoder counts per encoder revolution (quadrature, at the hub). */
-        const val ENCODER_COUNTS_PER_REV = 8192.0
-
-        /** Encoder revolutions per turret revolution; placeholder until the encoder's gearing is known. */
-        const val ENCODER_REVS_PER_TURRET_REV = 1.0
-
-        const val ENCODER_TICKS_PER_TURRET_REV = ENCODER_COUNTS_PER_REV * ENCODER_REVS_PER_TURRET_REV
-
-        /** True when the encoder counts down while the turret turns counterclockwise. */
-        const val ENCODER_REVERSED = false
-
-        /**
          * How far the turret may turn each way from the robot's front, degrees
-         * CCW; null if it can spin forever. Must span more than 360° so every
-         * direction fits (tracking swings the long way round at a limit). A
-         * placeholder until the cables are routed. Enforced only with the encoder.
+         * CCW; aiming stops at these. ±180° needs servo positions
+         * `forwardPosition` ± 0.31, inside the servos' 0..1.
          */
-        val TRAVEL_DEG: ClosedFloatingPointRange<Double>? = -200.0..200.0
+        val TRAVEL_DEG: ClosedFloatingPointRange<Double> = -180.0..180.0
     }
 
     /** BIOBUZZ period lengths and milestones measured from teleop start. */

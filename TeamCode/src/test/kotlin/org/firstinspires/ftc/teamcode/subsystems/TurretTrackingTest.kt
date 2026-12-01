@@ -2,10 +2,10 @@ package org.firstinspires.ftc.teamcode.subsystems
 
 import com.pedropathing.ivy.Scheduler
 import org.firstinspires.ftc.teamcode.RobotConfig
-import org.firstinspires.ftc.teamcode.core.sim.CRServoProbe
 import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
 import org.firstinspires.ftc.teamcode.core.sim.FakeClock
 import org.firstinspires.ftc.teamcode.core.sim.FakeHardwareMap
+import org.firstinspires.ftc.teamcode.core.sim.ServoProbe
 import org.firstinspires.ftc.teamcode.vision.GoalSighting
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -17,28 +17,28 @@ import org.junit.Test
 class TurretTrackingTest {
     private val savedConfig = ConfigSnapshot(TurretConfig)
     private val clock = FakeClock()
-    private val servos = RobotConfig.Turret.SERVOS.map { CRServoProbe() }
-    private val turret = TurretSubsystem(clock)
-    private val tracker = TurretTracker()
+    private val servos = RobotConfig.Turret.SERVOS.map { ServoProbe() }
+    private val turret = TurretSubsystem(clock, travel = -100.0..100.0)
 
     private var tx: Double? = null
-    private var frame = 1L
-    private var turnRate = 0.0
+    private var captureNs = 0L
+    private var headingDeg = 0.0
     private var stick = 0.0
     private var overrideHeld = false
 
     @Before
     fun setUp() {
         Scheduler.reset()
-        TurretConfig.kP = 0.02
-        TurretConfig.kI = 0.0
-        TurretConfig.kD = 0.0
-        TurretConfig.kS = 0.03
-        TurretConfig.maxTurretDegPerS = 300.0
-        TurretConfig.maxPower = 0.5
+        TurretConfig.forwardPosition = 0.5
+        TurretConfig.degPerPosition = 500.0
+        TurretConfig.secondServoTrim = 0.01
+        TurretConfig.maxTurretDegPerS = 400.0
+        TurretConfig.servoLagMs = 100.0
+        TurretConfig.cameraSmoothingMs = 0.0
+        TurretConfig.cameraDeadbandDeg = 0.5
         TurretConfig.onTargetDeg = 1.5
         TurretConfig.onTargetMs = 100.0
-        TurretConfig.manualPower = 0.4
+        TurretConfig.manualDegPerS = 200.0
         TurretConfig.manualExponent = 1.0
         TurretConfig.manualDeadband = 0.1
         val hardwareMap = FakeHardwareMap()
@@ -54,224 +54,198 @@ class TurretTrackingTest {
 
     private fun tick(ms: Double = 20.0) {
         clock.advanceMs(ms)
+        turret.periodic()
         Scheduler.execute()
         turret.writeHardware()
+    }
+
+    /** A new camera frame whose image was taken [ageMs] ago. */
+    private fun frame(txDeg: Double, ageMs: Double = 0.0) {
+        tx = txDeg
+        captureNs = clock.nanos() - (ageMs * 1e6).toLong()
     }
 
     private fun track() = Scheduler.schedule(
         turret.track(
             goal = { tx?.let { GoalSighting(listOf(34), it, 10.0) } },
-            frameNanos = { frame },
-            robotTurnRate = { turnRate },
+            captureNanos = { captureNs },
+            robotHeading = { Math.toRadians(headingDeg) },
             manual = { stick },
             override = { overrideHeld },
         ),
     )
 
     @Test
-    fun theCameraIgnoresTheStickWhileItSeesTheGoal() {
-        tx = 10.0
-        stick = 0.5
+    fun theCameraPointsTheTurretAtTheGoal() {
         track()
+        tick()
+        frame(10.0)
         tick()
         assertEquals(AimMode.CAMERA, turret.aimMode)
-        assertEquals(-(0.02 * 10.0 + 0.03), turret.power, 1e-9)
+        assertEquals(-10.0, turret.targetDeg, 1e-9)
+        assertEquals(0.5 - 10.0 / 500.0, servos[0].position, 1e-9)
+        assertEquals(0.5 + 0.01 - 10.0 / 500.0, servos[1].position, 1e-9)
     }
 
     @Test
-    fun theStickSteersUntilTheCameraSeesTheGoal() {
-        stick = 0.5
+    fun framesTakenBeforeTheServosReactDontPushItFurther() {
         track()
         tick()
-        assertEquals(AimMode.MANUAL, turret.aimMode)
-        tx = 10.0
+        frame(-20.0)
         tick()
-        assertEquals(AimMode.CAMERA, turret.aimMode)
+        assertEquals(20.0, turret.targetDeg, 1e-9)
+
+        // For 100 ms the servos haven't moved, so the camera still sees the goal 20° left.
+        repeat(4) {
+            frame(-20.0)
+            tick()
+            assertEquals(20.0, turret.targetDeg, 1e-9)
+        }
+        assertEquals(0.0, turret.angleDeg, 1e-9)
+
+        repeat(10) { tick() }
+        assertEquals(20.0, turret.angleDeg, 1e-9)
+        frame(0.0)
+        tick()
+        assertEquals(20.0, turret.targetDeg, 1e-9)
     }
 
     @Test
-    fun theStickIsCurved() {
-        TurretConfig.manualExponent = 2.0
-        stick = -0.5
+    fun theTargetGlidesToTheGoal() {
+        TurretConfig.cameraSmoothingMs = 40.0
         track()
         tick()
-        assertEquals(-0.25 * 0.4, turret.power, 1e-9)
+        frame(-20.0)
+        tick()
+        val first = 20.0 * (1 - kotlin.math.exp(-20.0 / 40.0))
+        assertEquals(first, turret.targetDeg, 1e-9)
+        frame(-20.0)
+        tick()
+        assertEquals(first + (20.0 - first) * (1 - kotlin.math.exp(-20.0 / 40.0)), turret.targetDeg, 1e-9)
     }
 
     @Test
-    fun theOverrideLetsTheStickBeatTheCamera() {
-        tx = 0.0
-        stick = 0.5
-        overrideHeld = true
+    fun aTinyErrorIsLeftAlone() {
         track()
         tick()
-        assertEquals(AimMode.MANUAL, turret.aimMode)
-        assertEquals(0.2, turret.power, 1e-9)
-        tick(200.0)
-        assertFalse(turret.onTarget)
+        frame(0.3)
+        tick()
+        assertEquals(0.0, turret.targetDeg, 1e-9)
     }
 
     @Test
-    fun aCentredStickHandsTheTurretBackToTheCamera() {
-        tx = 10.0
-        stick = 0.5
-        overrideHeld = true
+    fun theRobotsTurnSinceTheImageIsTakenOff() {
         track()
         tick()
-        stick = 0.05
+        frame(0.0)
         tick()
-        assertEquals(AimMode.CAMERA, turret.aimMode)
-        assertEquals(-(0.02 * 10.0 + 0.03), turret.power, 1e-9)
+        repeat(5) {
+            headingDeg += 6.0
+            tick()
+        }
+        assertEquals(-30.0, turret.targetDeg, 1e-6)
     }
 
     @Test
-    fun withNoGoalOnlyTheTurnFeedforwardRuns() {
-        turnRate = Math.toRadians(150.0)
+    fun aLateFrameIsPlacedWhereTheRobotPointedThen() {
+        TurretConfig.servoLagMs = 0.0
         track()
+        tick()
+        repeat(5) {
+            headingDeg += 4.0
+            tick()
+        }
+        // Taken 40 ms ago, two loops back: the robot was at 12° and the turret,
+        // a loop behind its -8° command, at -4°, the goal dead ahead. The robot
+        // is at 20° now, so the goal is at -4° - 8° = -12°.
+        frame(0.0, ageMs = 40.0)
+        tick()
+        assertEquals(-12.0, turret.goalAngleDeg, 1e-6)
+        assertEquals(-12.0, turret.targetDeg, 1e-6)
+    }
+
+    @Test
+    fun withNoGoalTheTurretKeepsItsFieldDirection() {
+        track()
+        tick()
+        headingDeg = 15.0
         tick()
         assertEquals(AimMode.HOLD, turret.aimMode)
-        assertEquals(-0.5, turret.power, 1e-9)
-        assertEquals(-0.5, turret.turnTerm, 1e-9)
+        assertEquals(-15.0, turret.targetDeg, 1e-6)
     }
 
     @Test
-    fun theTurnFeedforwardAddsToTheStick() {
+    fun theHeadingWrapsAroundWithoutAJump() {
+        headingDeg = 350.0
+        track()
+        tick()
+        headingDeg = 370.0 - 360.0
+        tick()
+        assertEquals(-20.0, turret.targetDeg, 1e-6)
+    }
+
+    @Test
+    fun theStickTurnsTheTurretWithNoGoal() {
+        track()
+        tick()
         stick = 0.5
-        turnRate = Math.toRadians(150.0)
+        tick(100.0)
+        assertEquals(AimMode.MANUAL, turret.aimMode)
+        assertEquals(0.5 * 200.0 * 0.1, turret.targetDeg, 1e-9)
+    }
+
+    @Test
+    fun theCameraIgnoresTheStickUnlessOverridden() {
         track()
         tick()
-        assertEquals(0.2 - 0.5, turret.power, 1e-9)
-    }
+        frame(10.0)
+        stick = 1.0
+        tick()
+        assertEquals(AimMode.CAMERA, turret.aimMode)
 
-    private fun sighting(tx: Double, vararg ids: Int = intArrayOf(34), centred: Boolean = false) =
-        GoalSighting(ids.toList(), tx, 10.0, centred)
-
-    @Test
-    fun aGoalToTheRightTurnsTheTurretClockwise() {
-        assertEquals(-(0.02 * 10.0 + 0.03), tracker.update(sighting(10.0), 1L, 0.0), 1e-9)
-        assertEquals(0.02 * 10.0 + 0.03, tracker.update(sighting(-10.0), 2L, 0.0), 1e-9)
-    }
-
-    @Test
-    fun theTurretCounterRotatesAgainstTheRobotsTurn() {
-        val robotTurningLeft = Math.toRadians(150.0)
-        assertEquals(-150.0 / 300.0, tracker.update(sighting(0.0), 1L, robotTurningLeft), 1e-9)
+        overrideHeld = true
+        tick()
+        assertEquals(AimMode.MANUAL, turret.aimMode)
     }
 
     @Test
-    fun noBreakawayPowerInsideTheOnTargetBand() {
-        assertEquals(-0.02, tracker.update(sighting(1.0), 1L, 0.0), 1e-9)
-    }
-
-    @Test
-    fun powerIsCappedAtMaxPower() {
-        assertEquals(-0.5, tracker.update(sighting(60.0), 1L, 0.0), 1e-9)
-    }
-
-    @Test
-    fun theDerivativeIsMeasuredBetweenFramesNotLoops() {
-        TurretConfig.kP = 0.0
-        TurretConfig.kS = 0.0
-        TurretConfig.kD = 0.01
-        tracker.update(sighting(10.0), 0L, 0.0)
-        val afterNewFrame = tracker.update(sighting(8.0), 100_000_000L, 0.0)
-        assertEquals(0.2, afterNewFrame, 1e-9)
-        assertEquals(afterNewFrame, tracker.update(sighting(8.0), 100_000_000L, 0.0), 1e-9)
-    }
-
-    @Test
-    fun aChangeInVisibleTagsIsNotMotion() {
-        TurretConfig.kP = 0.0
-        TurretConfig.kS = 0.0
-        TurretConfig.kD = 0.01
-        tracker.update(sighting(10.0, 34, 35), 0L, 0.0)
-        assertEquals(0.0, tracker.update(sighting(6.0, 34), 100_000_000L, 0.0), 1e-9)
-        assertEquals(0.0, tracker.update(sighting(4.0, 34, centred = true), 200_000_000L, 0.0), 1e-9)
-        assertEquals(0.2, tracker.update(sighting(2.0, 34, centred = true), 300_000_000L, 0.0), 1e-9)
-    }
-
-    @Test
-    fun theIntegralBuildsPerFrameAndIsCapped() {
-        TurretConfig.kP = 0.0
-        TurretConfig.kS = 0.0
-        TurretConfig.kI = 0.1
-        assertEquals(0.0, tracker.update(sighting(2.0), 0L, 0.0), 1e-9)
-        assertEquals(-0.1 * 2.0 * 0.5, tracker.update(sighting(2.0), 500_000_000L, 0.0), 1e-9)
-        assertEquals(-0.1 * 2.0 * 0.5, tracker.update(sighting(2.0), 500_000_000L, 0.0), 1e-9)
-        assertEquals(-0.1 * 2.0 * 1.0, tracker.update(sighting(2.0), 1_000_000_000L, 0.0), 1e-9)
-        assertEquals(-0.5, tracker.update(sighting(2.0), 60_000_000_000L, 0.0), 1e-9)
-        assertEquals(0.1 * 2.0 * 0.5 - 0.5, tracker.update(sighting(-2.0), 60_500_000_000L, 0.0), 1e-9)
-    }
-
-    @Test
-    fun theTermsAddUpToThePower() {
-        TurretConfig.kI = 0.05
-        TurretConfig.kD = 0.002
-        tracker.update(sighting(10.0), 0L, 0.1)
-        val power = tracker.update(sighting(8.0), 100_000_000L, 0.1)
-        assertEquals(power, tracker.pTerm + tracker.iTerm + tracker.dTerm + tracker.turnTerm + tracker.kSTerm, 1e-9)
-        assertEquals(-0.16, tracker.pTerm, 1e-9)
-        assertEquals(-0.05 * 0.8, tracker.iTerm, 1e-9)
-        assertEquals(0.04, tracker.dTerm, 1e-9)
-        assertEquals(-0.03, tracker.kSTerm, 1e-9)
-    }
-
-    @Test
-    fun losingTheGoalStopsTheTurretAndStartsFresh() {
-        TurretConfig.kP = 0.0
-        TurretConfig.kS = 0.0
-        TurretConfig.kD = 0.01
-        tracker.update(sighting(10.0), 0L, 0.0)
-        tracker.update(sighting(8.0), 100_000_000L, 0.0)
-        assertEquals(0.0, tracker.update(null, 200_000_000L, Math.toRadians(150.0)), 0.0)
-        assertEquals(0.0, tracker.update(sighting(2.0), 300_000_000L, 0.0), 1e-9)
-    }
-
-    @Test
-    fun trackingDrivesEveryServoAndStopsWhenInterrupted() {
-        tx = 10.0
+    fun aimingStopsAtTheTravelLimit() {
         track()
         tick()
-        servos.forEach { assertEquals(-0.23, it.power, 1e-9) }
-        Scheduler.schedule(turret.manual { 0.0 })
+        frame(-150.0)
         tick()
-        servos.forEach { assertEquals(0.0, it.power, 0.0) }
-    }
-
-    @Test
-    fun onTargetNeedsTheGoalHeldInsideTheBand() {
-        tx = 1.0
-        track()
-        tick()
+        assertEquals(100.0, turret.targetDeg, 1e-9)
+        repeat(30) { tick() }
         assertFalse(turret.onTarget)
-        tick(TurretConfig.onTargetMs)
+    }
+
+    @Test
+    fun onTargetWaitsForTheTurretToArriveAndSettle() {
+        track()
+        tick()
+        frame(-40.0)
+        tick()
+        // The servos react 100 ms late and take 100 ms to turn 40°; then 100 ms on target.
+        repeat(10) { tick() }
+        assertFalse(turret.onTarget)
+        repeat(10) { tick() }
         assertTrue(turret.onTarget)
+    }
 
-        tx = 3.0
-        frame++
+    @Test
+    fun stoppingKeepsTheAngleButDropsTheGoal() {
+        val command = turret.track(
+            goal = { GoalSighting(listOf(34), 10.0, 10.0) },
+            captureNanos = { 1L },
+            robotHeading = { 0.0 },
+        )
+        Scheduler.schedule(command)
         tick()
-        assertFalse(turret.onTarget)
-
-        tx = null
+        Scheduler.cancel(command)
         tick()
+        assertEquals(AimMode.NONE, turret.aimMode)
+        assertEquals(-10.0, turret.targetDeg, 1e-9)
         assertFalse(turret.onTarget)
         assertTrue(turret.goalTxDeg.isNaN())
-        servos.forEach { assertEquals(0.0, it.power, 0.0) }
-    }
-
-    @Test
-    fun faultsAndStopZeroTheServos() {
-        tx = 20.0
-        track()
-        tick()
-        turret.onCommandFault()
-        turret.writeHardware()
-        servos.forEach { assertEquals(0.0, it.power, 0.0) }
-
-        Scheduler.reset()
-        Scheduler.schedule(turret.manual { 1.0 })
-        tick()
-        turret.stop()
-        servos.forEach { assertEquals(0.0, it.power, 0.0) }
     }
 }

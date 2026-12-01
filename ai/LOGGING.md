@@ -70,9 +70,10 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `Limelight/tags/id`, `tags/txDegrees`, `tags/tyDegrees` | `double[]` | every AprilTag in the latest fresh result (empty when stale) |
 | `Limelight/tags/xInches`, `tags/yInches`, `tags/zInches` | `double[]` | each tag's centre from the Full 3D solve, camera space (+x right, +y down, +z out); NaN without Full 3D |
 | `Limelight/frameAgeMs`, `Limelight/frameIntervalMs` | double | age of the latest frame's image (capture + processing latency + time since it arrived; NaN when stale) and the time between the last two new frames |
-| `Turret/config/<gain>` | double | the `TurretConfig` gains in use (kP, kI, kD, kS, maxTurretDegPerS, maxPower, manualPower, manualExponent, angleKP), so a log shows what Panels had set |
-| `Turret/angleDeg`, `Turret/targetDeg` | double | encoder angle (CCW from the robot's front), and the angle an `UNWIND` swing or encoder `HOLD` drives to; NaN without one |
-| `Turret/aimMode`, `Turret/angleLost` | string, boolean | `MANUAL` (operator stick) / `CAMERA` / `HOLD` / `UNWIND` (long way round at a limit) / `NONE`, and whether the encoder count jumped and needs re-zeroing |
+| `Turret/config/<name>` | double | the `TurretConfig` calibration in use (forwardPosition, degPerPosition, secondServoTrim, maxTurretDegPerS, servoLagMs, cameraSmoothingMs, cameraDeadbandDeg), so a log shows what Panels had set |
+| `Turret/targetDeg`, `Turret/angleDeg`, `Turret/servoPosition` | double | commanded angle (CCW from the robot's front), the modelled real angle (servo delay + speed), and the first servo's commanded position |
+| `Turret/goalTxDeg`, `Turret/goalAngleDeg`, `Turret/aimErrorDeg` | double | the camera's tx, the goal's angle after the image-delay correction, and goal minus modelled angle; NaN without a goal |
+| `Turret/aimMode` | string | `MANUAL` (operator stick) / `CAMERA` / `HOLD` / `NONE` |
 | `events` | string | explicit events with their own timestamps (not sampled); strictly increasing, a same-microsecond event moves 1 µs later |
 | `commands/events` | string | lifecycle records of `logged` commands, own timestamps, strictly increasing (see below) |
 | `commands/active` | string | traced executions open after each record, `#id name` per line, `(suspended)` suffix |

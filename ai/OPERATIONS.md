@@ -142,7 +142,7 @@ and correct the constants if they differ.
 **Shooter and turret devices** (Driver Station configuration names, in
 `RobotConfig`): flywheel motor `shooterMotor`, hood servo `hoodServo`
 (rename the configuration's old `servo`), turret servos `turretLeft` and
-`turretRight` (continuous rotation).
+`turretRight` (Servo: positional).
 
 ### Limelight pipeline (web interface)
 
@@ -180,80 +180,39 @@ Download the pipeline file from the web interface after tuning and commit it.
 4. **Pivot aim.** From several spots, turn the robot to
    `GoalAim.pivotBearingRad`: the raised CELL's tags should be in view each time.
 
-## 9. Turret tracking (Turret Tuning, then Turret Test)
+## 9. Turret (Turret Test)
 
-Tune the camera loop on the bench first with **Turret Tuning**: only the
-Limelight and turret servos, no drivetrain, so it also works at home with a
-printed tag (36h11, any ID 30–45, 3.25 in black square). Cross tracks, Square
-stops, dpad turns it by hand while stopped. Each term of the output is logged
-(`Turret/pTerm`, `iTerm`, `dTerm`, `kSTerm`, with `Turret/goalTxDeg` and
-`Turret/power`) for MaxScope's Signals tab. Then check the turn feedforward
-with **Turret Test**.
+The turret servos are goBILDA 5-turn servos in **positional** mode (goBILDA
+Servo Programmer), geared 2.75:1; in the configuration they are **Servo**,
+not Continuous Rotation Servo. The Diagnostics OpMode **Turret Test** drives
+normally on gamepad1; the operator (gamepad2) runs the turret. Calibration is
+in `TurretConfig` (Panels); copy the final values into the code.
 
-The Diagnostics OpMode **Turret Test** drives normally and runs the turret.
-Nothing stops it at its travel limits yet (the encoder isn't used for that):
-keep a hand near the robot and don't spin it more than the turret can follow.
-Gains are in `TurretConfig` (Panels); copy tuned values into the code.
-
-1. Servos in continuous-rotation mode (goBILDA Servo Programmer). Hold
-   **dpad left**: the turret must turn counterclockwise seen from above. If
-   not, add the servo's name to `REVERSED` in `TurretSubsystem`.
-2. **Speed:** hold dpad with `manual` power raised to 1.0 in code, time a
-   known swing, and set `maxTurretDegPerS`.
-3. **Breakaway:** raise `kS` until a small `tx` error just starts the turret
-   moving.
-4. **Lock-on:** press **Cross** facing the HIVE from about 2 m. Raise `kP`
-   until it snaps on, back off at the first overshoot; add `kD` if it rings, and a little `kI` only if it settles a steady degree or two off.
-   **Square** stops tracking.
-5. **Turning:** rotate the robot slowly, then faster, while tracking. If `tx`
-   lags the turn's direction, lower `maxTurretDegPerS`; if it leads, raise it.
-
-### Turret encoder (REV Through Bore)
-
-The Through Bore plugs into a motor port's encoder input. In
-`RobotConfig.Turret` set `ENCODER` to that port's motor name (null until it
-is fitted: no travel limits), `ENCODER_REVS_PER_TURRET_REV` to the encoder's gearing
-(8192 counts per encoder turn) and `ENCODER_REVERSED` if `Turret/angleDeg`
-falls while the turret turns counterclockwise. Nothing may set that port's
-motor to `STOP_AND_RESET_ENCODER`.
-
-**Zero.** The hub keeps counting between op-modes, so the angle carries from
-auto into teleop by itself. Count 0 (where the turret faced when the robot
-powered on) is the robot's front, so **power the robot on with the turret
-facing forward** (its forward mark). To re-zero without a power cycle, line
-the turret up forward and press **Triangle** in Turret Tuning (**dpad up** in
-Turret Test); that lasts until the app restarts (a deploy too). If the count
-jumps (a hub reset or brownout) the angle is lost: health says so and there
-are no limits until you zero it again.
-
-**Travel.** `TRAVEL_DEG` (±200° placeholder until the cables are routed; it
-must span more than 360°; null to spin forever) limits every command once
-there is an angle: power toward a limit fades over the last `slowZoneDeg` and
-stops at it. Tracking never pushes into a limit: when the camera or hold needs
-an angle past one, `Turret/aimMode` goes `UNWIND` and the turret swings a full
-turn the other way to the same direction (`Turret/targetDeg`). With no goal
-and the stick centred for `recentreAfterMs`, a turret within `recentreDeg` of
-a limit re-centres the same way, so the camera rarely meets a limit while
-locked on.
-
-Checks:
-1. Turn the turret a quarter turn by hand: `Turret/angleDeg` reads about 90.
-2. Stop the op-mode, turn the turret by hand, start another op-mode: the angle
-   still matches where it points.
-3. Manual toward a limit: the turret slows and stops at the limit.
-4. Turret Test, Cross on a tag, then spin the robot slowly one way: at the
-   limit the turret swings round (`UNWIND`) and locks back on. Raise
-   `angleKP` until the swing is quick, lower it if it overshoots at the end.
-5. Hide the tag near a limit and wait: after `recentreAfterMs` it re-centres.
+1. **Forward:** turn the turret (stick or dpad) until it faces the robot's front and press **Create**: that becomes 0°. Fine-tune `forwardPosition` with **L1/R1**.
+2. **Fighting:** with it holding still, nudge `secondServoTrim` with **Triangle/Circle**
+   and watch `control amps`: the lowest current is where the two servos
+   agree. A buzzing or warm servo means they don't.
+3. **Scale and direction:** press **dpad down** (90°): it must face 90° to the
+   left (counterclockwise seen from above). Too far or short: scale
+   `degPerPosition`; the wrong way: make it negative. Hold **dpad left/right**
+   to check the limits (`RobotConfig.Turret.TRAVEL_DEG`).
+4. **Response:** the code models the servos (they start `servoLagMs` late,
+   then turn at `maxTurretDegPerS`) and uses every camera frame. Overshoots
+   and swings back and forth: raise `servoLagMs` (by 20) or
+   `cameraSmoothingMs`. Stable but slow to realign: lower `cameraSmoothingMs`,
+   then `servoLagMs`. Small jitter on target: raise `cameraDeadbandDeg`.
+5. **Tracking:** press **Cross** facing a tag (a real HIVE or a printed one:
+   36h11, ID 30–45). `error deg` should settle under `onTargetDeg`. Then turn
+   the robot slowly, then faster: the turret should stay on the goal; `goal
+   deg` moves with the turn. **Square** stops.
 
 ### Operator aim (Match)
 
-In Match, the operator's right stick turns the turret (`manualPower` at full
-stick) until the camera sees our goal; then the camera takes over and the
-stick is ignored. Hold R3 (press the stick in) while turning to override it. With the
-stick centred and no goal, `Turret/aimMode` is `HOLD`: spin the robot and the
-turret should keep pointing the same way on the field (by the encoder; only
-as good as `maxTurretDegPerS` without one).
+In Match, the operator's right stick turns the turret (`manualDegPerS` at
+full stick) until the camera sees our goal; then the camera takes over and the
+stick is ignored. Hold R3 (press the stick in) while turning to override it.
+With the stick centred and no goal, `Turret/aimMode` is `HOLD`: spin the
+robot and the turret should keep pointing the same way on the field.
 
 ## 10. Shot Test (collecting shot data)
 
@@ -286,7 +245,7 @@ Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
 
 **Install and reload**
 - [ ] Full APK install succeeds; Driver Station shows Drive Only RED, Drive
-      Only BLUE, Vision Test, Turret Test, Turret Tuning, Shot Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
+      Only BLUE, Vision Test, Turret Test, Shot Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live and goes back

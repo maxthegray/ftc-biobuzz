@@ -1,0 +1,101 @@
+package org.firstinspires.ftc.teamcode.vision
+
+import kotlin.math.abs
+import kotlin.math.sqrt
+import org.firstinspires.ftc.teamcode.core.Alliance
+import org.firstinspires.ftc.teamcode.core.sim.FakeClock
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * A BLUE audience CELL (tags 38–41) whose row runs along a fixed field
+ * direction, seen by a camera turned [yawDeg] CCW. Points are built in the
+ * camera's level frame and tilted into camera space.
+ */
+class GoalLockTest {
+
+    private val clock = FakeClock()
+    private val lock = GoalLock(Alliance.BLUE, clock)
+    private val rowInField = unit(Level(0.3, -1.0, 0.1))
+    private val offsets = mapOf(38 to -6.5, 39 to -2.75, 40 to 2.75, 41 to 6.5, 42 to -6.5, 43 to -2.75, 44 to 2.75, 45 to 6.5)
+
+    private fun unit(l: Level): Level {
+        val n = sqrt(l.forward * l.forward + l.left * l.left + l.up * l.up)
+        return Level(l.forward / n, l.left / n, l.up / n)
+    }
+
+    /** The row's middle as the camera sees it: [forward] ahead, [left] to the left, [up] above the lens. */
+    private class Scene(val yawDeg: Double, forward: Double, left: Double, up: Double) {
+        val middle = Level(forward, left, up)
+    }
+
+    private fun Scene.middleCamera() = middle.toCamera()
+
+    private fun Scene.tag(id: Int): TagSighting {
+        val along = rowInField.turned(-yawDeg)
+        val s = offsets.getValue(id)
+        val p = Level(middle.forward + s * along.forward, middle.left + s * along.left, middle.up + s * along.up).toCamera()
+        return TagSighting(id, p.txDeg, p.tyDeg, p)
+    }
+
+    @Test
+    fun oneTagAimsAtTheRememberedMiddleFromANewAngle() {
+        val learned = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 20.0)
+        val fit = lock.goal(listOf(38, 39, 40, 41).map { learned.tag(it) }, 0.0)!!
+        assertTrue(fit.centred)
+        assertEquals(learned.middleCamera().txDeg, fit.txDeg, 1e-9)
+
+        // The turret and robot turned 35° and the robot drove; only tag 41 is left.
+        val now = Scene(yawDeg = 35.0, forward = 55.0, left = -12.0, up = 22.0)
+        val single = now.tag(41)
+        assertTrue("one tag alone must be visibly off the middle", abs(single.txDeg - now.middleCamera().txDeg) > 3.0)
+        val g = lock.goal(listOf(single), 35.0)!!
+        assertTrue(g.centred)
+        assertEquals(now.middleCamera().txDeg, g.txDeg, 1e-9)
+        assertEquals(now.middleCamera().tyDeg, g.tyDeg, 1e-9)
+    }
+
+    @Test
+    fun withoutARowSeenOneTagIsAimedAtAsItIs() {
+        val scene = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 20.0)
+        val single = scene.tag(41)
+        val g = lock.goal(listOf(single), 0.0)!!
+        assertFalse(g.centred)
+        assertEquals(single.txDeg, g.txDeg, 1e-9)
+    }
+
+    @Test
+    fun nothingIsLearnedWhileTheTurretIsMoving() {
+        val scene = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 20.0)
+        lock.goal(listOf(38, 39, 40, 41).map { scene.tag(it) }, Double.NaN)
+        assertFalse(lock.goal(listOf(scene.tag(41)), 0.0)!!.centred)
+    }
+
+    @Test
+    fun theRowIsForgottenAfterThreeSeconds() {
+        val scene = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 20.0)
+        lock.goal(listOf(38, 39, 40, 41).map { scene.tag(it) }, 0.0)
+        clock.advanceMs(2900.0)
+        assertTrue(lock.goal(listOf(scene.tag(41)), 0.0)!!.centred)
+        clock.advanceMs(200.0)
+        assertFalse(lock.goal(listOf(scene.tag(41)), 0.0)!!.centred)
+    }
+
+    @Test
+    fun itStaysOnItsCellWhileAnyOfItsTagsShow() {
+        val audience = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 20.0)
+        val far = Scene(yawDeg = 0.0, forward = 70.0, left = -15.0, up = 40.0)
+        lock.goal(listOf(audience.tag(38), audience.tag(39)), 0.0)
+        assertEquals(Cell.BLUE_AUDIENCE, lock.locked)
+
+        // The far CELL now shows higher in the image, but the audience CELL is still in view.
+        val g = lock.goal(listOf(audience.tag(41), far.tag(42), far.tag(43)), 0.0)!!
+        assertEquals(Cell.BLUE_AUDIENCE, lock.locked)
+        assertEquals(listOf(41), g.tagIds)
+
+        lock.goal(listOf(far.tag(42), far.tag(43)), 0.0)
+        assertEquals(Cell.BLUE_FAR, lock.locked)
+    }
+}

@@ -31,8 +31,12 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
     var tags: List<TagSighting> = emptyList()
         private set
 
-    /** When the Control Hub received the latest fresh result (`System.nanoTime`); 0 when not [fresh]. A new value means a new frame. */
+    /** When the Control Hub received the latest fresh result (wall clock, ms resolution, in ns); 0 when not [fresh]. A new value means a new frame. */
     var frameNanos = 0L
+        private set
+
+    /** When the camera took the latest fresh frame's image (`System.nanoTime`); 0 when not [fresh]. */
+    var captureNanos = 0L
         private set
 
     /** How old the latest fresh frame's image is: capture and processing latency plus time since it arrived, ms; NaN when not [fresh]. */
@@ -59,11 +63,17 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
         val result = limelight.latestResult?.takeIf { connected && it.isValid && it.staleness < MAX_AGE_MS }
         fresh = result != null
         frameNanos = result?.controlHubTimeStampNanos ?: 0L
-        if (frameNanos != 0L && frameNanos != lastFrameNanos) {
+        val newFrame = frameNanos != 0L && frameNanos != lastFrameNanos
+        if (newFrame) {
             if (lastFrameNanos != 0L) frameIntervalMs = (frameNanos - lastFrameNanos) / 1e6
             lastFrameNanos = frameNanos
         }
         frameAgeMs = result?.let { it.staleness + it.captureLatency + it.targetingLatency } ?: Double.NaN
+        captureNanos = when {
+            result == null -> 0L
+            captureNanos == 0L || newFrame -> System.nanoTime() - (frameAgeMs * 1e6).toLong()
+            else -> captureNanos
+        }
         tags = result?.fiducialResults?.map {
             TagSighting(it.fiducialId, it.targetXDegrees, it.targetYDegrees, tagCentre(it.targetPoseCameraSpace?.position))
         } ?: emptyList()
