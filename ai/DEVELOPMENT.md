@@ -310,7 +310,9 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   moves 45° while the encoder stays still for 0.5 s (unplugged or jammed),
   `encoderFault` latches for the op-mode: trim off, aiming by the model, a
   `FAULT` in Health. Match runs without the encoder configured (Health says
-  so); Turret Test requires it.
+  so); Turret Test requires it. `soloServo` (Turret Test's fighting sweep)
+  powers one servo and turns the others' PWM off; every op-mode's first
+  write powers them all again.
 - `track(goal, captureNanos, robotHeading, manual, override)` aims it
   (`aimMode`). The camera wins. `MANUAL`: the operator's stick (past
   `manualDeadband`) moves the target at up to `manualDegPerS`, only with no

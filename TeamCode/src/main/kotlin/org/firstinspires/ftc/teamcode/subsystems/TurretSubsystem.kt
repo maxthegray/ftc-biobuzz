@@ -6,6 +6,7 @@ import com.pedropathing.ivy.commands.Commands.infinite
 import com.qualcomm.robotcore.hardware.AnalogInput
 import com.qualcomm.robotcore.hardware.HardwareMap
 import com.qualcomm.robotcore.hardware.Servo
+import com.qualcomm.robotcore.hardware.ServoImplEx
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -61,6 +62,7 @@ class TurretSubsystem(
     private var stillSinceNs = 0L
     private var modelWhenEncoderMovedDeg = 0.0
     private var lastWriteNs: Long? = null
+    private var writtenSoloServo = Int.MIN_VALUE // the first write enables every servo, even one a test left limp
 
     private var lastLoopNs: Long? = null
     private var headingDeg = 0.0
@@ -94,6 +96,12 @@ class TurretSubsystem(
     /** Added to the servo command so [measuredDeg] reaches [targetDeg], degrees (at most [TurretConfig.maxTrimDeg]). */
     var trimDeg: Double = 0.0
         private set
+
+    /**
+     * For Turret Test's fighting sweep: only this servo (index into
+     * [RobotConfig.Turret.SERVOS]) is powered, the others go limp. -1 powers all.
+     */
+    var soloServo: Int = -1
 
     /** The encoder stopped following the servos (unplugged or jammed): aiming by the servo model until the op-mode ends. */
     var encoderFault: Boolean = false
@@ -189,6 +197,13 @@ class TurretSubsystem(
     override fun writeHardware() {
         updateTrim()
         val commandDeg = targetDeg + trimDeg
+        if (soloServo != writtenSoloServo) {
+            writtenSoloServo = soloServo
+            servos.forEachIndexed { i, servo ->
+                val powered = soloServo == -1 || soloServo == i
+                (servo as? ServoImplEx)?.let { if (powered) it.setPwmEnable() else it.setPwmDisable() }
+            }
+        }
         servos.forEachIndexed { i, servo ->
             val trim = if (i == 0) 0.0 else TurretConfig.secondServoTrim
             val position = (TurretConfig.forwardPosition + trim + commandDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
@@ -413,9 +428,15 @@ class TurretSubsystem(
         log.put("config/trimGainPerS", TurretConfig.trimGainPerS)
     }
 
-    override fun onCommandFault() = makeSafe()
+    override fun onCommandFault() {
+        soloServo = -1
+        makeSafe()
+    }
 
-    override fun stop() = makeSafe()
+    override fun stop() {
+        soloServo = -1
+        makeSafe()
+    }
 
     private companion object {
         /** Glide time credited to the first frame of a lock-on, seconds (about two Limelight frames). */

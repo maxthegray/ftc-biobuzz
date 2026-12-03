@@ -217,6 +217,18 @@ in `TurretConfig` (Panels); copy the final values into the code.
    the robot slowly, then faster: the turret should stay on the goal; `goal
    deg` moves with the turn. **Square** stops.
 
+6. **Step test** (after 0–3, robot still, battery charged): press **L3**.
+   It steps 10, 30, 90 and 180° each way from 0° (1.5 s each), then sweeps
+   ±180° at 50, 150 and 300°/s, about a minute. Then **L2**: the fighting
+   sweep, ±270° at 30°/s with both servos, then `turretLeft` alone, then
+   `turretRight` alone (the other one limp, PWM off), about 2 minutes.
+   Square stops either. `make pull-logs`: each step is a named command
+   (`Turret step to 90`, `Turret sweep -180 to 180 at 150`) next to
+   `Turret/targetDeg` and `Turret/measuredDeg`. From the steps read the dead
+   time, top speed and where it starts slowing, and set `servoLagMs` /
+   `maxTurretDegPerS`; from the fighting sweep, both servos together must
+   measure within about 1° of each alone, with no extra current.
+
 ### Operator aim (Match)
 
 In Match, the operator's right stick turns the turret (`manualDegPerS` at
