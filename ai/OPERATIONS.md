@@ -142,7 +142,8 @@ and correct the constants if they differ.
 **Shooter and turret devices** (Driver Station configuration names, in
 `RobotConfig`): flywheel motor `shooterMotor`, hood servo `hoodServo`
 (rename the configuration's old `servo`), turret servos `turretLeft` and
-`turretRight` (Servo: positional).
+`turretRight` (Servo: positional), turret encoder `turretEncoder` (Analog
+Input: the ELC Encoder V2's analog cable, on a Control Hub analog port).
 
 ### Limelight pipeline (web interface)
 
@@ -188,16 +189,24 @@ not Continuous Rotation Servo. The Diagnostics OpMode **Turret Test** drives
 normally on gamepad1; the operator (gamepad2) runs the turret. Calibration is
 in `TurretConfig` (Panels); copy the final values into the code.
 
-1. **Forward:** turn the turret (stick or dpad) until it faces the robot's front and press **Create**: that becomes 0°. Fine-tune `forwardPosition` with **L1/R1**.
+0. **Encoder:** hold **dpad left** through more than 115° of turret (one
+   encoder turn): `encoder raw deg` must sweep 0–360 smoothly and wrap
+   without a gap. A range that stops short means the ELC's analog
+   span differs from `ENCODER_FULL_SCALE_VOLTS`.
+1. **Forward:** turn the turret (stick or dpad) until it faces the robot's front and press **Touchpad**: that becomes 0° for the servos (`forwardPosition`) and the encoder (`encoderForwardDeg`). Fine-tune `forwardPosition` with **L1/R1**.
 2. **Fighting:** with it holding still, nudge `secondServoTrim` with **Triangle/Circle**
    and watch `control amps`: the lowest current is where the two servos
    agree. A buzzing or warm servo means they don't.
 3. **Scale and direction:** press **dpad down** (90°): it must face 90° to the
    left (counterclockwise seen from above). Too far or short: scale
-   `degPerPosition`; the wrong way: make it negative. Hold **dpad left/right**
-   to check the limits (`RobotConfig.Turret.TRAVEL_DEG`).
-4. **Response:** the code models the servos (they start `servoLagMs` late,
-   then turn at `maxTurretDegPerS`) and uses every camera frame. Overshoots
+   `degPerPosition` (with the encoder: until `trim deg` stays near 0 at 90°
+   and at 0°); the wrong way: make it negative. `measured deg` must read
+   about +90; if it reads −90, flip `encoderReversed`. Hold **dpad left/right**
+   to check the limits (`RobotConfig.Turret.TRAVEL_DEG`); `measured deg` must
+   follow all the way, and `trim deg` must never sit at ±`maxTrimDeg`.
+4. **Response:** the camera is read against the measured angle, so the
+   servo model only matters without the encoder (unplug it to tune it: the
+   servos start `servoLagMs` late, then turn at `maxTurretDegPerS`). Overshoots
    and swings back and forth: raise `servoLagMs` (by 20) or
    `cameraSmoothingMs`. Stable but slow to realign: lower `cameraSmoothingMs`,
    then `servoLagMs` (below 60 ms smoothing it oscillates unless `servoLagMs`

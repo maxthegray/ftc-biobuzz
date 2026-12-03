@@ -295,27 +295,41 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   `RobotConfig.Turret.TRAVEL_DEG`. The servos hold it themselves. Servo
   position = `forwardPosition` + `targetDeg` / `degPerPosition`, plus
   `secondServoTrim` on the second servo so the two agree instead of fighting
-  (calibrate all three in Turret Test). Nothing reads the real angle, so
-  `angleDeg` models it: the target from `servoLagMs` ago, reached at
-  `maxTurretDegPerS`.
+  (calibrate all three in Turret Test).
+- **Encoder** (`RobotConfig.Turret.ENCODER`, an ELC Encoder V2 on an analog
+  port, its 56-tooth gear on the turret's 176-tooth gear): `periodic()` turns
+  the voltage into `measuredDeg` with `encoderForwardDeg` / `encoderReversed`
+  (Turret Test). One reading fits every 114.6° of turret, so the angle
+  follows on from the last one, and once the turret has held still 250 ms it
+  takes the fit nearest `targetDeg` (no homing; right after power-up too).
+  `writeHardware()` adds `trimDeg` to the servo command: while still and
+  within 15° of the target it grows by `trimGainPerS` × error per second, up
+  to `maxTrimDeg`, so servo calibration and backlash can't leave it off.
+- `angleDeg` is `measuredDeg`, or without a working encoder a model: the
+  target from `servoLagMs` ago, reached at `maxTurretDegPerS`. If the model
+  moves 45° while the encoder stays still for 0.5 s (unplugged or jammed),
+  `encoderFault` latches for the op-mode: trim off, aiming by the model, a
+  `FAULT` in Health. Match runs without the encoder configured (Health says
+  so); Turret Test requires it.
 - `track(goal, captureNanos, robotHeading, manual, override)` aims it
   (`aimMode`). The camera wins. `MANUAL`: the operator's stick (past
   `manualDeadband`) moves the target at up to `manualDegPerS`, only with no
   goal in view or while `override` (R3 in Match) is held. `CAMERA`: every
-  new frame (~90 a second) puts the goal at the **modelled** angle when its
+  new frame (~90 a second) puts the goal at the turret's angle (`angleDeg`) when its
   image was taken (`LimelightSubsystem.captureNanos`, about 50 ms back, from a
-  1 s history of target, model and robot heading) minus `tx`, less the
+  1 s history of target, angle and robot heading) minus `tx`, less the
   robot's turn since (`goalAngleDeg`). The target glides there with a
   `cameraSmoothingMs` time constant. While the goal is still (its field
   direction moving under `goalStillDegPerS`, `goalRateDegPerS`), errors under
   `cameraDeadbandDeg` are left alone, so it doesn't twitch; while it moves,
   every frame corrects. Between frames the target follows the robot's turn. Comparing
-  frames with the model, not the command, is what keeps the servos' delay
-  from making it overshoot: an under-estimated `servoLagMs` oscillates, an
+  frames with where the turret really was (measured; the model without an
+  encoder), not the command, is what keeps the servos' delay from making it
+  overshoot. For the model: an under-estimated `servoLagMs` oscillates, an
   over-estimated one is only slower (simulated: 100 ms / 60 ms is stable for a
   real delay of 40–160 ms). `HOLD`: no stick, no goal, the target counter-rotates the robot's
   turn, so the turret keeps its field direction. Heading only, never x/y.
-- `onTarget`: `aimErrorDeg` (goal minus modelled angle) within
+- `onTarget`: `aimErrorDeg` (goal minus `angleDeg`) within
   `onTargetDeg` for `onTargetMs`, camera only, so shooting needs a goal in view.
   `aim(deg)` points it at a fixed angle, for bring-up. Stopping keeps the
   servos holding the last target.

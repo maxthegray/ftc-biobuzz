@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.core.sim
 
+import com.qualcomm.robotcore.hardware.AnalogInput
+import com.qualcomm.robotcore.hardware.AnalogInputController
 import com.qualcomm.robotcore.hardware.CRServo
 import com.qualcomm.robotcore.hardware.DcMotor
 import com.qualcomm.robotcore.hardware.DcMotorEx
@@ -100,3 +102,18 @@ fun <T : Any> deviceProxy(type: Class<T>, call: (String, Array<out Any?>) -> Any
             }
         }
     }))
+
+/** An [AnalogInput] reading [volts]. */
+class AnalogProbe {
+    var volts = 0.0
+    val device = AnalogInput(
+        deviceProxy(AnalogInputController::class.java) { name, _ ->
+            when (name) {
+                "getAnalogInputVoltage" -> volts
+                "getMaxAnalogInputVoltage" -> 3.3
+                else -> null
+            }
+        },
+        0,
+    )
+}

@@ -3,12 +3,14 @@ package org.firstinspires.ftc.teamcode.subsystems
 import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.commands.Commands.infinite
+import com.qualcomm.robotcore.hardware.AnalogInput
 import com.qualcomm.robotcore.hardware.HardwareMap
 import com.qualcomm.robotcore.hardware.Servo
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.roundToInt
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Clock
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
@@ -38,10 +40,13 @@ enum class AimMode {
  * this subsystem only decides it. Angles are degrees counterclockwise (seen
  * from above) from the robot's front, inside [RobotConfig.Turret.TRAVEL_DEG].
  *
- * The code can't read where the turret really is, so [angleDeg] models it:
- * the servos start moving [TurretConfig.servoLagMs] after a new command, then
- * turn at [TurretConfig.maxTurretDegPerS]. Every camera frame is compared
- * with where the model says the turret pointed when the image was taken.
+ * The ELC Encoder V2 ([RobotConfig.Turret.ENCODER], analog output) measures
+ * the real angle ([measuredDeg]); [trimDeg] corrects the servo command until
+ * the turret sits on its target. Every camera frame is compared with where
+ * the turret pointed when the image was taken. Without a working encoder
+ * (not configured, or [encoderFault]) [angleDeg] falls back to a model: the
+ * servos start moving [TurretConfig.servoLagMs] after a new command, then
+ * turn at [TurretConfig.maxTurretDegPerS].
  */
 class TurretSubsystem(
     private val clock: Clock = Clock.SYSTEM,
@@ -49,7 +54,13 @@ class TurretSubsystem(
 ) : SubsystemBase("Turret") {
 
     private var servos: List<Servo> = emptyList()
+    private var encoder: AnalogInput? = null
     private val history = AimHistory()
+    private var modelDeg = 0.0
+    private var stillRawDeg = Double.NaN
+    private var stillSinceNs = 0L
+    private var modelWhenEncoderMovedDeg = 0.0
+    private var lastWriteNs: Long? = null
 
     private var lastLoopNs: Long? = null
     private var headingDeg = 0.0
@@ -64,8 +75,28 @@ class TurretSubsystem(
     var targetDeg: Double = 0.0
         private set
 
-    /** Where the turret is now, by the servo model: [targetDeg] from [TurretConfig.servoLagMs] ago, reached at [TurretConfig.maxTurretDegPerS]. */
+    /**
+     * Where the turret is now: [measuredDeg], or without a working encoder the
+     * servo model ([targetDeg] from [TurretConfig.servoLagMs] ago, reached at
+     * [TurretConfig.maxTurretDegPerS]). Updated by the turret's commands.
+     */
     var angleDeg: Double = 0.0
+        private set
+
+    /** The encoder's own angle, 0..360 degrees as it reads (for calibration); NaN without an encoder. */
+    var encoderRawDeg: Double = Double.NaN
+        private set
+
+    /** The turret angle the encoder measures, degrees CCW from the front; NaN without a working encoder. */
+    var measuredDeg: Double = Double.NaN
+        private set
+
+    /** Added to the servo command so [measuredDeg] reaches [targetDeg], degrees (at most [TurretConfig.maxTrimDeg]). */
+    var trimDeg: Double = 0.0
+        private set
+
+    /** The encoder stopped following the servos (unplugged or jammed): aiming by the servo model until the op-mode ends. */
+    var encoderFault: Boolean = false
         private set
 
     /** The first servo's commanded position (0..1), for calibration. */
@@ -117,15 +148,68 @@ class TurretSubsystem(
 
     override fun init(hardwareMap: HardwareMap) {
         servos = RobotConfig.Turret.SERVOS.map { hardwareMap.get(Servo::class.java, it) }
+        encoder = hardwareMap.tryGet(AnalogInput::class.java, RobotConfig.Turret.ENCODER)
+    }
+
+    /**
+     * Reads the encoder. It turns [RobotConfig.Turret.ENCODER_TURNS_PER_TURRET_TURN]
+     * times per turret turn, so one reading fits every 114.6° of turret: the
+     * measured angle follows on from the last one, and whenever the turret has
+     * held still for [STILL_NS] it takes the fit nearest [targetDeg] (the servos
+     * hold within a few degrees of it), so it is right after power-up too.
+     */
+    override fun periodic() {
+        val encoder = encoder ?: return
+        val now = clock.nanos()
+        val ratio = RobotConfig.Turret.ENCODER_TURNS_PER_TURRET_TURN
+        val raw = (encoder.voltage / RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS * 360.0).mod(360.0)
+        encoderRawDeg = raw
+        if (encoderFault) return
+
+        if (stillRawDeg.isNaN() || abs(wrap180(raw - stillRawDeg)) / ratio > STILL_DEG) {
+            stillRawDeg = raw
+            stillSinceNs = now
+            modelWhenEncoderMovedDeg = modelDeg
+        }
+        val stillNs = now - stillSinceNs
+        if (stillNs >= FAULT_NS && abs(modelDeg - modelWhenEncoderMovedDeg) > FAULT_DEG) {
+            encoderFault = true
+            measuredDeg = Double.NaN
+            trimDeg = 0.0
+            return
+        }
+
+        val sign = if (TurretConfig.encoderReversed) -1.0 else 1.0
+        val inWindow = wrap180(sign * (raw - TurretConfig.encoderForwardDeg)) / ratio
+        val window = 360.0 / ratio
+        val near = if (stillNs >= STILL_NS || measuredDeg.isNaN()) targetDeg else measuredDeg
+        measuredDeg = inWindow + ((near - inWindow) / window).roundToInt() * window
     }
 
     override fun writeHardware() {
+        updateTrim()
+        val commandDeg = targetDeg + trimDeg
         servos.forEachIndexed { i, servo ->
             val trim = if (i == 0) 0.0 else TurretConfig.secondServoTrim
-            val position = (TurretConfig.forwardPosition + trim + targetDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
+            val position = (TurretConfig.forwardPosition + trim + commandDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
             if (i == 0) servoPosition = position
             servo.position = position
         }
+    }
+
+    /**
+     * While the turret holds still near its target, slowly moves [trimDeg] by
+     * the measured error ([TurretConfig.trimGainPerS]), so servo calibration,
+     * backlash and load can't leave it off. Runs only after start.
+     */
+    private fun updateTrim() {
+        val now = clock.nanos()
+        val dt = lastWriteNs?.let { (now - it) / 1e9 } ?: 0.0
+        lastWriteNs = now
+        val errorDeg = targetDeg - measuredDeg
+        if (!errorDeg.isFinite() || abs(errorDeg) > TRIM_WINDOW_DEG || now - stillSinceNs < STILL_NS) return
+        val max = TurretConfig.maxTrimDeg
+        trimDeg = (trimDeg + TurretConfig.trimGainPerS * errorDeg * dt).coerceIn(-max, max)
     }
 
     /**
@@ -141,8 +225,8 @@ class TurretSubsystem(
      * (`LimelightSubsystem.captureNanos`, `System.nanoTime`); [robotHeading]
      * is the robot's heading, radians CCW (`drive.pose.heading`). The image is
      * about 50 ms old when it arrives, so its `tx` is applied to where the
-     * turret and robot were then, not now (by [angleDeg]'s model, so the
-     * servos' delay can't make it overshoot). The target glides to the goal
+     * turret ([angleDeg]) and robot were then, not now, so the servos' delay
+     * can't make it overshoot. The target glides to the goal
      * over about [TurretConfig.cameraSmoothingMs] and ignores errors under
      * [TurretConfig.cameraDeadbandDeg].
      */
@@ -157,10 +241,11 @@ class TurretSubsystem(
         infinite {
             val now = clock.nanos()
             val dt = lastLoopNs?.let { (now - it) / 1e9 } ?: 0.0
-            if (lastLoopNs == null) angleDeg = targetDeg
+            if (lastLoopNs == null) modelDeg = targetDeg
             lastLoopNs = now
             val turnedDeg = updateHeading(robotHeading())
             modelServos(now, dt)
+            angleDeg = measuredDeg.takeIf { it.isFinite() } ?: modelDeg
             history.add(now, headingDeg, targetDeg, angleDeg)
 
             val captureNs = captureNanos()
@@ -205,14 +290,26 @@ class TurretSubsystem(
 
     /** Points the turret at [deg] (CCW from the front) until interrupted, for bring-up. */
     fun aim(deg: () -> Double): Command =
-        logged("Turret aim", infinite { aimAt(deg()) }.requiring(this).setEnd { makeSafe() })
+        logged(
+            "Turret aim",
+            infinite {
+                aimAt(deg())
+                modelDeg = targetDeg
+                angleDeg = measuredDeg.takeIf { it.isFinite() } ?: modelDeg
+            }.requiring(this).setEnd { makeSafe() },
+        )
 
-    /** Moves [angleDeg] toward the target the servos were given [TurretConfig.servoLagMs] ago. */
+    /** Drops [trimDeg], for Turret Test once the calibration takes it in. */
+    fun clearTrim() {
+        trimDeg = 0.0
+    }
+
+    /** Moves the servo model toward the target the servos were given [TurretConfig.servoLagMs] ago. */
     private fun modelServos(now: Long, dt: Double) {
         val lagNs = (TurretConfig.servoLagMs * 1e6).toLong()
         val commanded = history.at(now - lagNs)?.targetDeg ?: targetDeg
         val step = TurretConfig.maxTurretDegPerS * dt
-        angleDeg += (commanded - angleDeg).coerceIn(-step, step)
+        modelDeg += (commanded - modelDeg).coerceIn(-step, step)
     }
 
     /**
@@ -250,7 +347,9 @@ class TurretSubsystem(
     }
 
     private fun aimAt(deg: Double) {
-        if (deg.isFinite()) targetDeg = deg.coerceIn(travel)
+        if (!deg.isFinite()) return
+        val ends = listOf(0.0, 1.0).map { (it - TurretConfig.forwardPosition) * TurretConfig.degPerPosition }
+        targetDeg = deg.coerceIn(travel).coerceIn(ends.min(), ends.max())
     }
 
     /** Follows the robot heading through its 0/360° wrap; returns how far it turned since last loop, degrees CCW. */
@@ -291,6 +390,8 @@ class TurretSubsystem(
     }
 
     override fun health(): String = when {
+        encoderFault -> "FAULT: encoder not following the servos, aiming by the servo model"
+        encoder == null -> "no encoder, aiming by the servo model"
         onTarget -> "on target"
         goalTxDeg.isFinite() -> String.format(Locale.US, "tracking, tx %.1f°", goalTxDeg)
         else -> "no goal"
@@ -307,6 +408,9 @@ class TurretSubsystem(
         log.put("config/cameraSmoothingMs", TurretConfig.cameraSmoothingMs)
         log.put("config/cameraDeadbandDeg", TurretConfig.cameraDeadbandDeg)
         log.put("config/goalStillDegPerS", TurretConfig.goalStillDegPerS)
+        log.put("config/encoderForwardDeg", TurretConfig.encoderForwardDeg)
+        log.put("config/encoderReversed", TurretConfig.encoderReversed)
+        log.put("config/trimGainPerS", TurretConfig.trimGainPerS)
     }
 
     override fun onCommandFault() = makeSafe()
@@ -319,6 +423,19 @@ class TurretSubsystem(
 
         /** Time constant smoothing [goalRateDegPerS]: frames are ~11 ms apart and the goal angle jitters ~0.2°. */
         const val RATE_SMOOTHING_S = 0.15
+
+        /** The turret counts as still once it has stayed within [STILL_DEG] for [STILL_NS]. */
+        const val STILL_DEG = 0.5
+        const val STILL_NS = 250_000_000L
+
+        /** The trim ignores errors bigger than this, degrees: the turret is still on its way. */
+        const val TRIM_WINDOW_DEG = 15.0
+
+        /** The servo model moved this far, degrees, while the encoder stayed still for [FAULT_NS]: [encoderFault]. */
+        const val FAULT_DEG = 45.0
+        const val FAULT_NS = 500_000_000L
+
+        fun wrap180(deg: Double): Double = (deg + 180.0).mod(360.0) - 180.0
     }
 }
 
@@ -405,4 +522,16 @@ object TurretConfig {
 
     /** Operator stick below this leaves the turret to the camera. */
     @JvmField var manualDeadband = 0.1
+
+    /** The encoder's reading (`encoder raw deg` in Turret Test) with the turret facing the robot's front. Placeholder until calibrated. */
+    @JvmField var encoderForwardDeg = 0.0
+
+    /** Set if turning the turret CCW (dpad down, 90° left) makes the measured angle go negative. */
+    @JvmField var encoderReversed = false
+
+    /** How fast the trim closes the measured error, per second (0 turns the trim off). */
+    @JvmField var trimGainPerS = 2.0
+
+    /** The trim's limit each way, degrees: bigger errors mean recalibrate `forwardPosition` / `degPerPosition`. */
+    @JvmField var maxTrimDeg = 8.0
 }

@@ -4,6 +4,7 @@ import com.pedropathing.ivy.commands.Commands.instant
 import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.Servo
+import com.qualcomm.robotcore.hardware.AnalogInput
 import kotlin.math.abs
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
@@ -23,14 +24,16 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    with no goal in view or **R3** held).
  *  - **Dpad left / right** (held): turn CCW / CW. **Dpad up**: face forward (0°).
  *    **Dpad down**: face 90° left.
- *  - **Create**: make where the turret points now 0° (turn it to face the
- *    robot's front first, not while tracking). **L1 / R1**: nudge
- *    [TurretConfig.forwardPosition] finer.
+ *  - **Touchpad**: make where the turret points now 0° (turn it to face the
+ *    robot's front first, not while tracking): sets
+ *    [TurretConfig.forwardPosition] and [TurretConfig.encoderForwardDeg].
+ *    **L1 / R1**: nudge [TurretConfig.forwardPosition] finer.
  *  - **Triangle / Circle**: nudge [TurretConfig.secondServoTrim] to where the Control
  *    Hub's current is lowest while the turret holds still: then the two servos
  *    agree instead of fighting.
  * Then check 90° and fix [TurretConfig.degPerPosition] (negative if dpad left
- * turns it clockwise), and copy all three into [TurretConfig].
+ * turns it clockwise); at 90° `measured deg` must read about +90, else flip
+ * [TurretConfig.encoderReversed]. Copy the values into [TurretConfig].
  */
 @TeleOp(name = "Turret Test", group = "Diagnostics")
 class TurretTestTeleOp : TeleOpBase() {
@@ -44,7 +47,8 @@ class TurretTestTeleOp : TeleOpBase() {
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.standard +
             Preflight.Requirement(RobotConfig.Vision.LIMELIGHT, Limelight3A::class.java) +
-            RobotConfig.Turret.SERVOS.map { Preflight.Requirement(it, Servo::class.java) }
+            RobotConfig.Turret.SERVOS.map { Preflight.Requirement(it, Servo::class.java) } +
+            Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
 
     override fun configureTeleop() {
         limelight = robot.register(LimelightSubsystem())
@@ -63,9 +67,11 @@ class TurretTestTeleOp : TeleOpBase() {
         operator.button(Button.SQUARE).onTrue(instant { aimDeg = turret.targetDeg }.requiring(turret))
         operator.button(Button.DPAD_UP).onTrue(instant { aimDeg = 0.0 })
         operator.button(Button.DPAD_DOWN).onTrue(instant { aimDeg = 90.0 })
-        operator.button(Button.CREATE).onTrue(
+        operator.button(Button.TOUCHPAD).onTrue(
             instant {
-                TurretConfig.forwardPosition += turret.targetDeg / TurretConfig.degPerPosition
+                TurretConfig.forwardPosition += (turret.targetDeg + turret.trimDeg) / TurretConfig.degPerPosition
+                TurretConfig.encoderForwardDeg = turret.encoderRawDeg
+                turret.clearTrim()
                 aimDeg = 0.0
             }.requiring(turret),
         )
@@ -88,14 +94,18 @@ class TurretTestTeleOp : TeleOpBase() {
             put("status", turret.health())
             put("aim", turret.aimMode.name)
             put("target deg", turret.targetDeg, decimals = 1)
-            put("modelled deg", turret.angleDeg, decimals = 1)
+            put("angle deg", turret.angleDeg, decimals = 1)
+            put("measured deg", turret.measuredDeg, decimals = 2)
+            put("trim deg", turret.trimDeg, decimals = 2)
+            put("encoder raw deg (Touchpad)", turret.encoderRawDeg, decimals = 1)
+            put("encoderReversed", TurretConfig.encoderReversed)
             put("goal deg", turret.goalAngleDeg, decimals = 1)
             put("error deg", turret.aimErrorDeg, decimals = 2)
             put("tx", turret.goalTxDeg, decimals = 2)
             put("onTarget", turret.onTarget)
             put("frame age ms", limelight.frameAgeMs, decimals = 0)
             put("servo position", turret.servoPosition, decimals = 4)
-            put("forwardPosition (Create, L1/R1)", TurretConfig.forwardPosition, decimals = 4)
+            put("forwardPosition (Touchpad, L1/R1)", TurretConfig.forwardPosition, decimals = 4)
             put("secondServoTrim (Triangle/Circle)", TurretConfig.secondServoTrim, decimals = 4)
             put("degPerPosition", TurretConfig.degPerPosition, decimals = 1)
             robot.hubPower.readings.forEach { put("${it.label} amps", it.amps, decimals = 2) }

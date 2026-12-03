@@ -380,8 +380,8 @@ implements the fault policy in lifecycle rule 5.
 - **Subsystem writes in `periodic`.** Don't.
 - **PS5 controllers only.** `GamepadEx` uses PS5 names (Cross, Circle,
   Square, Triangle, L1/R1, L2/R2 analog, L3/R3, Options, Create, Touchpad).
-  Never write Xbox names (A/B/X/Y, Back/Start). Options+Cross/Circle are the
-  Driver Station's re-bind chords, so driver chords use Create.
+  Never write Xbox names (A/B/X/Y, Back/Start). Never bind Create or Options,
+  alone or in a chord; Options+Cross/Circle are the Driver Station's re-bind chords.
 - **Vision aims at the raised CELL's opening.** Our alliance's tag IDs only;
   a visible CELL is the raised one (lowered tags face away). `GoalLock` locks
   onto one CELL (the higher if both show) and keeps it while any of its tags
@@ -395,11 +395,16 @@ implements the fault policy in lifecycle rule 5.
   with the right stick until the camera sees the goal, which then takes over
   (R3 + stick overrides); teleop never uses x/y. Never shoot without a goal.
   The full HIVE estimator is at git tag `vision-full`.
-- **The turret is positional servos.** It commands an angle; the servos
-  hold it. A camera frame is applied to where the turret and robot pointed
-  when its image was taken (heading only, never x/y). There is no encoder:
-  the old continuous-rotation tracker, encoder zero, unwind and the tag pose
-  fix are in git history (861f67f and before); don't bring them back unless
+- **The turret is positional servos with an absolute encoder.** It commands
+  an angle; the servos hold it. The ELC Encoder V2's analog output (geared
+  176:56, so one reading fits every 114.6° of turret) gives `measuredDeg`; a
+  still turret takes the reading nearest its target, so there is no homing
+  or zero to carry between op-modes. A slow, limited trim closes the measured
+  error. A camera frame is applied to where the turret (measured) and robot
+  pointed when its image was taken (heading only, never x/y). Without a
+  working encoder it falls back to the servo model. The old
+  continuous-rotation tracker, quadrature zero, unwind and the tag pose fix
+  are in git history (861f67f and before); don't bring them back unless
   asked.
 
 ## When the user asks you to add a subsystem

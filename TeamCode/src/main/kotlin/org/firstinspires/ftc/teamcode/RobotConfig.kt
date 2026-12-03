@@ -74,6 +74,15 @@ object RobotConfig {
     object Turret {
         val SERVOS = listOf("turretLeft", "turretRight")
 
+        /** ELC Encoder V2, analog (absolute) output on an analog port. */
+        const val ENCODER = "turretEncoder"
+
+        /** The encoder's 56-tooth gear on the turret's 176-tooth gear. */
+        const val ENCODER_TURNS_PER_TURRET_TURN = 176.0 / 56.0
+
+        /** The ELC's analog output for a full encoder turn (0–3.3 V). */
+        const val ENCODER_FULL_SCALE_VOLTS = 3.3
+
         /** Turret rotation axis forward of the robot's centre (26 mm). */
         const val AXIS_FORWARD_IN = 26.0 / 25.4
 
@@ -88,10 +97,11 @@ object RobotConfig {
 
         /**
          * How far the turret may turn each way from the robot's front, degrees
-         * CCW; aiming stops at these. ±180° needs servo positions
-         * `forwardPosition` ± 0.31, inside the servos' 0..1.
+         * CCW; aiming stops at these, or sooner where the servos run out of
+         * range. ±270° needs servo positions `forwardPosition` ± 0.46, so
+         * `forwardPosition` must sit near 0.5.
          */
-        val TRAVEL_DEG: ClosedFloatingPointRange<Double> = -180.0..180.0
+        val TRAVEL_DEG: ClosedFloatingPointRange<Double> = -270.0..270.0
     }
 
     /** BIOBUZZ period lengths and milestones measured from teleop start. */

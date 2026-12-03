@@ -46,6 +46,7 @@ Ports count from 0, the top one on the hub.
 | Hood servo | `hoodServo` | Control | servo 1 |
 | Left turret servo | `turretLeft` | Control | servo 2 |
 | Right turret servo | `turretRight` | Control | servo 3 |
+| Turret encoder (ELC V2, analog; Analog Input) | `turretEncoder` | Control | analog 0 |
 | Pinpoint | `pinpoint` | Control | I²C bus 1 |
 | Limelight (Ethernet Device) | `limelight` | Control | USB |
 | Intake motor | `intakeMotor` | Expansion (address 2) | motor 0 |
@@ -188,11 +189,12 @@ raising a tag must make its `ty` grow. The mount numbers in
 
 The turret servos are positional (goBILDA Servo Programmer); in the
 configuration they are **Servo**. Calibrate in **Turret Test** (operator,
-gamepad2): turn it to face the front and press Create to make that 0° (L1/R1 fine-tune `forwardPosition`), so 0° is the
+gamepad2): turn it to face the front and press Touchpad to make that 0° (L1/R1 fine-tune `forwardPosition`), so 0° is the
 robot's front; Triangle/Circle nudge `secondServoTrim` to the lowest `control amps`
 (the two servos stop fighting); dpad down must face 90° left, else fix
-`degPerPosition`. Cross tracks a tag, Square stops. Copy the values into
-`TurretConfig`.
+`degPerPosition`, and `measured deg` (the encoder) must read +90, else flip
+`encoderReversed`. Touchpad also zeroes the encoder. Cross tracks a tag,
+Square stops. Copy the values into `TurretConfig`.
 
 ### Shot table (Shot Test)
 
