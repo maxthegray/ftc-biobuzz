@@ -137,8 +137,9 @@ object TransferConfig {
     @JvmField var stagePower = 0.4
     @JvmField var feedPower = 1.0
     @JvmField var reversePower = -0.6
-    @JvmField var blockerClosedPosition = 0.0
-    @JvmField var blockerOpenPosition = 0.5
+    /** Blocker servo positions (Axon, positional), measured in Blocker Test 2026-12-03. */
+    @JvmField var blockerClosedPosition = 0.65
+    @JvmField var blockerOpenPosition = 1.0
 
     /** How long the blocker takes to swing clear after it is told to open. */
     @JvmField var blockerTravelMs = 150.0
