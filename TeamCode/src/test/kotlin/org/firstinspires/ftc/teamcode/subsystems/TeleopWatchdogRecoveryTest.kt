@@ -122,7 +122,7 @@ class TeleopWatchdogRecoveryTest {
         assertEquals(initReads, h.hardware.localizer.reads)
         assertArrayEquals(DoubleArray(4) { 0.25 }, h.hardware.powers(), 1e-9)
         assertEquals(
-            listOf(Direction.REVERSE, Direction.FORWARD, Direction.REVERSE, Direction.FORWARD),
+            listOf(Direction.FORWARD, Direction.REVERSE, Direction.FORWARD, Direction.REVERSE),
             h.hardware.motors.map { it.direction },
         )
 

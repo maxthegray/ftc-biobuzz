@@ -27,12 +27,12 @@ import org.firstinspires.ftc.teamcode.subsystems.DriveConfig;
  *
  * <p>Provenance of every value:
  * <ul>
- *   <li>Motor names: {@link RobotConfig.Drive}. Motor directions: carried from the
- *       Pedro 2.1.1 constants (FL/BL reversed). Re-check with AutoTune's Mecanum
+ *   <li>Motor names: {@link RobotConfig.Drive}. Motor directions: competition chassis
+ *       (FR/BR reversed, 2026-12-02). Re-check with AutoTune's Mecanum
  *       procedure on the competition chassis.</li>
- *   <li>Pinpoint offsets and directions: measured on the sensorbot (CAD offsets,
- *       commit 4775780; frame redefinition and encoder directions confirmed on the
- *       hardware, commit 2f13376). Pedro 2's forwardPodY/strafePodX map to
+ *   <li>Pinpoint offsets: competition-chassis CAD (2026-12-02). Encoder
+ *       directions: confirmed on the sensorbot (commit 2f13376); re-check with
+ *       PinpointTuner on the competition chassis. Pedro 2's forwardPodY/strafePodX map to
  *       xPodOffset/yPodOffset: both versions pass them to
  *       {@code GoBildaPinpointDriver.setOffsets(x, y)} in that order. In-place
  *       spins in the April RobotCentricDrive logs hold position within 1 in with
@@ -71,20 +71,20 @@ public final class Constants {
         c.frontRightName.set(RobotConfig.Drive.FRONT_RIGHT_MOTOR);
         c.backRightName.set(RobotConfig.Drive.BACK_RIGHT_MOTOR);
 
-        c.frontLeftDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.backLeftDirection.set(DcMotorSimple.Direction.REVERSE);
-        c.frontRightDirection.set(DcMotorSimple.Direction.FORWARD);
-        c.backRightDirection.set(DcMotorSimple.Direction.FORWARD);
+        c.frontLeftDirection.set(DcMotorSimple.Direction.FORWARD);
+        c.backLeftDirection.set(DcMotorSimple.Direction.FORWARD);
+        c.frontRightDirection.set(DcMotorSimple.Direction.REVERSE);
+        c.backRightDirection.set(DcMotorSimple.Direction.REVERSE);
     });
 
     public static final PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set(RobotConfig.Localization.PINPOINT);
-        // Both pods sit on the lateral centreline, 72 mm (2.8346 in) either side of
-        // the robot centre. The forward (X) pod is on the robot's left, so its
-        // lateral offset is positive; the strafe (Y) pod has no fore/aft offset.
-        c.xPodOffset.set(2.8346);
+        // goBILDA's convention: the forward (X) pod's offset is how far left of the
+        // robot centre it sits, the strafe (Y) pod's how far forward. The forward
+        // pod is 12 mm left of centre; the strafe pod is on the lateral centreline.
+        c.xPodOffset.set(12.0);
         c.yPodOffset.set(0.0);
-        c.offsetUnits.set(DistanceUnit.INCH);
+        c.offsetUnits.set(DistanceUnit.MM);
         c.globalDistanceUnit.set(DistanceUnit.INCH);
         c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
         c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
