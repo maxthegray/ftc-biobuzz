@@ -1,14 +1,19 @@
-package org.firstinspires.ftc.teamcode.opmodes
+package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
-import org.firstinspires.ftc.teamcode.core.Alliance
+import org.firstinspires.ftc.teamcode.opmodes.TeleOpBase
 import org.firstinspires.ftc.teamcode.subsystems.DriveConfig
 
 /**
- *  Just driving teleop, copy and paste where needed
+ * Drivetrain and odometry only, for checking motor directions, stick signs and
+ * the Pinpoint. Starts robot-centric; Circle switches to field-centric.
  */
-@TeleOp(name = "Drive Only RED", group = "Match")
-open class DriveOnlyTeleOp : TeleOpBase() {
+@TeleOp(name = "Drive Only", group = "Diagnostics")
+class DriveOnlyTeleOp : TeleOpBase() {
+
+    override fun configureTeleop() {
+        if (drive.fieldCentric) drive.toggleFieldCentric()
+    }
 
     override fun onLoop() {
         val precision = driver.r2 > 0.1
@@ -22,9 +27,4 @@ open class DriveOnlyTeleOp : TeleOpBase() {
             put("precision", precision)
         }
     }
-}
-
-@TeleOp(name = "Drive Only BLUE", group = "Match")
-class DriveOnlyTeleOpBlue : DriveOnlyTeleOp() {
-    override val initialAlliance: Alliance get() = Alliance.BLUE
 }

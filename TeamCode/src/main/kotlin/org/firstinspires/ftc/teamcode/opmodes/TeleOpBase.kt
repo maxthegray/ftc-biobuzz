@@ -27,8 +27,7 @@ import org.firstinspires.ftc.teamcode.subsystems.PoseHandoff
  *  - **R2** — precision mode while held
  *  - **Triangle** — reset heading with the robot squared up facing away from
  *    your alliance wall
- *  - **Create + Circle** — toggle field-centric / robot-centric (Create, not
- *    Options: Options+Cross/Circle are the Driver Station's re-bind chords)
+ *  - **Circle** — toggle field-centric / robot-centric
  *
  * The pose starts where this alliance's auto ended ([PoseHandoff]: healthy
  * localizer, same alliance, at most 60 s old, used once). Otherwise it
@@ -47,8 +46,11 @@ abstract class TeleOpBase : OpModeBase() {
     /** Multiplier on the turn stick; lower it for gentler rotation. */
     protected open val turnScale = 1.0
 
-    /** False for diagnostics that measure from (0, 0, 0): no handoff is taken and no park is assumed. */
+    /** False for diagnostics that start from [diagnosticStartPose]: no handoff is taken and no park is assumed. */
     protected open val startsAtFieldPose = true
+
+    /** Where a diagnostic with [startsAtFieldPose] false starts. */
+    protected open val diagnosticStartPose: Pose get() = Pose.zero()
 
     protected lateinit var drive: MecanumDriveSubsystem
         private set
@@ -102,14 +104,14 @@ abstract class TeleOpBase : OpModeBase() {
                 }.requiring(drive),
             ),
         )
-        (driver.button(Button.CREATE) and driver.button(Button.CIRCLE)).onTrue(
+        driver.button(Button.CIRCLE).onTrue(
             instant { drive.toggleFieldCentric() },
         )
         configureTeleop()
     }
 
     private fun pickStartPose(): Pair<Pose, PoseSource> {
-        if (!startsAtFieldPose) return Pose.zero() to PoseSource.START
+        if (!startsAtFieldPose) return diagnosticStartPose to PoseSource.START
         val handoff = PoseHandoff.take(alliance, robot.clock.nanos())
         val fromAuto = handoff.pose
         if (fromAuto != null) {

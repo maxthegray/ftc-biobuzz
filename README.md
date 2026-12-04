@@ -114,11 +114,11 @@ In `configure()` / `configureTeleop()` (PS5 names only):
 operator.button(Button.R1).whileTrue(intake.collect())       // runs while held
 driver.button(Button.CROSS).onTrue(lift.raise())             // starts on press
 operator.trigger { operator.r2 > 0.5 }.whileTrue(…)
-(driver.button(Button.CREATE) and driver.button(Button.TRIANGLE)).onTrue(…)
+(driver.button(Button.L3) and driver.button(Button.R3)).onTrue(…)
 ```
 
 `TeleOpBase` already binds Triangle (reset heading: face away from your
-alliance wall first), Create+Circle (field-centric toggle) and stick driving.
+alliance wall first), Circle (field-centric toggle) and stick driving.
 Teleop starts at the pose auto ended at, or assumes the park pose and says so
 in Health. Controllers buzz at 1:00 and 0:20 left.
 
@@ -144,8 +144,8 @@ when a value is right, type it into the code.
 
 ## Match controls
 
-Driver (gamepad1): sticks drive, Triangle resets heading, Create+Circle
-toggles field-centric.
+Driver (gamepad1): sticks drive, Triangle resets heading, Circle toggles
+field-centric.
 
 | Operator (gamepad2) | Action |
 |---|---|
@@ -165,10 +165,10 @@ R1 or L1 during R2 cancels the shot; press R2 again.
 2. **Drive motors (on blocks).** AutoTune (`http://192.168.43.1:10158`) →
    **Mecanum Tuner**. Fix directions in `pedro/Constants.java`, not by rewiring.
 3. **Pinpoint.** Power on with the robot still (it calibrates then). Push it
-   by hand in **Drive Only RED**: forward is +x, left is +y, CCW raises
+   by hand in **Drive Only**: forward is +x, left is +y, CCW raises
    heading. If not, run **Pinpoint Tuner** and paste into `localizerConfig`.
 4. **Driving (slow, on carpet).** Check stick signs and field-centric in
-   Drive Only RED.
+   Drive Only.
 5. **Foresight Tuner** (clear carpet, full battery). Paste the Java tab into
    `foresightConfig` and set `FORESIGHT_TUNED = true`. Until then paths
    refuse to run. Then run AutoTune's **Tests** (Line before Curve).

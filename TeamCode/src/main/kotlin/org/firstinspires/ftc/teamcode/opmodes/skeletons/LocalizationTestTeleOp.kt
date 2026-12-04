@@ -23,7 +23,7 @@ import org.firstinspires.ftc.teamcode.subsystems.shortestAngleDelta
  * Teleop for testing localization consistency over time.
  *
  * Behaves like Drive Only during normal driving (including the Triangle
- * heading reset and Create+Circle field-centric chords from [TeleOpBase]), with two
+ * heading reset and Circle field-centric toggle from [TeleOpBase]), with two
  * extra buttons:
  *
  *  - **Dpad up** — Pedro-follows to waypoint A (24" forward by default).

@@ -159,7 +159,7 @@ internal fun applyDeadband(value: Double, deadband: Double): Double =
  * driver.button(GamepadEx.Button.CROSS).onTrue(intake.grab())
  * driver.button(GamepadEx.Button.L1).whileTrue(intake.eject())
  * driver.trigger { driver.r2 > 0.5 }.whileTrue(drive.slowMode())
- * (driver.button(GamepadEx.Button.CREATE) and driver.button(GamepadEx.Button.TRIANGLE))
+ * (driver.button(GamepadEx.Button.L3) and driver.button(GamepadEx.Button.R3))
  *     .onTrue(resetHeading())
  * ```
  *

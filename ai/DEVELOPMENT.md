@@ -127,14 +127,14 @@ In `configure()` / `configureTeleop()`, using Ivy commands:
 driver.button(Button.CROSS).onTrue(intake.grab())             // schedule on press
 driver.button(Button.L1).whileTrue(intake.eject())            // cancel on release
 operator.trigger { operator.r2 > 0.5 }.whileTrue(shooter.forDistance { turret.goalDistanceIn })
-(driver.button(Button.CREATE) and driver.button(Button.TRIANGLE)).onTrue(instant { … })
+(driver.button(Button.L3) and driver.button(Button.R3)).onTrue(instant { … })
 ```
 
 We only use PS5 controllers, so buttons have PS5 names. Bindings lock at
 start. Read sticks directly (`driver.leftStickY` is +up), and buttons with
 `driver.held(Button.X)` / `driver.pressed(Button.X)` (edge since last loop).
 `TeleOpBase` already binds Triangle (heading reset, robot squared up
-facing away from your alliance wall), Create+Circle (field-centric) and
+facing away from your alliance wall), Circle (field-centric) and
 installs stick driving as the drive's default command. It starts at the pose
 this alliance's auto ended at, or assumes the park pose
 (`RobotConfig.Match.PARK_RED`) and warns in Health; match teleops come in a
@@ -274,7 +274,8 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 - Names are in `RobotConfig.Intake` / `RobotConfig.Transfer`. The motor names
   are lists, so a second motor is one more name.
 - Powers, blocker positions and the blocker travel time are in
-  `IntakeConfig` / `TransferConfig`: placeholders to tune in Panels.
+  `IntakeConfig` / `TransferConfig`: placeholders to tune in Panels, except
+  the blocker's closed 0.65 / open 1.0 (measured in Blocker Test).
 - Intake: `collect()` / `eject()`.
 - Transfer owns the middle motors and the blocker servo together, so motors
   never push into a closed blocker:

@@ -32,7 +32,7 @@ turn each wheel robot-forward. Fix directions in `pedro/Constants.java`
 
 - Power the robot on with it still: the Pinpoint calibrates its IMU at power-up
   and is not recalibrated at INIT.
-- Init **Drive Only RED** with no auto before it: Health must reach
+- Init **Drive Only** with no auto before it: Health must reach
   `Localizer: ok, POSE ASSUMED AT PARK` (it shows `waiting for start pose …`
   or `waiting for Pinpoint READY (status …)` meanwhile, five-second limit)
   and the pose must read the park pose (16, 106, 90°).
@@ -44,22 +44,22 @@ turn each wheel robot-forward. Fix directions in `pedro/Constants.java`
 
 ## 4. Teleop signs and field-centric (on carpet, slow)
 
-In **Drive Only RED** at low stick: forward/back, strafe left/right, turn
-direction. Toggle field-centric (Create+Circle), rotate the robot, confirm
+In **Drive Only** at low stick (it starts robot-centric): forward/back,
+strafe left/right, turn direction. Toggle field-centric on (Circle), rotate the robot, confirm
 translation stays field-true; square the robot up facing away from the
 driver, reset heading (Triangle) and confirm stick forward is +x.
 
 **Pose handoff drill.** Teleop starts where this alliance's auto ended, or
 assumes the park pose (16, 106, 90°) and says so.
-1. Run Just Path RED to the end, then init Drive Only RED within a minute.
+1. Run Just Path RED to the end, then init Match RED within a minute.
    Health shows `Localizer: ok` (no ASSUMED AT PARK), `poseSource` is AUTO and
    the pose matches where the robot parked. Stick forward drives away from the
    driver.
-2. Stop and init Drive Only RED again: the handoff is used once, so Health
+2. Stop and init Match RED again: the handoff is used once, so Health
    shows `POSE ASSUMED AT PARK` and the events show
    `TELEOP POSE: assumed park (no healthy auto pose saved)`.
-3. Run Just Path RED, then init Drive Only BLUE: falls back (`auto was RED`).
-4. In Drive Only BLUE, square the robot up facing away from the blue wall and
+3. Run Just Path RED, then init Match BLUE: falls back (`auto was RED`).
+4. In Match BLUE, square the robot up facing away from the blue wall and
    press Triangle: stick forward drives away from the driver (−x).
 
 ## 5. AutoTune (clear carpet, full battery)
@@ -267,21 +267,20 @@ validation (including the hardware recording checklist).
 Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
 
 **Install and reload**
-- [ ] Full APK install succeeds; Driver Station shows Drive Only RED, Drive
-      Only BLUE, Vision Test, Turret Test, Shot Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
+- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Shot Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live and goes back
       to the code's value when the op-mode restarts.
 - [ ] `make hot` after a small TeamCode edit: change takes effect, Panels still
       edits the reloaded values, AutoTune still lists procedures.
-- [ ] Run Drive Only RED, stop, run it again three times, then an autonomous and a
+- [ ] Run Drive Only, stop, run it again three times, then an autonomous and a
       teleop back to back: no stale command runs at start, no crash.
 
 **AutoTune and Pedro**
 - [ ] Mecanum Tuner confirms the four motor directions.
 - [ ] Pinpoint Tuner offsets/directions match `localizerConfig`
-      (xPodOffset 2.8346 in, yPodOffset 0, X REVERSED, Y FORWARD).
+      (xPodOffset 12 mm, yPodOffset 0, X REVERSED, Y FORWARD).
 - [ ] Foresight Tuner completes; output pasted; `FORESIGHT_TUNED = true`.
       No path, hold or turn is run on the robot before this.
 - [ ] Tests → Hold resists pushing; Line and Curve repeat without drift.
