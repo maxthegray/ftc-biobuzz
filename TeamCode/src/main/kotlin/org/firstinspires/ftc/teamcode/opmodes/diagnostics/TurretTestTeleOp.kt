@@ -5,10 +5,11 @@ import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitMs
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
+import com.pedropathing.math.Pose
 import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
-import com.qualcomm.robotcore.hardware.Servo
 import com.qualcomm.robotcore.hardware.AnalogInput
+import com.qualcomm.robotcore.hardware.Servo
 import kotlin.math.abs
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
@@ -23,6 +24,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
  * Turret calibration and camera tracking, with normal driving on gamepad1.
+ * Starts at the field's centre facing +X, so replays put the goal on the field.
  * Tracks BLUE's goal only (a real HIVE or a printed tag: 36h11, ID 38–45). Operator (gamepad2):
  *  - **Cross**: track with the camera. **Square**: stop, back to the angle below.
  *  - **Right stick X**: turn the turret, as in Match (while tracking, only
@@ -54,6 +56,9 @@ class TurretTestTeleOp : TeleOpBase() {
     private var aimDeg = 0.0
 
     override val startsAtFieldPose: Boolean get() = false
+
+    override val diagnosticStartPose: Pose
+        get() = Pose(RobotConfig.Field.LENGTH_INCHES / 2.0, RobotConfig.Field.LENGTH_INCHES / 2.0, 0.0)
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.standard +

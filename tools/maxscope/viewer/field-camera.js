@@ -1,4 +1,4 @@
-import {finite, indexAt, sampleAt, fieldPoint, ROBOT_HALF_IN, ballSighting, ballEstimate, sightingMount, loggedCameraMount, cameraDetections, POLLEN_DIAMETER_IN} from './core.mjs';
+import {finite, indexAt, sampleAt, fieldPoint, ROBOT_HALF_IN, TURRET_AXIS_FORWARD_IN, ballSighting, ballEstimate, turretAim, tagSightings, sightingMount, loggedCameraMount, cameraDetections, POLLEN_DIAMETER_IN} from './core.mjs';
 import {$, state, fmt, fmtTime, node, context, colors, problemColor} from './ui.js';
 import {shownOverlays} from './overlays.js';
 import {drawBiobuzz, drawTileNames, hiveStates} from './field-elements.js';
@@ -158,6 +158,41 @@ export function drawField() {
       ctx.arc(endX, endY, ballRadius, 0, Math.PI * 2); ctx.fill();
     }
   }
+  // The turret: a solid ray where the camera points, and while it sees the goal a dashed line to
+  // it, ending in a dot where its distance is known. Rays without a distance run off the view.
+  const showTurret = !$('field-turret-option').hidden && $('field-turret-toggle').checked;
+  const aim = showTurret && valid ? turretAim(pose, state.run.playback, state.time) : null;
+  $('turret-status').hidden = !showTurret;
+  $('turret-status').textContent = !aim ? 'No turret angle'
+    : `camera ${angle(aim.angleDeg)}${aim.goalDeg === null ? ' · no goal' : ` · goal ${angle(aim.goalDeg)}`}${aim.goalDistanceIn === null ? '' : ` · ${fmt(aim.goalDistanceIn, 0)} in`}`;
+  if (aim && !offView) {
+    // Every tag in the frame, from where the camera was when it took the image: a thin ray, and a
+    // labelled dot where the Full 3D solve placed it.
+    ctx.font = '9px ui-monospace, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    for (const tag of tagSightings(state.run.playback, state.time)) {
+      const [fromX, fromY] = fieldPoint(tag.origin, view, left, top, size);
+      const end = tag.point ?? [tag.origin[0] + Math.cos(tag.bearing) * view.span * 2, tag.origin[1] + Math.sin(tag.bearing) * view.span * 2];
+      const [tagX, tagY] = fieldPoint(end, view, left, top, size);
+      ctx.strokeStyle = colors.tag; ctx.lineWidth = 1; ctx.globalAlpha = 0.6; ctx.setLineDash(tag.point ? [] : [2, 3]);
+      ctx.beginPath(); ctx.moveTo(fromX, fromY); ctx.lineTo(tagX, tagY); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      if (tag.point) {
+        ctx.fillStyle = colors.tag; ctx.fillRect(tagX - 3, tagY - 3, 6, 6);
+        ctx.fillStyle = colors['lane-ink']; ctx.fillText(String(tag.id), tagX + 5, tagY);
+      }
+    }
+    ctx.textBaseline = 'alphabetic';
+    const [startX, startY] = fieldPoint(aim.origin, view, left, top, size);
+    const ray = (bearing, lengthIn) => fieldPoint([aim.origin[0] + Math.cos(bearing) * lengthIn, aim.origin[1] + Math.sin(bearing) * lengthIn], view, left, top, size);
+    if (aim.goalBearing !== null) {
+      const [goalX, goalY] = ray(aim.goalBearing, aim.goalDistanceIn ?? view.span * 2);
+      ctx.strokeStyle = colors.goal; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(startX, startY); ctx.lineTo(goalX, goalY); ctx.stroke(); ctx.setLineDash([]);
+      if (aim.goalPoint) { ctx.fillStyle = colors.goal; ctx.beginPath(); ctx.arc(goalX, goalY, 4, 0, Math.PI * 2); ctx.fill(); }
+    }
+    const [endX, endY] = ray(aim.cameraBearing, aim.goalDistanceIn ?? view.span * 2);
+    ctx.strokeStyle = colors.turret; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(startX, startY); ctx.lineTo(endX, endY); ctx.stroke();
+  }
   // The view holds the robot's body; its heading arrow may reach past it, so it isn't clipped.
   ctx.restore(); ctx.save();
   if (offView) {
@@ -168,6 +203,7 @@ export function drawField() {
     const radius = Math.max(5, ROBOT_HALF_IN * size / view.span);
     ctx.translate(x, y); ctx.rotate(-pose[2]);
     drawRobot(ctx, radius, colors.lime);
+    if (aim) drawTurret(ctx, TURRET_AXIS_FORWARD_IN * size / view.span, radius, aim.angleDeg, colors.turret);
     // With overlays on, the open run's robot is A, matching the overlay bar.
     if (overlays.length) {
       ctx.rotate(pose[2]); ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center';
@@ -192,6 +228,17 @@ function drawRobot(ctx, radius, color) {
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(radius, 0); ctx.stroke();
   ctx.beginPath(); ctx.arc(0, 0, Math.max(2, radius * 0.12), 0, Math.PI * 2); ctx.fill();
   ctx.lineCap = 'butt';
+}
+
+// The turret on the robot marker (already at the pose, +x the front): a ring on its axis and a
+// barrel along its angle, CCW from the front.
+function drawTurret(ctx, axisForward, radius, angleDeg, color) {
+  ctx.save(); ctx.translate(axisForward, 0); ctx.rotate(-angleDeg * Math.PI / 180);
+  ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.globalAlpha = 0.35; ctx.beginPath(); ctx.arc(0, 0, radius * 0.45, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1; ctx.stroke();
+  ctx.lineWidth = Math.max(2, radius * 0.18); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(radius * 0.95, 0); ctx.stroke();
+  ctx.restore();
 }
 
 // A click on the field canvas in field inches, with a pick radius of about 12 px, or null when it

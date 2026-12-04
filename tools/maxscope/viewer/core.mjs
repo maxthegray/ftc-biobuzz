@@ -23,6 +23,22 @@ export function fieldPoint(pose, view, left, top, size) {
 // Half the side of the robot marker drawn on the field.
 export const ROBOT_HALF_IN = 8;
 
+// The pose series moved rigidly so its first valid pose lands on [start] ([x, y, heading rad]):
+// every pose turns about that first one by the heading change, then shifts with it. For a run
+// that began somewhere other than where the op-mode assumed. Returns [poses] when nothing moves.
+export function moveStart(poses, start) {
+  const first = poses.find(([, pose]) => Array.isArray(pose) && pose.slice(0, 3).every(finite))?.[1];
+  if (!first || !start.every(finite)) return poses;
+  const turn = start[2] - first[2], dx = start[0] - first[0], dy = start[1] - first[1];
+  if (turn === 0 && dx === 0 && dy === 0) return poses;
+  const cos = Math.cos(turn), sin = Math.sin(turn);
+  return poses.map(([time, pose]) => {
+    if (!Array.isArray(pose) || !pose.slice(0, 3).every(finite)) return [time, pose];
+    const x = pose[0] - first[0], y = pose[1] - first[1];
+    return [time, [start[0] + x * cos - y * sin, start[1] + x * sin + y * cos, pose[2] + turn, ...pose.slice(3)]];
+  });
+}
+
 // Square view over the field and the whole robot at every pose of the run, in whole field tiles.
 // The robot counts by its drawn body at its heading, so a robot half over a wall still shows in
 // full; overhanging by under `toleranceIn` doesn't add a tile. Each side grows by at most
@@ -74,6 +90,87 @@ export function ballSources(cameras = []) {
 // the robot's front. Logs don't carry the turret angle yet, so sight lines are only right while it faces forward.
 export const cameraMounts = {limelight: {heightIn: (92.614 + 246.2) / 25.4, pitchDownDeg: -40, forwardIn: (26 + 120) / 25.4, leftIn: 0, yawDeg: 0}};
 export const POLLEN_DIAMETER_IN = 2.8;
+// RobotConfig.Turret.AXIS_FORWARD_IN: the turret's rotation axis, forward of the robot's centre.
+export const TURRET_AXIS_FORWARD_IN = 26 / 25.4;
+
+// The turret's angle over the run, degrees CCW from the robot's front, from what the servos were
+// told: the first servo's position back through the logged calibration (TurretSubsystem
+// .writeHardware), then TurretSubsystem's servo model: each command takes effect servoLagMs
+// later and the turret turns toward it at maxTurretDegPerS.
+export function servoTurretAngles(playback) {
+  const positions = playback['Turret/servoPosition'] || [];
+  const config = (name, time) => sampleAt(playback[`Turret/config/${name}`], time);
+  const commands = [];
+  for (const [time, position] of positions) {
+    const forward = config('forwardPosition', time), perPosition = config('degPerPosition', time);
+    if ([position, forward, perPosition].every(finite)) commands.push([time, (position - forward) * perPosition]);
+  }
+  const angles = [];
+  let angle = null, previous = null;
+  for (const [time] of commands) {
+    const lagSec = (config('servoLagMs', time) ?? 0) / 1e3, rate = config('maxTurretDegPerS', time);
+    if (angle === null) angle = commands[0][1];
+    else {
+      const commanded = sampleAt(commands, previous - lagSec) ?? commands[0][1];
+      const step = finite(rate) ? rate * (time - previous) : Infinity;
+      angle += Math.max(-step, Math.min(step, commanded - angle));
+    }
+    previous = time;
+    angles.push([time, angle]);
+  }
+  return angles;
+}
+
+// The turret angle to draw: modelled from the servo commands where the log has them.
+const turretAngles = playback => playback['Turret/servoAngleDeg']?.length ? playback['Turret/servoAngleDeg'] : playback['Turret/angleDeg'];
+
+// The turret at [time] on the field: the logged angles are degrees CCW from the robot's front, so
+// each becomes a field bearing by adding the pose heading. angleDeg is where the camera points, by
+// servoTurretAngles (or the robot's own Turret/angleDeg in logs without servo positions); goalAngleDeg is where the goal is (NaN with no goal in view), and
+// goalDistanceIn places it while the camera sees the CELL opening's centre.
+export function turretAim(pose, playback, time) {
+  const angleDeg = sampleAt(turretAngles(playback), time);
+  if (!Array.isArray(pose) || !pose.slice(0, 3).every(finite) || !finite(angleDeg)) return null;
+  const [x, y, heading] = pose;
+  const origin = [x + Math.cos(heading) * TURRET_AXIS_FORWARD_IN, y + Math.sin(heading) * TURRET_AXIS_FORWARD_IN];
+  const bearing = deg => heading + deg * Math.PI / 180;
+  const finiteAt = name => { const value = sampleAt(playback[name], time); return finite(value) ? value : null; };
+  const targetDeg = finiteAt('Turret/targetDeg'), goalDeg = finiteAt('Turret/goalAngleDeg');
+  const goalBearing = goalDeg === null ? null : bearing(goalDeg);
+  const goalDistanceIn = goalDeg === null ? null : finiteAt('Turret/goalDistanceIn');
+  const goalPoint = goalDistanceIn === null ? null
+    : [origin[0] + Math.cos(goalBearing) * goalDistanceIn, origin[1] + Math.sin(goalBearing) * goalDistanceIn];
+  return {origin, angleDeg, cameraBearing: bearing(angleDeg), targetDeg, goalDeg, goalBearing, goalDistanceIn, goalPoint};
+}
+
+// RobotConfig.Turret: the Limelight lens ahead of the turret axis, and its pitch above horizontal.
+export const LIMELIGHT_FORWARD_OF_AXIS_IN = 120 / 25.4;
+export const LIMELIGHT_PITCH_UP_DEG = 40;
+
+// Every AprilTag in the Limelight frame shown at [time], on the field. The frame's image is
+// frameAgeMs old, so it is placed from the pose and turret angle at capture. A tag with a
+// Full 3D centre gets a point (CameraPoint.forwardOfTurretIn ahead of the axis, x to its right);
+// one without only a bearing, from its tx (positive right).
+export function tagSightings(playback, time) {
+  const ids = sampleAt(playback['Limelight/tags/id'], time);
+  if (!Array.isArray(ids) || !ids.length) return [];
+  const ageMs = sampleAt(playback['Limelight/frameAgeMs'], time);
+  const capture = time - (finite(ageMs) ? ageMs / 1e3 : 0);
+  const pose = sampleAt(playback.pose, capture), angleDeg = sampleAt(turretAngles(playback), capture);
+  if (!Array.isArray(pose) || !pose.slice(0, 3).every(finite) || !finite(angleDeg)) return [];
+  const [x, y, heading] = pose, yaw = heading + angleDeg * Math.PI / 180;
+  const origin = [x + Math.cos(heading) * TURRET_AXIS_FORWARD_IN, y + Math.sin(heading) * TURRET_AXIS_FORWARD_IN];
+  const pitch = LIMELIGHT_PITCH_UP_DEG * Math.PI / 180;
+  const column = name => sampleAt(playback[`Limelight/tags/${name}`], time) || [];
+  const tx = column('txDegrees'), cx = column('xInches'), cy = column('yInches'), cz = column('zInches');
+  return ids.map((id, i) => {
+    const bearing = yaw - (finite(tx[i]) ? tx[i] : 0) * Math.PI / 180;
+    if (![cx[i], cy[i], cz[i]].every(finite)) return {id, origin, bearing, point: null};
+    const forward = cz[i] * Math.cos(pitch) + cy[i] * Math.sin(pitch) + LIMELIGHT_FORWARD_OF_AXIS_IN, left = -cx[i];
+    const point = [origin[0] + Math.cos(yaw) * forward - Math.sin(yaw) * left, origin[1] + Math.sin(yaw) * forward + Math.cos(yaw) * left];
+    return {id, origin, bearing: Math.atan2(point[1] - origin[1], point[0] - origin[0]), point};
+  });
+}
 
 export function ballSighting(playback, time, cameras = [], maxAgeSec = 0.25) {
   const fresh = name => {

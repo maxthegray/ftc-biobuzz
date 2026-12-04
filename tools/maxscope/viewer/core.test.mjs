@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeCommandSpans, fieldPoint, fieldView, ballSighting, ballEstimate, cameraDetections, loggedCameraMount, cameraSources, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, posePasses, nextPass, followWindow} from './core.mjs';
+import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, ballSighting, ballEstimate, cameraDetections, loggedCameraMount, cameraSources, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, posePasses, nextPass, followWindow} from './core.mjs';
 
 test('Pedro field corners retain their axes with only screen Y inverted', () => {
   const view = {minX: 0, minY: 0, span: 141.5};
@@ -216,6 +216,71 @@ test('ball estimate projects the camera ray onto the ball-centre plane', () => {
   assert.equal(ballEstimate([0, 0, 0], {txDeg: 0, tyDeg: 10}, mount).distanceIn, null);
   const noRange = ballEstimate([0, 0, 1], {txDeg: 45, tyDeg: null}, mount);
   assert.ok(Math.abs(noRange.bearing - (1 - Math.PI / 4)) < 1e-12 && noRange.point === null);
+});
+
+test('moving the start pose carries the whole path rigidly with it', () => {
+  const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
+  const poses = [[0, [10, 10, 0]], [1, [20, 10, 0]], [2, [20, 20, Math.PI / 2, 7]]];
+  const moved = moveStart(poses, [50, 60, Math.PI / 2]);
+  assert.ok(close(moved[0][1], [50, 60, Math.PI / 2]));
+  assert.ok(close(moved[1][1], [50, 70, Math.PI / 2]), 'forward stays forward');
+  assert.ok(close(moved[2][1], [40, 70, Math.PI, 7]), 'turns and extra fields carry over');
+  assert.equal(moved[1][0], 1);
+  assert.equal(moveStart(poses, [10, 10, 0]), poses);
+  assert.deepEqual(moveStart([], [1, 2, 3]), []);
+});
+
+test('turret angle follows the commanded servo position through the servo lag and slew', () => {
+  const position = deg => 0.4 + deg / 600;
+  const playback = {
+    'Turret/servoPosition': Array.from({length: 51}, (_, i) => [i * 0.01, position(i < 10 ? 0 : 90)]),
+    'Turret/config/forwardPosition': [[0, 0.4]], 'Turret/config/degPerPosition': [[0, 600]],
+    'Turret/config/servoLagMs': [[0, 100]], 'Turret/config/maxTurretDegPerS': [[0, 450]],
+  };
+  const angles = servoTurretAngles(playback), at = t => sampleAt(angles, t + 1e-9);
+  const close = (a, b) => Math.abs(a - b) < 1e-6;
+  assert.ok(close(at(0.19), 0), 'still before the lag has passed');
+  assert.ok(close(at(0.25), 450 * 0.05), 'turning at the slew rate');
+  assert.ok(close(at(0.5), 90), 'arrived');
+  assert.deepEqual(servoTurretAngles({}), []);
+});
+
+test('turret aim turns the logged robot-relative angles into field bearings from the turret axis', () => {
+  const playback = {'Turret/angleDeg': [[1, 30]], 'Turret/targetDeg': [[1, 35]],
+    'Turret/goalAngleDeg': [[1, NaN], [2, 90]], 'Turret/goalDistanceIn': [[1, NaN], [2, 50]]};
+  const close = (a, b) => Math.abs(a - b) < 1e-9;
+  const aim = turretAim([10, 20, Math.PI / 2], playback, 1.5);
+  assert.ok(close(aim.origin[0], 10) && close(aim.origin[1], 20 + TURRET_AXIS_FORWARD_IN));
+  assert.ok(close(aim.cameraBearing, Math.PI / 2 + Math.PI / 6));
+  assert.equal(aim.targetDeg, 35);
+  assert.equal(aim.goalBearing, null);
+  assert.equal(aim.goalPoint, null);
+  const locked = turretAim([0, 0, 0], playback, 2);
+  assert.ok(close(locked.goalBearing, Math.PI / 2));
+  assert.ok(close(locked.goalPoint[0], TURRET_AXIS_FORWARD_IN) && close(locked.goalPoint[1], 50));
+  assert.equal(turretAim([0, 0, 0], {}, 1), null);
+  assert.equal(turretAim([0, NaN, 0], playback, 1), null);
+});
+
+test('tags are placed from where the robot and turret were when the image was taken', () => {
+  const close = (a, b) => Math.abs(a - b) < 1e-9;
+  const pitch = LIMELIGHT_PITCH_UP_DEG * Math.PI / 180;
+  const playback = {
+    pose: [[0.9, [0, 0, 0]], [1, [5, 0, 0]]], 'Turret/angleDeg': [[0.9, 90], [1, 0]],
+    'Limelight/frameAgeMs': [[1, 100]],
+    'Limelight/tags/id': [[1, [40, 41]]], 'Limelight/tags/txDegrees': [[1, [0, 10]]],
+    'Limelight/tags/xInches': [[1, [0, NaN]]], 'Limelight/tags/yInches': [[1, [0, NaN]]], 'Limelight/tags/zInches': [[1, [30, NaN]]],
+  };
+  const [placed, direction] = tagSightings(playback, 1);
+  const ahead = 30 * Math.cos(pitch) + LIMELIGHT_FORWARD_OF_AXIS_IN;
+  assert.equal(placed.id, 40);
+  assert.ok(close(placed.origin[0], TURRET_AXIS_FORWARD_IN) && close(placed.origin[1], 0));
+  assert.ok(close(placed.point[0], TURRET_AXIS_FORWARD_IN) && close(placed.point[1], ahead));
+  assert.equal(direction.id, 41);
+  assert.equal(direction.point, null);
+  assert.ok(close(direction.bearing, Math.PI / 2 - 10 * Math.PI / 180));
+  assert.deepEqual(tagSightings({...playback, 'Limelight/tags/id': [[1, []]]}, 1), []);
+  assert.deepEqual(tagSightings({}, 1), []);
 });
 
 test('USB camera vertical angles are flipped to positive up', () => {

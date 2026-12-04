@@ -58,6 +58,9 @@
   --robot-line: #111416;
   --robot-arrow:#2f6fe4;
   --ball: #e07020;
+  --turret: #0f8f7e;
+  --goal: #c2185b;
+  --tag: #6a5acd;
   --overlay-0: #7a3fd6;
   --alliance-red: #d63a3a;
   --alliance-blue: #2f5fd6;
@@ -152,6 +155,9 @@
   --robot-line: #0e1011;
   --robot-arrow:#4d8dff;
   --ball: #ff8f3a;
+  --turret: #2fd3b8;
+  --goal: #ff6fa8;
+  --tag: #a99bff;
   --overlay-0: #c08cff;
   --alliance-red: #ff5a5a;
   --alliance-blue: #4f86ff;
@@ -647,8 +653,31 @@ canvas {
   font-family: ui-monospace,monospace;
 }
 
+.turret-status {
+  top: 34px;
+}
+
 .field-status:empty {
   display: none;
+}
+
+.start-pose {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 16px 0;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.start-pose input {
+  width: 56px;
+  font: 11px ui-monospace, monospace;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 5px;
 }
 
 .pose-readouts {

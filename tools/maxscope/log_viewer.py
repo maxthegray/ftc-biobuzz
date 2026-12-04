@@ -33,7 +33,12 @@ PLAYBACK_CHANNELS = ("pose", "driveMode", "gamepad1/axes", "gamepad1/buttons",
                      "gamepad2/axes", "gamepad2/buttons", "commands/active", "commands/running",
                      "BallAssist/tx", "BallAssist/ty", "BallAssist/targetTy",
                      "Limelight/target/visible", "Limelight/target/txDegrees", "Limelight/target/tyDegrees",
-                     "Hive/RED/state", "Hive/BLUE/state")
+                     "Hive/RED/state", "Hive/BLUE/state",
+                     "Turret/angleDeg", "Turret/targetDeg", "Turret/goalAngleDeg", "Turret/goalDistanceIn",
+                     "Turret/servoPosition", "Turret/config/forwardPosition", "Turret/config/degPerPosition",
+                     "Turret/config/servoLagMs", "Turret/config/maxTurretDegPerS",
+                     "Limelight/frameAgeMs", "Limelight/tags/id", "Limelight/tags/txDegrees",
+                     "Limelight/tags/xInches", "Limelight/tags/yInches", "Limelight/tags/zInches")
 
 # Any camera subsystem's detections, whatever it is called: <Subsystem>/<one of these>.
 CAMERA_CHANNEL_SUFFIXES = tuple(

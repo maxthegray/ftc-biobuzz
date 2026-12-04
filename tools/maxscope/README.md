@@ -140,6 +140,25 @@ reduced trail; the coordinate readout always uses the full pose series.
   from every camera with a logged mount are outlined in range. Farther, or with no ty or mount, the ray
   is dashed and direction-only: past that range, one degree of ty moves the
   estimate by feet. Angles more than 250 ms old are hidden.
+- **Turret** (shown when the log has turret channels) draws the turret on the
+  robot and a solid ray from its axis (26 mm ahead of the robot's centre)
+  where the camera points. The angle comes from what the servos were told:
+  `Turret/servoPosition` back through the logged `forwardPosition` and
+  `degPerPosition`, then the robot's servo model (the logged `servoLagMs`
+  delay, then `maxTurretDegPerS`). Logs without servo positions use
+  `Turret/angleDeg`. While the camera sees the goal, a
+  dashed line runs to it along `Turret/goalAngleDeg`, ending in a dot at
+  `Turret/goalDistanceIn` when that is known; the corner readout gives both
+  angles (degrees CCW from the robot's front) and the distance. Every
+  AprilTag in the Limelight frame is drawn too, from where the robot and
+  turret were when the image was taken (`Limelight/frameAgeMs` earlier): a
+  labelled square where the Full 3D solve placed it, or a dotted ray along its
+  `tx` without one. Tags off the camera ray mean the turret is off target.
+- **Start** under the field shows where the run's pose began. When the robot
+  started somewhere other than where the op-mode assumed (Turret Test assumes
+  the field's centre facing +X), type the real start X, Y and heading: the
+  whole path, the turret and the tags move rigidly with it. Reset puts back
+  the logged pose. Only the open run moves; nothing is saved.
 - **Camera** is a view of the camera frame itself: every candidate blob the
   detector published, at its pixel position and radius. The selected blob is
   filled and labelled with its angles, accepted blobs are outlined, and

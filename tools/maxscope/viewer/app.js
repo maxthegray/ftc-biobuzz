@@ -1,4 +1,4 @@
-import {finite, indexAt, sampleAt, activeCommandSpans, fieldView, ballSources, cameraSources, channelOptions, channelTree, discreteOptions, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, minutes, posePasses, nextPass} from './core.mjs';
+import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, ballSources, cameraSources, channelOptions, channelTree, discreteOptions, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, minutes, posePasses, nextPass} from './core.mjs';
 import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, refreshColors, runLabel, runDay, runClock, runDate} from './ui.js';
 import {createOverlays, shownOverlays, MAX_OVERLAYS} from './overlays.js';
 import {createCharts} from './charts.js';
@@ -128,12 +128,17 @@ async function openRun(id) {
     state.problemFilter = null;
 
     state.eventSeries = state.events.map(event => [event.tSec, event]);
-    const poses = run.playback.pose || [];
-    state.trail = downsample(poses);
+    run.loggedPose ??= run.playback.pose || [];
+    run.playback.pose = run.loggedPose;
+    showStart(firstPose(run.loggedPose));
+    $('start-reset').hidden = true;
+    state.trail = downsample(run.loggedPose);
+    run.playback['Turret/servoAngleDeg'] = servoTurretAngles(run.playback);
     overlays.reopen();
     updateFieldView();
     state.cameras = cameraSources(run.channels);
     $('field-ball-option').hidden = !ballSources(state.cameras).some(source => run.playback[source.tx]?.length);
+    $('field-turret-option').hidden = !run.playback['Turret/servoAngleDeg'].length && !run.playback['Turret/angleDeg']?.length;
     for (const view of state.cameraViews) fillCameraSources(view);
     $('run-title').textContent = runLabel(run.name);
     $('run-file').textContent = run.name;
@@ -158,11 +163,11 @@ async function openRun(id) {
     renderCharts();
     renderLibrary();
     // Op-mode start, or the first pose after it: the start event lands a loop before any sample.
-    seek(Math.max(state.match?.start ?? 0, poses[0]?.[0] ?? 0));
+    seek(Math.max(state.match?.start ?? 0, run.loggedPose[0]?.[0] ?? 0));
     const warnings = [];
     if (run.report.truncated) warnings.push('This log has an incomplete ending. All complete records before it are available.');
     if (run.report.empty) warnings.push('This file contains no supported sample data. Choose another run.');
-    if (!poses.length) warnings.push('No native pose channel was recorded; field playback is unavailable.');
+    if (!run.loggedPose.length) warnings.push('No native pose channel was recorded; field playback is unavailable.');
     if (run.report.commandHistoryLostRecords) warnings.push(`${run.report.commandHistoryLostRecords} command records were lost.`);
     notice(warnings.join(' '));
     if (state.layout?.layers) {
@@ -319,6 +324,26 @@ function downsample(poses) {
   return poses.filter((point, i) => i % stride === 0 || i === poses.length - 1);
 }
 
+// The start pose inputs: they show where the run began and, when changed, move the whole path.
+const firstPose = poses => poses.find(([, pose]) => Array.isArray(pose) && pose.slice(0, 3).every(finite))?.[1];
+function showStart(pose) {
+  $('start-x').value = pose ? pose[0].toFixed(1) : '';
+  $('start-y').value = pose ? pose[1].toFixed(1) : '';
+  $('start-h').value = pose ? (pose[2] * 180 / Math.PI).toFixed(1) : '';
+}
+function applyStart() {
+  const run = state.run;
+  if (!firstPose(run?.loggedPose || [])) return;
+  const start = [Number($('start-x').value), Number($('start-y').value), Number($('start-h').value) * Math.PI / 180];
+  run.playback.pose = moveStart(run.loggedPose, start);
+  $('start-reset').hidden = run.playback.pose === run.loggedPose;
+  state.trail = downsample(run.playback.pose);
+  updateFieldView();
+  drawField();
+}
+for (const id of ['start-x', 'start-y', 'start-h']) $(id).onchange = applyStart;
+$('start-reset').onclick = () => { showStart(firstPose(state.run?.loggedPose || [])); applyStart(); };
+
 function updateFieldView() {
   const poses = [...(state.run.playback.pose || []), ...state.overlays.flatMap(overlay => overlay.run?.playback.pose || [])];
   state.fieldView = fieldView(poses, state.run.fieldLengthIn);
@@ -469,6 +494,7 @@ $('scrub').oninput = () => { stop(); seek(Number($('scrub').value)); };
 $('event-filter').onchange = () => { renderEvents(); updateDetails(); };
 $('field-commands-toggle').onchange = () => { saveLayout(); if (state.run) updateDetails(); };
 $('field-ball-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
+$('field-turret-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
 $('field-elements-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
 // The experimental 3D page lives in its own tab: it opens on this run and time, then follows
 // every seek through the 'maxscope' channel. Nothing else here knows it exists.
