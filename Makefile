@@ -57,6 +57,10 @@ scrcpy: ## Mirror the Control Hub's screen
 	@$(HUB)
 	scrcpy
 
+limelight: ## Show the Limelight's live video at http://127.0.0.1:5800 (through adb)
+	@$(HUB)
+	python3 tools/limelight-view.py
+
 ## --- Flight logs ---------------------------------------------------------
 
 pull-logs: ## Pull the newest N logs into ./robot-logs (`make pull-logs 5`; default all 30)
@@ -65,4 +69,4 @@ pull-logs: ## Pull the newest N logs into ./robot-logs (`make pull-logs 5`; defa
 viewer: ## Open MaxScope at http://127.0.0.1:8008 to browse and summarize logs
 	python3 tools/maxscope/log_viewer.py
 
-.PHONY: help build test deploy install hot connect scrcpy pull-logs viewer
+.PHONY: help build test deploy install hot connect scrcpy limelight pull-logs viewer
