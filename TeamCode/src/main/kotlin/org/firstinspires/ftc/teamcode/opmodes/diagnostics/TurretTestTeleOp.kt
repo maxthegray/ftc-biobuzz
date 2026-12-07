@@ -117,7 +117,11 @@ class TurretTestTeleOp : TeleOpBase() {
                 put("encoder raw deg", turret.encoderRawDeg, decimals = 1)
                 put("forwardPosition", TurretConfig.forwardPosition, decimals = 4)
             } else {
-                put("error deg", turret.aimErrorDeg, decimals = 1)
+                when {
+                    !limelight.connected -> put("error deg", "Limelight disconnected")
+                    turret.aimErrorDeg.isNaN() -> put("error deg", "no goal in view")
+                    else -> put("error deg", turret.aimErrorDeg, decimals = 1)
+                }
                 put("lead deg", turret.leadDeg, decimals = 1)
             }
         }
