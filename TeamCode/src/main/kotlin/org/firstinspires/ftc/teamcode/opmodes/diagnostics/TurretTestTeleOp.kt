@@ -15,6 +15,7 @@ import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
 import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.opmodes.TeleOpBase
+import org.firstinspires.ftc.teamcode.subsystems.AimMode
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretConfig
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
@@ -45,6 +46,9 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Then check 90° and fix [TurretConfig.degPerPosition] (negative if dpad left
  * turns it clockwise); at 90° `measured deg` must read about +90, else flip
  * [TurretConfig.encoderReversed]. Copy the values into [TurretConfig].
+ *
+ * The screen shows the calibration numbers, or error and lead while tracking.
+ * Everything else is in the log under `Turret/` and `Limelight/`.
  */
 @TeleOp(name = "Turret Test", group = "Diagnostics")
 class TurretTestTeleOp : TeleOpBase() {
@@ -108,27 +112,18 @@ class TurretTestTeleOp : TeleOpBase() {
         aimDeg = aimDeg.coerceIn(turret.reachDeg())
 
         telemetryBag.section("Turret") {
-            put("status", turret.health())
-            put("aim", turret.aimMode.name)
             put("target deg", turret.targetDeg, decimals = 1)
-            put("lead deg", turret.leadDeg, decimals = 1)
-            put("angle deg", turret.angleDeg, decimals = 1)
-            put("measured deg", turret.measuredDeg, decimals = 2)
-            put("trim deg", turret.trimDeg, decimals = 2)
-            put("encoder raw deg (Touchpad)", turret.encoderRawDeg, decimals = 1)
-            put("encoderReversed", TurretConfig.encoderReversed)
-            put("encoderFault", turret.encoderFault)
-            put("servos powered", if (turret.soloServo == -1) "all" else RobotConfig.Turret.SERVOS[turret.soloServo])
-            put("goal deg", turret.goalAngleDeg, decimals = 1)
-            put("error deg", turret.aimErrorDeg, decimals = 2)
-            put("tx", turret.goalTxDeg, decimals = 2)
-            put("onTarget", turret.onTarget)
-            put("frame age ms", limelight.frameAgeMs, decimals = 0)
-            put("servo position", turret.servoPosition, decimals = 4)
-            put("forwardPosition (Touchpad, L1/R1)", TurretConfig.forwardPosition, decimals = 4)
-            put("secondServoTrim (Triangle/Circle)", TurretConfig.secondServoTrim, decimals = 4)
-            put("degPerPosition", TurretConfig.degPerPosition, decimals = 1)
-            robot.hubPower.readings.forEach { put("${it.label} amps", it.amps, decimals = 2) }
+            put("measured deg", turret.measuredDeg, decimals = 1)
+            put("trim deg", turret.trimDeg, decimals = 1)
+            if (turret.aimMode == AimMode.NONE) {
+                put("encoder raw deg", turret.encoderRawDeg, decimals = 1)
+                put("forwardPosition", TurretConfig.forwardPosition, decimals = 4)
+                put("secondServoTrim", TurretConfig.secondServoTrim, decimals = 4)
+                robot.hubPower.readings.firstOrNull()?.let { put("${it.label} amps", it.amps, decimals = 2) }
+            } else {
+                put("error deg", turret.aimErrorDeg, decimals = 1)
+                put("lead deg", turret.leadDeg, decimals = 1)
+            }
         }
     }
 

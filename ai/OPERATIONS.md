@@ -181,7 +181,9 @@ The turret servos are goBILDA 5-turn servos in **positional** mode (goBILDA
 Servo Programmer), geared 2.75:1; in the configuration they are **Servo**,
 not Continuous Rotation Servo. The Diagnostics OpMode **Turret Test** drives
 normally on gamepad1; the operator (gamepad2) runs the turret. Calibration is
-in `TurretConfig` (Panels); copy the final values into the code.
+in `TurretConfig` (Panels); copy the final values into the code. The Driver
+Station shows the calibration numbers, or `error deg` and `lead deg` while
+tracking; the rest is in the log (`Turret/`, `Limelight/`).
 
 0. **Encoder:** hold **dpad left** through more than 115° of turret (one
    encoder turn): `encoder raw deg` must sweep 0–360 smoothly and wrap
@@ -208,8 +210,8 @@ in `TurretConfig` (Panels); copy the final values into the code.
    `cameraDeadbandDeg` (it only applies while the goal is still).
 5. **Tracking:** press **Cross** facing a tag (a real HIVE or a printed one:
    36h11, ID 38–45: Turret Test tracks BLUE only). `error deg` should settle under `onTargetDeg`. Then turn
-   the robot slowly, then faster: the turret should stay on the goal; `goal
-   deg` moves with the turn. **Square** stops.
+   the robot slowly, then faster: the turret should stay on the goal.
+   **Square** stops.
    **Lead:** turn steadily at 30–60°/s each way (under the `maxLeadDeg` cap) and
    watch `error deg`: goal still ahead of the turret (`error deg` has the sign
    of `lead deg`): raise `leadMs` by 20; turret ahead of the goal (opposite
