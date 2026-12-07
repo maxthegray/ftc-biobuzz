@@ -19,6 +19,7 @@ import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem.TeleopInput
 import org.firstinspires.ftc.teamcode.subsystems.PedroDriveFixture
+import org.firstinspires.ftc.teamcode.core.sim.fakeBattery
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -76,12 +77,12 @@ class FlightRecorderDriveIntegrationTest {
                 "IntegrationTest",
                 driver = { driver },
                 operator = { null },
-                batteryVoltage = { 12.6 },
                 directory = logDir,
             )
             drive.defaultCommand = teleop
             registerMore(robot)
             robot.init()
+            robot.hubPower = fakeBattery(12.6, hardware.clock)
             robot.initTick()
             robot.start()
         }
@@ -344,7 +345,7 @@ class FlightRecorderDriveIntegrationTest {
                 setLastModified(1_000_000L + i * 1_000L)
             }
         }
-        val recorder = FlightRecorder.open("New", { null }, { null }, { null }, directory = logDir)
+        val recorder = FlightRecorder.open("New", { null }, { null }, directory = logDir)
         recorder!!.close()
         val names = logDir.listFiles { f -> f.extension == "wpilog" }!!.map { it.name }
         assertEquals(30, names.size)

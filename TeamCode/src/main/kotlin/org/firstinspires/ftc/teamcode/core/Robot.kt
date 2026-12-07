@@ -108,14 +108,12 @@ class Robot(
         opModeClassName: String,
         driver: () -> GamepadEx?,
         operator: () -> GamepadEx?,
-        batteryVoltage: () -> Double?,
         directory: java.io.File = java.io.File("/sdcard/FIRST/logs"),
     ) {
         flightRecorder = FlightRecorder.open(
             opModeClassName,
             driver,
             operator,
-            batteryVoltage,
             clock = clock,
             directory = directory,
         )

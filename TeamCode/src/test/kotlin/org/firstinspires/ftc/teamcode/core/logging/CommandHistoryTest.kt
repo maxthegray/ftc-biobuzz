@@ -54,7 +54,7 @@ class CommandHistoryTest {
         logDir = File.createTempFile("command-history", "").also { it.delete(); it.mkdirs() }
         robot = Robot(HardwareMap(null, null), clock)
         robot.register(arm)
-        robot.enableFlightRecorder("History", { null }, { null }, { null }, directory = logDir)
+        robot.enableFlightRecorder("History", { null }, { null }, directory = logDir)
         robot.init()
         robot.start()
     }
@@ -428,7 +428,7 @@ class CommandHistoryTest {
             }
             override fun stop() { stopped = true }
         })
-        fresh.enableFlightRecorder("Flaky", { null }, { null }, { null }, directory = logDir)
+        fresh.enableFlightRecorder("Flaky", { null }, { null }, directory = logDir)
         fresh.init()
         fresh.start()
         var executions = 0

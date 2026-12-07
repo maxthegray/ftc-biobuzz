@@ -50,7 +50,7 @@ class CommandFaultContractTest {
     @Before
     fun setUp() {
         logDir = File.createTempFile("fault-contract", "").also { it.delete(); it.mkdirs() }
-        robot.enableFlightRecorder("FaultContract", { null }, { null }, { 12.5 }, directory = logDir)
+        robot.enableFlightRecorder("FaultContract", { null }, { null }, directory = logDir)
         drive.defaultCommand = drive.teleopCommand { TeleopInput(1.0, 0.0, 0.0) }
         robot.init()
         robot.initTick()

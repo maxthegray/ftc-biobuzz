@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap
 import java.io.File
 import org.firstinspires.ftc.teamcode.core.Robot
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
+import org.firstinspires.ftc.teamcode.core.sim.fakeBattery
 import org.firstinspires.ftc.teamcode.core.sim.FakeClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,6 +24,7 @@ class FlightRecorderRateTest {
         try {
             val clock = FakeClock()
             val robot = Robot(HardwareMap(null, null), clock)
+            robot.hubPower = fakeBattery(12.5, clock)
             var subsystemLogCalls = 0
             robot.register(object : SubsystemBase("Test") {
                 override fun logState(log: StateLog) {
@@ -35,7 +37,6 @@ class FlightRecorderRateTest {
                 "RateTest",
                 driver = { null },
                 operator = { null },
-                batteryVoltage = { 12.5 },
                 directory = logDir,
             )
 
@@ -86,7 +87,7 @@ class FlightRecorderRateTest {
         try {
             val clock = FakeClock()
             val robot = Robot(HardwareMap(null, null), clock)
-            robot.enableFlightRecorder("EventTest", { null }, { null }, { null }, directory = logDir)
+            robot.enableFlightRecorder("EventTest", { null }, { null }, directory = logDir)
             clock.advanceMs(5.0)
             robot.recordEvent("first")
             robot.recordEvent("second")

@@ -28,7 +28,6 @@ class FlightRecorder private constructor(
     private val writer: WpiLogWriter,
     private val gamepad1: () -> GamepadEx?,
     private val gamepad2: () -> GamepadEx?,
-    private val batteryVoltage: () -> Double?,
     private val clock: Clock,
 ) : AutoCloseable {
     private val startNs = clock.nanos()
@@ -207,9 +206,8 @@ class FlightRecorder private constructor(
                 )
             }
             resetTimingWindow()
-            batteryVoltage()?.takeIf { it.isFinite() }?.let {
-                writer.appendDouble(battery, it, ts)
-            }
+            val volts = robot.hubPower.batteryVolts
+            if (volts.isFinite()) writer.appendDouble(battery, volts, ts)
             for (reading in robot.hubPower.readings) {
                 if (!reading.unlogged) continue
                 reading.unlogged = false
@@ -389,7 +387,6 @@ class FlightRecorder private constructor(
             opModeClassName: String,
             gamepad1: () -> GamepadEx?,
             gamepad2: () -> GamepadEx?,
-            batteryVoltage: () -> Double?,
             clock: Clock = Clock.SYSTEM,
             directory: File = File("/sdcard/FIRST/logs"),
         ): FlightRecorder? = try {
@@ -401,7 +398,6 @@ class FlightRecorder private constructor(
                 WpiLogWriter(BufferedOutputStream(FileOutputStream(file)), "ftc-biobuzz"),
                 gamepad1,
                 gamepad2,
-                batteryVoltage,
                 clock,
             ).also { it.event("init $opModeClassName") }
         } catch (t: Throwable) {

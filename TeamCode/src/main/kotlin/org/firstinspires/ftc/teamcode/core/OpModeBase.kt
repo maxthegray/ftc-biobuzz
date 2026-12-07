@@ -66,7 +66,6 @@ abstract class OpModeBase : LinearOpMode() {
     /** Set false to suppress the live robot/path drawing on the Panels field view. */
     protected open val publishFieldView: Boolean get() = true
 
-    private var cachedVoltage = Double.NaN
     private val fieldView = FieldView()
     private var fieldViewDrive: MecanumDriveSubsystem? = null
     private var telemetryFailures = 0
@@ -101,15 +100,10 @@ abstract class OpModeBase : LinearOpMode() {
         }
     }
 
-    /** Battery voltage: the Control Hub's input voltage, which [Robot.hubPower] reads anyway. */
-    private fun refreshVoltage() {
-        val hubVolts = robot.hubPower.batteryVolts
-        if (hubVolts.isFinite()) cachedVoltage = hubVolts
-    }
-
     private fun publishHealth(includeInitOnly: Boolean) {
+        val volts = robot.hubPower.batteryVolts
         telemetryBag.section("Health") {
-            if (!cachedVoltage.isNaN()) put("battery V", cachedVoltage, decimals = 2)
+            if (!volts.isNaN()) put("battery V", volts, decimals = 2)
             if (robot.commandFaultCount > 0) {
                 val last = robot.lastCommandFault
                 put("command faults", "${robot.commandFaultCount} (last: ${last?.javaClass?.simpleName}: ${last?.message})")
@@ -122,7 +116,7 @@ abstract class OpModeBase : LinearOpMode() {
                 val health = subsystem.health()
                 if (health != null) put(subsystem.name, health)
             }
-            if (includeInitOnly && !cachedVoltage.isNaN() && cachedVoltage < LOW_BATTERY_WARN_VOLTS) {
+            if (includeInitOnly && volts < LOW_BATTERY_WARN_VOLTS) {
                 put("battery WARNING", "LOW — swap before the match")
             }
         }
@@ -139,7 +133,6 @@ abstract class OpModeBase : LinearOpMode() {
             javaClass.simpleName,
             driver = { driver },
             operator = { operator },
-            batteryVoltage = { if (cachedVoltage.isNaN()) null else cachedVoltage },
         )
 
         try {
@@ -158,7 +151,6 @@ abstract class OpModeBase : LinearOpMode() {
                 operator.update(pollTriggers = false)
                 onInitLoop()
                 safeTelemetry {
-                    refreshVoltage()
                     publishHealth(includeInitOnly = true)
                     if (publishFieldView) fieldView.draw(fieldViewDrive)
                     telemetryBag.flush()
@@ -193,7 +185,6 @@ abstract class OpModeBase : LinearOpMode() {
                     },
                     control = { onLoop() },
                     telemetry = {
-                        refreshVoltage()
                         publishLoopTiming()
                         publishHealth(includeInitOnly = false)
                         if (publishFieldView) fieldView.draw(fieldViewDrive)

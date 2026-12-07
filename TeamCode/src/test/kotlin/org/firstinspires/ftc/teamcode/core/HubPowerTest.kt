@@ -88,7 +88,7 @@ class HubPowerTest {
             val robot = Robot(HardwareMap(null, null), clock)
             val control = FakeHub("control", 5.0, 12.6)
             robot.hubPower = HubPower(listOf(control), clock)
-            robot.enableFlightRecorder("HubTest", { null }, { null }, { null }, directory = logDir)
+            robot.enableFlightRecorder("HubTest", { null }, { null }, directory = logDir)
 
             robot.initTick()
             clock.advanceMs(10.0)

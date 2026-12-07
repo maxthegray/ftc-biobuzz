@@ -63,7 +63,6 @@ class FlightRecorderFaultTest {
             "TeleOp",
             driver = { null },
             operator = { null },
-            batteryVoltage = { 12.5 },
             directory = logDir,
         )
 
@@ -89,9 +88,8 @@ class FlightRecorderFaultTest {
         val robot = Robot(HardwareMap(null, null), FakeClock())
         robot.enableFlightRecorder(
             "TeleOp",
-            driver = { null },
+            driver = { error("gamepad supplier failed") },
             operator = { null },
-            batteryVoltage = { error("voltage supplier failed") },
             directory = logDir,
         )
 
@@ -112,7 +110,6 @@ class FlightRecorderFaultTest {
                 name,
                 gamepad1 = { null },
                 gamepad2 = { null },
-                batteryVoltage = { null },
                 directory = logDir,
             ),
         )

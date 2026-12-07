@@ -27,7 +27,6 @@ class FlightRecorderFieldPoseTest {
             "FieldPoseTest",
             driver = { null },
             operator = { null },
-            batteryVoltage = { 12.5 },
             directory = logDir,
         )
 
@@ -76,7 +75,6 @@ class FlightRecorderFieldPoseTest {
             "FieldPoseSizeTest",
             driver = { null },
             operator = { null },
-            batteryVoltage = { null },
             directory = logDir,
         )
 
