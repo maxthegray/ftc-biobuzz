@@ -174,7 +174,7 @@ class TurretSubsystem(
 
     /**
      * Reads the encoder. It turns [RobotConfig.Turret.ENCODER_TURNS_PER_TURRET_TURN]
-     * times per turret turn, so one reading fits every 114.6° of turret: the
+     * times per turret turn, so one reading fits every 122.7° of turret: the
      * measured angle follows on from the last one, and whenever the turret has
      * held still for [STILL_NS] it takes the fit nearest [targetDeg] (the servos
      * hold within a few degrees of it), so it is right after power-up too.

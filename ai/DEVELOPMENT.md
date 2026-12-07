@@ -296,9 +296,9 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   `secondServoTrim` on the second servo so the two agree instead of fighting
   (calibrate all three in Turret Test).
 - **Encoder** (`RobotConfig.Turret.ENCODER`, an ELC Encoder V2 on an analog
-  port, its 56-tooth gear on the turret's 176-tooth gear): `periodic()` turns
+  port, its 60-tooth gear on the turret's 176-tooth gear): `periodic()` turns
   the voltage into `measuredDeg` with `encoderForwardDeg` / `encoderReversed`
-  (Turret Test). One reading fits every 114.6° of turret, so the angle
+  (Turret Test). One reading fits every 122.7° of turret, so the angle
   follows on from the last one, and once the turret has held still 250 ms it
   takes the fit nearest `targetDeg` (no homing; right after power-up too).
   `writeHardware()` adds `trimDeg` to the servo command: while still and

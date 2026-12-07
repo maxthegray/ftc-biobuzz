@@ -87,7 +87,7 @@ class TurretEncoderTest {
         physicalDeg = 120.0
         Scheduler.schedule(turret.aim { 0.0 })
         tick()
-        // One encoder reading fits every 114.6° of turret: next to 0° it reads as 5.4°.
+        // One encoder reading fits every 122.7° of turret: next to 0° it reads as -2.7°.
         assertEquals(120.0 - 360.0 / ratio, turret.measuredDeg, 1e-6)
         Scheduler.schedule(turret.aim { 118.0 })
         repeat(15) { tick() }

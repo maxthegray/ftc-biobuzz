@@ -400,7 +400,7 @@ implements the fault policy in lifecycle rule 5.
   The full HIVE estimator is at git tag `vision-full`.
 - **The turret is positional servos with an absolute encoder.** It commands
   an angle; the servos hold it. The ELC Encoder V2's analog output (geared
-  176:56, so one reading fits every 114.6° of turret) gives `measuredDeg`; a
+  176:60, so one reading fits every 122.7° of turret) gives `measuredDeg`; a
   still turret takes the reading nearest its target, so there is no homing
   or zero to carry between op-modes. A slow, limited trim closes the measured
   error. A camera frame is applied to where the turret (measured) and robot
