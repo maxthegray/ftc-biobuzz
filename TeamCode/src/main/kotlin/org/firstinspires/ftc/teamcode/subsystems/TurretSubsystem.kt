@@ -70,6 +70,7 @@ class TurretSubsystem(
     /** Where the aim is, without the lead: the camera and the robot's turn move this, never [targetDeg]. */
     private var aimDeg = 0.0
     private var lastLoopNs: Long? = null
+    /** Adds up the robot's real turns, so a [headingReset] doesn't change it; [lastRawHeadingRad] is the odometry's own. */
     private var headingDeg = 0.0
     private var lastRawHeadingRad = Double.NaN
     private var frameCaptureNs = 0L
@@ -337,6 +338,15 @@ class TurretSubsystem(
             }.requiring(this).setEnd { makeSafe() },
         )
 
+    /**
+     * The odometry heading was just set [jumpRad] higher (CCW) without the
+     * robot turning. Call it along with the reset, so [track] doesn't take the
+     * jump for a turn.
+     */
+    fun headingReset(jumpRad: Double) {
+        if (jumpRad.isFinite()) lastRawHeadingRad += jumpRad
+    }
+
     /** Drops [trimDeg], for Turret Test once the calibration takes it in. */
     fun clearTrim() {
         trimDeg = 0.0
@@ -393,8 +403,8 @@ class TurretSubsystem(
         if (field == null || !TurretConfig.leadEnabled || aimMode == AimMode.MANUAL) return 0.0
         if (!field.vx.isFinite() || !field.vy.isFinite() || !field.omega.isFinite()) return 0.0
         var radPerS = -field.omega
-        if (aimMode == AimMode.CAMERA && goalAngleDeg.isFinite() && goalDistanceIn.isFinite() && goalDistanceIn >= MIN_LEAD_DISTANCE_IN) {
-            val robot = field.toTwist(Math.toRadians(headingDeg))
+        if (aimMode == AimMode.CAMERA && lastRawHeadingRad.isFinite() && goalAngleDeg.isFinite() && goalDistanceIn.isFinite() && goalDistanceIn >= MIN_LEAD_DISTANCE_IN) {
+            val robot = field.toTwist(lastRawHeadingRad)
             val axisLeft = robot.vy + field.omega * RobotConfig.Turret.AXIS_FORWARD_IN
             val goalRad = Math.toRadians(goalAngleDeg)
             radPerS += (robot.vx * sin(goalRad) - axisLeft * cos(goalRad)) / goalDistanceIn

@@ -16,6 +16,7 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem.TeleopInput
 import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem.PoseSource
 import org.firstinspires.ftc.teamcode.subsystems.PoseHandoff
+import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
 
 /**
  * Base for teleop op-modes. Registers the drive + localizer subsystems,
@@ -99,7 +100,10 @@ abstract class TeleOpBase : OpModeBase() {
             logged(
                 "Reset heading",
                 instant {
-                    localizer.setPose(drive.pose.withHeading(alliance.mirror(0.0)))
+                    val heading = alliance.mirror(0.0)
+                    val jumpRad = heading - drive.pose.heading()
+                    localizer.setPose(drive.pose.withHeading(heading))
+                    robot.subsystems().filterIsInstance<TurretSubsystem>().forEach { it.headingReset(jumpRad) }
                     headingReset = true
                 }.requiring(drive),
             ),

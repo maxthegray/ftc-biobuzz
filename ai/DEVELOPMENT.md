@@ -333,7 +333,8 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   over-estimated one is only slower (simulated: 100 ms / 60 ms is stable for a
   real delay of 40–160 ms). `HOLD`: no stick, no goal, the target counter-rotates the robot's
   turn, so the turret keeps its field direction. Heading only, never x/y
-  (the lead uses velocity, not position).
+  (the lead uses velocity, not position). The driver's Triangle heading reset
+  calls `headingReset` with the jump, so it isn't taken for a turn.
 - **Lead** (`leadDeg`): the turret trails a moving goal by about `leadMs`, so
   the servos are sent that far ahead: the goal's angular speed × `leadMs`, at
   most `maxLeadDeg` each way (10° at 140 ms: faster than 71°/s still trails).

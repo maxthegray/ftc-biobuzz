@@ -476,4 +476,90 @@ class TurretTrackingTest {
         Scheduler.schedule(instant { frozen = turret.targetDeg }.requiring(turret))
         assertEquals(-10.0, frozen, 1e-9)
     }
+
+    /** The driver squares up and presses Triangle: the odometry heading snaps but the robot hasn't turned. */
+    private fun resetHeading(toDeg: Double) {
+        turret.headingReset(Math.toRadians(toDeg - headingDeg))
+        headingDeg = toDeg
+    }
+
+    @Test
+    fun aHeadingResetDoesNotMoveTheTurretWithoutAGoal() {
+        headingDeg = 40.0
+        track()
+        stick = 0.5
+        tick(100.0)
+        stick = 0.0
+        tick()
+        val before = turret.targetDeg
+        resetHeading(0.0)
+        repeat(50) {
+            tick()
+            assertEquals(AimMode.HOLD, turret.aimMode)
+            assertEquals(before, turret.targetDeg, 1e-6)
+            assertEquals(0.0, turret.leadDeg, 1e-9)
+        }
+
+        // Real turning still counts, through the wrap too.
+        headingDeg = 350.0
+        tick()
+        assertEquals(before + 10.0, turret.targetDeg, 1e-6)
+    }
+
+    @Test
+    fun aHeadingResetDoesNotMoveTheTurretOffAGoal() {
+        TurretConfig.cameraDeadbandDeg = 0.0
+        headingDeg = 40.0
+        track()
+        tick()
+        // The goal sits still at 30°; every image is 40 ms old, so some are from before the reset.
+        val angles = mutableListOf<Double>()
+        fun step() {
+            angles.add(turret.angleDeg)
+            frame(angles[maxOf(0, angles.size - 3)] - 30.0, ageMs = 40.0)
+            tick()
+        }
+        // Let the aim settle without the camera's delay in the way.
+        repeat(3) {
+            frame(turret.angleDeg - 30.0)
+            repeat(20) { tick() }
+        }
+        repeat(20) { step() }
+        assertTrue(turret.onTarget)
+        resetHeading(0.0)
+        repeat(50) {
+            step()
+            assertEquals(30.0, turret.targetDeg, 1e-6)
+            assertEquals(30.0, turret.goalAngleDeg, 1e-6)
+            assertEquals(0.0, turret.goalRateDegPerS, 1e-6)
+            assertTrue(turret.onTarget)
+        }
+    }
+
+    @Test
+    fun theLeadUsesTheResetHeading() {
+        distanceIn = 60.0
+        headingDeg = 90.0
+        track()
+        tick()
+        resetHeading(0.0)
+        tick()
+        // Facing the new +X with the goal ahead, field +Y is the robot's left: the goal sweeps right.
+        velocity = Velocity(0.0, 30.0, 0.0)
+        frame(0.0)
+        tick()
+        assertEquals(-Math.toDegrees(30.0 / 60.0) * 0.1, turret.leadDeg, 1e-6)
+    }
+
+    @Test
+    fun withoutAHeadingOnlyTheTurnIsLed() {
+        distanceIn = 60.0
+        headingDeg = Double.NaN
+        velocity = Velocity(0.0, 30.0, Math.toRadians(50.0))
+        track()
+        tick()
+        frame(0.0)
+        tick()
+        assertEquals(-5.0, turret.leadDeg, 1e-9)
+    }
 }
