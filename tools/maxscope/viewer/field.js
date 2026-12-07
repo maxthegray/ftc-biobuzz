@@ -33,6 +33,7 @@ export function drawField() {
     drawBiobuzz(ctx, {length, at, scale, colors, hives: hiveStates(state.run.playback, state.time)});
     drawTileNames(ctx, {length, at, colors});
   }
+  drawAxes(ctx, point => fieldPoint(point, view, left, top, size));
   const drawTrail = (trail, past, color) => {
     ctx.strokeStyle = color; ctx.lineWidth = past ? 2 : 1.5; ctx.beginPath();
     let connected = false;
@@ -197,7 +198,20 @@ function drawTurret(ctx, axisForward, radius, angleDeg, color) {
   ctx.restore();
 }
 
-// A click on the field canvas in field inches, with a pick radius of about 12 px, or null when it
+// +X and +Y arrows in the origin corner, clear of the tile names.
+function drawAxes(ctx, at) {
+  const [x, y] = at([8, 8]), length = 34;
+  ctx.save();
+  ctx.strokeStyle = ctx.fillStyle = colors.ink; ctx.lineWidth = 1.5; ctx.font = colors.strong;
+  ctx.beginPath(); ctx.moveTo(x, y - length); ctx.lineTo(x, y); ctx.lineTo(x + length, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + length + 6, y); ctx.lineTo(x + length - 1, y - 4); ctx.lineTo(x + length - 1, y + 4); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x, y - length - 6); ctx.lineTo(x - 4, y - length + 1); ctx.lineTo(x + 4, y - length + 1); ctx.fill();
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText('+X', x + length + 10, y);
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'center'; ctx.fillText('+Y', x, y - length - 10);
+  ctx.restore();
+}
+
+// The pointer on the field canvas in field inches, with a pick radius of about 12 px, or null when it
 // falls outside the drawn field view.
 export function fieldInches(event) {
   const geometry = state.fieldGeometry, view = state.fieldView;

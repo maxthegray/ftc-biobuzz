@@ -522,6 +522,11 @@ $('field').addEventListener('click', event => {
   state.fieldHintTimer = setTimeout(() => { $('field-hint').hidden = true; }, 4000);
   if (target) { stop(); seek(target.atSec); }
 });
+$('field').addEventListener('pointermove', event => {
+  const point = state.run && fieldInches(event);
+  $('field-mouse').textContent = point ? `X ${point.at[0].toFixed(1)}  Y ${point.at[1].toFixed(1)}` : '';
+});
+$('field').addEventListener('pointerleave', () => { $('field-mouse').textContent = ''; });
 $('file').onchange = async event => {
   const file = event.target.files[0];
   if (!file) return;

@@ -36,6 +36,8 @@ The field uses `pose = [x inches, y inches, heading radians]` directly:
 - Origin at the audience-left corner.
 - +X right along the audience wall; +Y away from the audience.
 - Heading zero along +X; positive headings counterclockwise.
+- Arrows in the origin corner show +X and +Y. With the mouse on the field, the
+  bottom right corner shows its coordinate.
 - Field size comes from this checkout's `RobotConfig.Field.LENGTH_INCHES`.
 
 `Field/Robot`, WPILib structs, the metres conversion, centre-origin shift,
