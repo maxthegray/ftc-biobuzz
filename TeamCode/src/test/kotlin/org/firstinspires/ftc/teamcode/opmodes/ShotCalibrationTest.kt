@@ -8,8 +8,8 @@ import org.firstinspires.ftc.teamcode.core.sim.FakeClock
 import org.firstinspires.ftc.teamcode.core.sim.FakeHardwareMap
 import org.firstinspires.ftc.teamcode.core.sim.MotorProbe
 import org.firstinspires.ftc.teamcode.core.sim.ServoProbe
-import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTestConfig
-import org.firstinspires.ftc.teamcode.opmodes.diagnostics.testShot
+import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotCalibrationConfig
+import org.firstinspires.ftc.teamcode.opmodes.diagnostics.calibrationShot
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.Shot
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
@@ -22,8 +22,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-class TestShotTest {
-    private val savedConfig = ConfigSnapshot(ShotTestConfig)
+class ShotCalibrationTest {
+    private val savedConfig = ConfigSnapshot(ShotCalibrationConfig)
     private val clock = FakeClock()
     private val flywheel = MotorProbe()
     private val feeder = MotorProbe()
@@ -33,14 +33,14 @@ class TestShotTest {
     private val transfer = TransferSubsystem(clock)
     private val intake = IntakeSubsystem()
     private val subsystems = listOf(shooter, transfer, intake)
-    private val shot = testShot(clock, shooter, transfer, intake) { Shot(3000.0, 0.15) }
+    private val shot = calibrationShot(clock, shooter, transfer, intake) { Shot(3000.0, 0.15) }
 
     @Before
     fun setUp() {
         Scheduler.reset()
-        ShotTestConfig.openMs = 2000.0
-        ShotTestConfig.feedMs = 500.0
-        ShotTestConfig.feedTps = 1500.0
+        ShotCalibrationConfig.openMs = 2000.0
+        ShotCalibrationConfig.feedMs = 500.0
+        ShotCalibrationConfig.feedTps = 1500.0
         val hardwareMap = FakeHardwareMap().apply {
             put(RobotConfig.Shooter.MOTOR, flywheel.device)
             put(RobotConfig.Shooter.HOOD_SERVO, ServoProbe().device)

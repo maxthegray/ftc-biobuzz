@@ -270,9 +270,9 @@ stick is ignored. Hold R3 (press the stick in) while turning to override it.
 With the stick centred and no goal, `Turret/aimMode` is `HOLD`: spin the
 robot and the turret should keep pointing the same way on the field.
 
-## 10. Shot Test (collecting shot data)
+## 10. Shot Calibration (collecting shot data)
 
-The Diagnostics OpMode **Shot Test** drives normally on gamepad1, tracks the
+The Diagnostics OpMode **Shot Calibration** drives normally on gamepad1, tracks the
 goal with the turret, and lets the operator (gamepad2) fire test shots. Start
 with the HIVE in view so `distance` reads. Operator controls: **dpad up/down**
 flywheel RPM +/-100, **R1/L1** +/-10; **dpad right/left** hood +/-0.005;
@@ -283,7 +283,7 @@ Cross opens the blocker and spins the flywheel up from rest. Once `atSpeed`,
 the feeder (at a velocity) and intake run for `feedMs`, without pausing
 between balls. Everything stops and the blocker closes `openMs` after Cross;
 if the flywheel never gets to speed, nothing is fed. In Panels,
-`ShotTestConfig` has `openMs`, `feedMs` and `feedTps` (feeder encoder ticks/s;
+`ShotCalibrationConfig` has `openMs`, `feedMs` and `feedTps` (feeder encoder ticks/s;
 the feeder motor's encoder cable must be plugged in).
 
 Every loop of a shot is logged. Plot `Shooter/rpm`, `Shooter/targetRpm`,
@@ -312,7 +312,7 @@ validation (including the hardware recording checklist).
 Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
 
 **Install and reload**
-- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Shot Test, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
+- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Shot Calibration, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live, stays

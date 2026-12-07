@@ -23,7 +23,7 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
  *  - [feed]: one mag dump. The blocker opens the first time `ready` is true
  *    and stays open until the command ends; the motor runs while `ready`, once
  *    it has had [TransferConfig.blockerTravelMs] to swing clear.
- *  - [openAndFeed]: Shot Test's feed. The blocker opens at once and the motor
+ *  - [openAndFeed]: Shot Calibration's feed. The blocker opens at once and the motor
  *    runs at a velocity instead of a power.
  *  - [reverse]: blocker closed, motor backwards.
  * Every command closes the blocker and stops the motor when it ends.

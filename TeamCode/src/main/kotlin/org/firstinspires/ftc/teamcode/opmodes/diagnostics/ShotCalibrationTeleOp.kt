@@ -32,15 +32,15 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * the turret tracks the goal in view. Operator (gamepad2):
  *  - **Dpad up / down**: flywheel RPM +/- 100. **R1 / L1**: +/- 10.
  *  - **Dpad right / left**: hood +/- 0.005.
- *  - **Cross**: one shot, [testShot], with the times and feeder speed in [ShotTestConfig].
+ *  - **Cross**: one shot, [calibrationShot], with the times and feeder speed in [ShotCalibrationConfig].
  *  - **Triangle**: stop the shot.
  *  - **Circle**: log `SHOT MADE`. **Square**: log `SHOT MISSED`.
  * Every loop of a shot is logged: `Shooter/rpm`, `Transfer/velocityTps`,
  * `Transfer/blockerPosition` (commanded) and the rest. Each shot starts at a
  * `SHOT FIRED` event with its settings.
  */
-@TeleOp(name = "Shot Test", group = "Diagnostics")
-class ShotTestTeleOp : TeleOpBase() {
+@TeleOp(name = "Shot Calibration", group = "Diagnostics")
+class ShotCalibrationTeleOp : TeleOpBase() {
 
     private lateinit var limelight: LimelightSubsystem
     private lateinit var turret: TurretSubsystem
@@ -81,7 +81,7 @@ class ShotTestTeleOp : TeleOpBase() {
         operator.button(Button.DPAD_RIGHT).onTrue(instant { nudgeHood(HOOD_STEP) })
         operator.button(Button.DPAD_LEFT).onTrue(instant { nudgeHood(-HOOD_STEP) })
 
-        shot = testShot(robot.clock, shooter, transfer, intake) { Shot(testRpm, testHood) }
+        shot = calibrationShot(robot.clock, shooter, transfer, intake) { Shot(testRpm, testHood) }
         operator.button(Button.CROSS).onTrue(instant { recordFired() }).onTrue(shot)
         operator.button(Button.CIRCLE).onTrue(instant { made++; robot.recordEvent("SHOT MADE") })
         operator.button(Button.SQUARE).onTrue(instant { missed++; robot.recordEvent("SHOT MISSED") })
@@ -90,7 +90,7 @@ class ShotTestTeleOp : TeleOpBase() {
     override fun onLoop() {
         if (operator.pressed(Button.TRIANGLE)) Scheduler.cancel(shot)
         robot.logEveryLoop = Scheduler.isScheduled(shot)
-        telemetryBag.section("Shot test") {
+        telemetryBag.section("Shot calibration") {
             put("distance in", turret.goalDistanceIn)
             put("centred", turret.goalCentred)
             put("onTarget", turret.onTarget)
@@ -123,9 +123,9 @@ class ShotTestTeleOp : TeleOpBase() {
                 turret.goalDistanceIn,
                 testRpm,
                 testHood,
-                ShotTestConfig.feedTps,
-                ShotTestConfig.openMs,
-                ShotTestConfig.feedMs,
+                ShotCalibrationConfig.feedTps,
+                ShotCalibrationConfig.openMs,
+                ShotCalibrationConfig.feedMs,
                 turret.onTarget,
             ),
         )
@@ -137,12 +137,12 @@ class ShotTestTeleOp : TeleOpBase() {
 }
 
 /**
- * One test shot: opens the blocker and spins the flywheel to [shot]; once the
- * flywheel is at speed, runs the feeder and intake for [ShotTestConfig.feedMs]
+ * One calibration shot: opens the blocker and spins the flywheel to [shot]; once the
+ * flywheel is at speed, runs the feeder and intake for [ShotCalibrationConfig.feedMs]
  * without pausing between balls. Everything stops and the blocker closes
- * [ShotTestConfig.openMs] after the start, fed or not.
+ * [ShotCalibrationConfig.openMs] after the start, fed or not.
  */
-internal fun testShot(
+internal fun calibrationShot(
     clock: Clock,
     shooter: ShooterSubsystem,
     transfer: TransferSubsystem,
@@ -154,25 +154,25 @@ internal fun testShot(
     fun msSince(ns: Long) = (clock.nanos() - ns) / 1e6
     fun feeding(): Boolean {
         if (feedNs == null && shooter.atSpeed && transfer.blockerSettled) feedNs = clock.nanos()
-        return feedNs?.let { msSince(it) < ShotTestConfig.feedMs } ?: false
+        return feedNs?.let { msSince(it) < ShotCalibrationConfig.feedMs } ?: false
     }
     return logged(
-        "Shot test shot",
+        "Calibration shot",
         sequential(
             instant { startNs = clock.nanos(); feedNs = null },
             race(
-                waitUntil { msSince(startNs) >= ShotTestConfig.openMs },
+                waitUntil { msSince(startNs) >= ShotCalibrationConfig.openMs },
                 shooter.spin(shot),
-                transfer.openAndFeed(::feeding) { ShotTestConfig.feedTps },
+                transfer.openAndFeed(::feeding) { ShotCalibrationConfig.feedTps },
                 feedWhile(::feeding, intake.collect()),
             ),
         ),
     )
 }
 
-/** Shot Test settings, live-editable in Panels. Not tuned yet. */
+/** Shot Calibration settings, live-editable in Panels. Not tuned yet. */
 @Configurable
-object ShotTestConfig {
+object ShotCalibrationConfig {
     /** How long after Cross the blocker stays open and the flywheel powered. */
     @JvmField var openMs = 4000.0
 

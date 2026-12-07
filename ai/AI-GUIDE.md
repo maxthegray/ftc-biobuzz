@@ -447,7 +447,7 @@ overrides `initialAlliance` only. Start delay on dpad in init, as in the example
 
 ## Naming op-modes
 
-Currently enabled: Drive Only, Vision Test, Turret Test, Shot Test, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED.
+Currently enabled: Drive Only, Vision Test, Turret Test, Shot Calibration, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED.
 AutoTune is a web page, not a Driver Station op-mode. `opmodes/skeletons/` holds `@Disabled` op-modes; keep them disabled unless the
 user asks.
 
