@@ -275,7 +275,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   are lists, so a second motor is one more name.
 - Powers, blocker positions and the blocker travel time are in
   `IntakeConfig` / `TransferConfig`: placeholders to tune in Panels, except
-  the blocker's closed 0.65 / open 1.0 (measured in Blocker Test).
+  the blocker's closed 0.25 / open 0.63 (measured in Blocker Test).
 - Intake: `collect()` / `eject()`.
 - Transfer owns the middle motors and the blocker servo together, so motors
   never push into a closed blocker:
