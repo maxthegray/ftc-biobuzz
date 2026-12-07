@@ -200,7 +200,7 @@ Operator: Triangle flywheel, dpad up/down RPM ±100, R1/L1 ±10, dpad
 right/left hood ±0.005, Cross fires one ball, Circle = made, Square = missed.
 At 4–5 distances, try RPM/hood pairs, mark every shot, then `make pull-logs`
 and read the `SHOT FIRED … / SHOT MADE` events. Add the best made shot per
-distance to `ShotModel.table` as `ShotPoint(distance, rpm, hood)`.
+distance to `ShotModel.table` as `ShotPoint(distance, rpm, hood)`, nearest first.
 
 ## Logs
 

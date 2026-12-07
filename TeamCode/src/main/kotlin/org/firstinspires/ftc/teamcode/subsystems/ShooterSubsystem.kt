@@ -102,7 +102,7 @@ class ShooterSubsystem(
      * centred), from [ShotModel.shotFor]. A NaN distance keeps the last shot.
      */
     fun forDistance(distanceIn: () -> Double): Command =
-        spinning("Shooter for distance") { distanceIn().takeIf { it.isFinite() }?.let(ShotModel::shotFor) }
+        spinning("Shooter for distance") { ShotModel.shotFor(distanceIn()) }
 
     private fun spinning(logName: String, shot: () -> Shot?): Command = logged(
         logName,
@@ -190,7 +190,7 @@ data class ShotPoint(val distanceIn: Double, val rpm: Double, val hood: Double)
  * axis to the centre of the raised CELL's opening, inches.
  *
  * [table] is empty until shots at measured distances are recorded; add a
- * [ShotPoint] per measured distance (any order). Outside the table, or with
+ * [ShotPoint] per measured distance, nearest first. Outside the table, or with
  * no distance, there is no shot: callers keep the last valid one.
  */
 object ShotModel {
@@ -198,12 +198,11 @@ object ShotModel {
 
     fun shotFor(distanceIn: Double): Shot? {
         if (!distanceIn.isFinite()) return null
-        val points = table.sortedBy { it.distanceIn }
-        val first = points.firstOrNull() ?: return null
-        if (distanceIn < first.distanceIn || distanceIn > points.last().distanceIn) return null
-        val upperIndex = points.indexOfFirst { it.distanceIn >= distanceIn }
-        val upper = points[upperIndex]
-        val lower = points.getOrElse(upperIndex - 1) { upper }
+        val first = table.firstOrNull() ?: return null
+        if (distanceIn < first.distanceIn || distanceIn > table.last().distanceIn) return null
+        val upperIndex = table.indexOfFirst { it.distanceIn >= distanceIn }
+        val upper = table[upperIndex]
+        val lower = table.getOrElse(upperIndex - 1) { upper }
         val span = upper.distanceIn - lower.distanceIn
         val t = if (span > 0.0) (distanceIn - lower.distanceIn) / span else 0.0
         return Shot(lower.rpm + t * (upper.rpm - lower.rpm), lower.hood + t * (upper.hood - lower.hood))

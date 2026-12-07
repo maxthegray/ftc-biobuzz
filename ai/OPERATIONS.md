@@ -287,7 +287,7 @@ right/left** test hood +/-0.005; **Cross** feeds one ball (feed time
    rpm=<target> actual=<rpm> hood=<pos> onTarget=<b> atSpeed=<b>` followed by
    `SHOT MADE` / `SHOT MISSED` gives a `(distance, rpm, hood, made)` row.
 4. Per distance, take the made shots that were `atSpeed` and `onTarget`, and
-   add the best `ShotPoint(distance, rpm, hood)` to `ShotModel.table`.
+   add the best `ShotPoint(distance, rpm, hood)` to `ShotModel.table`, nearest first.
 
 ## Logging
 

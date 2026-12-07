@@ -32,9 +32,8 @@ class ShotModelTest {
     }
 
     @Test
-    fun exactPointsAndUnsortedTables() {
-        ShotModel.table += ShotPoint(80.0, 3600.0, 0.20)
-        ShotModel.table += ShotPoint(40.0, 2800.0, 0.10)
+    fun exactPoints() {
+        twoPoints()
         assertEquals(Shot(2800.0, 0.10), ShotModel.shotFor(40.0))
         assertEquals(Shot(3600.0, 0.20), ShotModel.shotFor(80.0))
     }

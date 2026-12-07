@@ -364,7 +364,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   stayed within `atSpeedRpm` of the target for `atSpeedMs`: wait for it before
   feeding. `kV`, `kS`, `kP` are not tuned yet (use Panels).
 - `ShotModel.shotFor(distanceIn)` interpolates linearly over
-  `ShotModel.table` (`ShotPoint(distanceIn, rpm, hood)`, any order). The input
+  `ShotModel.table` (`ShotPoint(distanceIn, rpm, hood)`, nearest first). The input
   is `GoalSighting.distanceIn`. The table is empty until shots at measured
   distances are recorded; outside it, or with no distance, the answer is null,
   so `spin` keeps the last valid shot.
