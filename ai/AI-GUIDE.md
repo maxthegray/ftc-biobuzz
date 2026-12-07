@@ -27,7 +27,7 @@ Layout (flat on purpose; don't add one-file folders):
   intake, transfer, shooter, turret).
 - `vision/`: season vision logic (`GoalAim`: which tags are the goal, the HIVE pivot for auto).
 - `opmodes/`: teleop and autos, plus `diagnostics/` and `skeletons/`.
-- `core/`: the framework students don't touch (`Robot`, `OpModeBase`,
+- `core/`: the framework everything else builds on (`Robot`, `OpModeBase`,
   `SubsystemBase`, `GamepadEx`, `Alliance`) and
   `core/logging/`.
 - Device adapters stay separate from game logic (e.g. `LimelightSubsystem`
@@ -97,9 +97,18 @@ Checking upstream: the newest versions are at
 
 When a decision forks between a pragmatic compromise and the genuinely better
 engineering answer, take the better one. This governs the *quality* of
-decisions, not the *quantity* of work: it is **not** licence to over-engineer
-or add speculative abstractions. Prefer the libraries' public APIs over
-custom infrastructure.
+decisions, not the *quantity* of work: it is **not** licence to over-engineer.
+Prefer the libraries' public APIs over custom infrastructure.
+
+## Keep it lean
+
+- Hardcode values that are set once. Tunables stay `@Configurable` unless the
+  user says otherwise.
+- Don't add a class, interface or wrapper when a function or a few lines would
+  do. Add structure only once a second real use exists.
+- Don't build for hardware, cases or options the robot doesn't have.
+- Prefer deleting code over adding flags or fallbacks.
+- Keep loop time in mind: no needless per-tick allocations or hardware reads.
 
 ## Use the game's simplicity, not more sensors
 
@@ -165,8 +174,8 @@ Semantics verified against the 1.1.1 artifact (`LibraryContractTest` pins them):
 **No priorities.** Every command uses Ivy's default priority 0, so the newest
 command for a subsystem replaces the running one. The only exception is
 `robotCentricFallbackCommand` at `Int.MAX_VALUE`, which nothing can replace.
-Don't add priorities or a priority ladder; students should only have to
-know "newest wins".
+Don't add another priority until a second real conflict needs one, and no
+priority ladder.
 
 Default commands: `subsystem.defaultCommand = builder`. The setter sets
 `ConflictBehavior.CANCEL`, and `Robot` schedules it only when it is not
@@ -416,7 +425,8 @@ actuators in `stop()` and `onCommandFault()`, expose public read-only state
 (automatically logged; override `logState` only for arrays or specific channel
 names), register in
 `configure()`. Every mechanism goes in `subsystems/`.
-There is deliberately no generic mechanism base class.
+There is no generic mechanism base class: don't add one until there's a real
+second use for it.
 
 ## When the user asks you to add an I²C sensor
 

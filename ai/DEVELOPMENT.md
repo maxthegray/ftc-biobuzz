@@ -207,8 +207,9 @@ WPILOG channels, command history, viewers and post-match debugging.
 
 ## Commands and faults
 
-- The newest command for a subsystem replaces the running one. Don't set
-  priorities; the localizer-fault fallback is the only command with one.
+- The newest command for a subsystem replaces the running one. The
+  localizer-fault fallback is the only command with a priority; don't add
+  another until there's a real second use.
 - A default command never replaces a running command; it comes back when the
   subsystem is free.
 - **If a `logged()` command throws an `Exception`** (for example
@@ -389,7 +390,8 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 
 The newest command wins: R1 or L1 during R2 cancels the shot, so press R2 again afterwards.
 
-There is no generic mechanism base class. Build each lift/arm/turret as a
+There is no generic mechanism base class; don't add one until there's a real
+second use. Build each lift/arm/turret as a
 plain `SubsystemBase` using the SDK's `DcMotorEx` and `Servo` directly. Unit
 tests put fake devices (`MotorProbe`, `ServoProbe` in `test/…/core/sim/`)
 into a `FakeHardwareMap`. Add closed-loop control, homing, soft limits or profiles only once you can
