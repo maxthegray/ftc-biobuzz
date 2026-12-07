@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.subsystems
 import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.follower.Follower
 import com.pedropathing.math.Pose
-import com.pedropathing.math.Velocity
 import com.pedropathing.utils.Angle
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver.DeviceStatus
@@ -51,7 +50,7 @@ class LocalizerSubsystem(
     /** Pose written at every init. Autonomous passes its field start pose. */
     val startingPose: Pose = Pose.zero(),
     /** Where [startingPose] came from; teleop sets it, an auto keeps [PoseSource.START]. */
-    poseSource: PoseSource = PoseSource.START,
+    val poseSource: PoseSource = PoseSource.START,
     /** Autos pass their alliance: [stop] then hands a healthy final pose to the next teleop. */
     private val handoffAlliance: Alliance? = null,
 ) : SubsystemBase("Localizer") {
@@ -66,9 +65,6 @@ class LocalizerSubsystem(
         /** No usable handoff: the alliance park pose, a guess. */
         ASSUMED_PARK,
     }
-
-    /** Where the current pose came from; set it together with [setPose]. */
-    var poseSource: PoseSource = poseSource
 
     /** Latched pose fault, or null while healthy. Cleared only by re-init. */
     var fault: String? = null
@@ -255,9 +251,6 @@ class LocalizerSubsystem(
 
     /** Field pose: inches, radians. */
     val pose: Pose get() = follower.pose()
-
-    /** Field-frame velocity: inches/second, radians/second. */
-    val velocity: Velocity get() = follower.velocity()
 
     /** Hard-set the field pose (relocalization, e.g. a wall snap). */
     fun setPose(p: Pose) {

@@ -44,9 +44,6 @@ import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
  */
 abstract class TeleOpBase : OpModeBase() {
 
-    /** Multiplier on the turn stick; lower it for gentler rotation. */
-    protected open val turnScale = 1.0
-
     /** False for diagnostics that start from [diagnosticStartPose]: no handoff is taken and no park is assumed. */
     protected open val startsAtFieldPose = true
 
@@ -59,10 +56,6 @@ abstract class TeleOpBase : OpModeBase() {
     protected lateinit var localizer: LocalizerSubsystem
         private set
 
-    /** The driver's Triangle heading reset ran this run: the robot was squared up, so an assumed pose is confirmed. */
-    protected var headingReset = false
-        private set
-
     final override fun configure() {
         val follower = Constants.create(hardwareMap) { robot.hubPower.batteryVolts }
         drive = robot.register(MecanumDriveSubsystem(follower))
@@ -71,7 +64,7 @@ abstract class TeleOpBase : OpModeBase() {
             TeleopInput(
                 forward = driver.leftStickY,
                 strafe = driver.leftStickX,
-                turn = driver.rightStickX * turnScale,
+                turn = driver.rightStickX,
                 precision = driver.r2 > 0.1,
             )
         }
@@ -104,7 +97,6 @@ abstract class TeleOpBase : OpModeBase() {
                     val jumpRad = heading - drive.pose.heading()
                     localizer.setPose(drive.pose.withHeading(heading))
                     robot.subsystems().filterIsInstance<TurretSubsystem>().forEach { it.headingReset(jumpRad) }
-                    headingReset = true
                 }.requiring(drive),
             ),
         )

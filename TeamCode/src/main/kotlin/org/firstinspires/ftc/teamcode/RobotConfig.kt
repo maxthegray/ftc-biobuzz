@@ -104,7 +104,7 @@ object RobotConfig {
         val TRAVEL_DEG: ClosedFloatingPointRange<Double> = -270.0..270.0
     }
 
-    /** BIOBUZZ period lengths and milestones measured from teleop start. */
+    /** BIOBUZZ period lengths and milestones measured from teleop start. MaxScope reads all four from this file. */
     object Match {
         const val AUTO_NANOS = 30_000_000_000L
         const val DRIVER_NANOS = 120_000_000_000L

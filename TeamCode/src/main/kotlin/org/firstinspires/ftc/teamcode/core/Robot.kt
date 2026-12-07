@@ -419,24 +419,19 @@ enum class LoopPhase(val label: String) {
 }
 
 /**
- * How long each [LoopPhase] of the latest tick took, and the peaks since
- * [resetMaxima], in nanoseconds. The flight recorder logs it;
+ * How long each [LoopPhase] of the latest tick took and the longest
+ * loop since [resetMaxima], in nanoseconds. The flight recorder logs it;
  * `tools/logs/analyze_wpilog.py` reports which phase owns the loop time.
  */
 class LoopProfile {
 
     private val latest = LongArray(LoopPhase.entries.size)
-    private val maxima = LongArray(LoopPhase.entries.size)
 
     /** The most recent tick's duration for [phase]. */
     operator fun get(phase: LoopPhase): Long = latest[phase.ordinal]
 
-    /** The peak duration for [phase] since the last [resetMaxima]. */
-    fun max(phase: LoopPhase): Long = maxima[phase.ordinal]
-
     internal operator fun set(phase: LoopPhase, nanos: Long) {
         latest[phase.ordinal] = nanos
-        maxima[phase.ordinal] = max(maxima[phase.ordinal], nanos)
     }
 
     /** Full loop wall-clock, matching [Robot.lastLoopNanos]. */
@@ -444,13 +439,9 @@ class LoopProfile {
         internal set(value) {
             field = value
             maxTotalNanos = max(maxTotalNanos, value)
-            maxOverheadNanos = max(maxOverheadNanos, overheadNanos)
         }
 
     var maxTotalNanos: Long = 0
-        private set
-
-    var maxOverheadNanos: Long = 0
         private set
 
     /** Residue of [totalNanos] not covered by a named phase. */
@@ -458,9 +449,7 @@ class LoopProfile {
         get() = (totalNanos - latest.sum()).coerceAtLeast(0)
 
     fun resetMaxima() {
-        maxima.fill(0)
         maxTotalNanos = 0
-        maxOverheadNanos = 0
     }
 }
 

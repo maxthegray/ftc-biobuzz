@@ -64,7 +64,7 @@ class GamepadEx(val raw: Gamepad) {
     }
 
     /**
-     * Call once per loop before reading [held] / [pressed] / [released].
+     * Call once per loop before reading [held] / [pressed].
      * Also samples every registered [Trigger] (unless [pollTriggers] is
      * false — the init loop disables it so bindings can't start commands
      * before the match), so trigger-bound commands are scheduled or
@@ -93,13 +93,6 @@ class GamepadEx(val raw: Gamepad) {
 
     /** [button] went down since the last [update]. */
     fun pressed(button: Button): Boolean = curr[button.ordinal] && !prev[button.ordinal]
-
-    /** [button] came up since the last [update]. */
-    fun released(button: Button): Boolean = !curr[button.ordinal] && prev[button.ordinal]
-
-    fun rumble(ms: Int) {
-        raw.rumble(ms)
-    }
 
     /**
      * A [Trigger] backed by [button]. Cached — repeated calls for the same

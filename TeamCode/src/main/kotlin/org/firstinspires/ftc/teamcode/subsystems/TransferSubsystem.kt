@@ -51,9 +51,6 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
             return blockerOpen && (clock.nanos() - openedAtNs) / 1e6 >= TransferConfig.blockerTravelMs
         }
 
-    /** A ball waiting against the blocker; null until a sensor is fitted. */
-    val ballStaged: Boolean? = null
-
     init {
         defaultCommand = hold()
     }
