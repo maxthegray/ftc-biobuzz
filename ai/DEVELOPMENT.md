@@ -304,10 +304,12 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   power-up too), unless the target moved over 15° in the last 0.5 s: the
   turret may not have started yet.
   `writeHardware()` adds `trimDeg` to the servo command: once the
-  turret has been still 250 ms within 15° of the target, and the command
+  turret has been still 100 ms within 15° of the target, and the command
   unchanged 300 ms, it takes the whole measured error in one jump, up to
   `maxTrimDeg`, so the servos snap onto the target whatever their calibration
-  and backlash. Errors under `trimDeadbandDeg` (1°) are left alone. It waits while `leadDeg` is over 0.5°.
+  and backlash. Errors under `trimDeadbandDeg` (1°) are left alone. Sending the
+  error to the servos all the time instead would overshoot: they act on a
+  command about 0.2 s late. It waits while `leadDeg` is over 0.5°.
 - `angleDeg` is `measuredDeg`, or without a working encoder a model: the
   target from `servoLagMs` ago, reached at `maxTurretDegPerS`. If the measured
   angle stays over 30° from the target for 0.5 s with the encoder still (a jam,

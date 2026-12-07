@@ -218,6 +218,18 @@ class TurretEncoderTest {
     }
 
     @Test
+    fun atTheEndOfTheServosTheTrimDoesNotWindUp() {
+        TurretConfig.forwardPosition = 0.4
+        servoErrorDeg = 5.0 + 0.1 * 589.0
+        val commands = ArrayDeque<Double>()
+        Scheduler.schedule(turret.aim { -300.0 })
+        repeat(3) { settle(1.0, playDeg = 0.0, commands) }
+        assertEquals(0.0, servos[0].position, 0.0)
+        assertTrue(turret.measuredDeg > turret.targetDeg + 4.0)
+        assertEquals(0.0, turret.trimDeg, 0.0)
+    }
+
+    @Test
     fun aNewTargetIsNotTakenForAnError() {
         val commands = ArrayDeque<Double>()
         Scheduler.schedule(turret.aim { 0.0 })

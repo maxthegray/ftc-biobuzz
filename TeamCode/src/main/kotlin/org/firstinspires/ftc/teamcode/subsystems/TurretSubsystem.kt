@@ -262,7 +262,8 @@ class TurretSubsystem(
         if (encoderFault || centring || abs(leadDeg) > STILL_DEG) return
         val errorDeg = targetDeg - measuredDeg
         if (!errorDeg.isFinite() || abs(errorDeg) > TRIM_WINDOW_DEG || abs(errorDeg) < TurretConfig.trimDeadbandDeg) return
-        if (now - stillSinceNs < STILL_NS || now - steadyCommandSinceNs < COMMAND_HOLD_NS) return
+        if (now - stillSinceNs < TRIM_STILL_NS || now - steadyCommandSinceNs < COMMAND_HOLD_NS) return
+        if (servoPosition <= 0.0 || servoPosition >= 1.0) return // at the end of the servos, more can't help
         val max = TurretConfig.maxTrimDeg
         trimDeg = (trimDeg + errorDeg).coerceIn(-max, max)
     }
@@ -572,6 +573,9 @@ class TurretSubsystem(
         /** A target that moved more than this, degrees, has jumped. Well under half of one encoder turn (61° of turret). */
         const val TARGET_JUMP_DEG = 15.0
 
+        /** The trim waits only this long once the turret is still: every bit delays the last few degrees. */
+        const val TRIM_STILL_NS = 100_000_000L
+
         /** The servos start up to about 0.23 s after a new command: the trim waits this long after the last one. */
         const val COMMAND_HOLD_NS = 300_000_000L
 
@@ -630,8 +634,8 @@ private class AimHistory {
  */
 @Configurable
 object TurretConfig {
-    /** Servo position (0..1) that points the turret at the robot's front (Turret Test, 2026-12-07). */
-    @JvmField var forwardPosition = 0.3992
+    /** Servo position (0..1) that points the turret at the robot's front (agrees with [encoderForwardDeg]: the median of 78 stops in the logs, 2026-12-07). */
+    @JvmField var forwardPosition = 0.3892
 
     /**
      * Turret degrees per 1.0 of servo position; negative if a higher position

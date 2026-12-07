@@ -225,7 +225,7 @@ with the turret facing front, without turning them. Set `forwardPosition` to
 
    **360° swing** (first check the cables have slack for a fast full turn from
    end to end): with no tag in view press **Cross**, then hold gamepad2's right
-   stick until the turret passes the end of its reach (about -235° or +270°).
+   stick until the turret passes the end of its reach (about -229° or +270°).
    It should swing a whole turn the other way and keep going. Without Cross the
    stick just stops at the end. Then let go and spin the robot with gamepad1:
    the turret keeps its field direction, with a swing whenever it runs out.
