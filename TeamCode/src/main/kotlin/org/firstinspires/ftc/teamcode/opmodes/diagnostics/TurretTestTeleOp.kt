@@ -40,8 +40,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    agree instead of fighting.
  *  - **L3**: step test: steps of 10, 30, 90 and 180° each way from 0°, then
  *    sweeps across ±180° at 50, 150 and 300°/s (about a minute). **L2**:
- *    fighting sweep: ±270° at 30°/s with both servos, then each alone (about
- *    2 minutes). Keep the robot still; Square stops either. Each step and
+ *    fighting sweep: end to end of the reachable travel at 30°/s with both
+ *    servos, then each alone (about 2 minutes). Keep the robot still; Square stops either. Each step and
  *    sweep is a named command in the log, next to `Turret/targetDeg` and
  *    `Turret/measuredDeg`.
  * Then check 90° and fix [TurretConfig.degPerPosition] (negative if dpad left
@@ -112,7 +112,7 @@ class TurretTestTeleOp : TeleOpBase() {
         if (abs(operator.rightStickX) > TurretConfig.manualDeadband) {
             aimDeg -= operator.rightStickX * TurretConfig.manualDegPerS * dt
         }
-        aimDeg = aimDeg.coerceIn(RobotConfig.Turret.TRAVEL_DEG)
+        aimDeg = aimDeg.coerceIn(turret.reachDeg())
 
         telemetryBag.section("Turret") {
             put("status", turret.health())
@@ -146,12 +146,14 @@ class TurretTestTeleOp : TeleOpBase() {
     }
 
     private fun fightingSweep(): Command {
+        val right = turret.reachDeg().start
+        val left = turret.reachDeg().endInclusive
         val runs = listOf(-1, 0, 1).flatMap { servo ->
             listOf(
                 instant { turret.soloServo = servo },
-                hold(-270.0),
-                sweep(-270.0, 270.0, FIGHT_DEG_PER_S),
-                sweep(270.0, -270.0, FIGHT_DEG_PER_S),
+                hold(right),
+                sweep(right, left, FIGHT_DEG_PER_S),
+                sweep(left, right, FIGHT_DEG_PER_S),
             )
         }
         return logged("Turret fighting sweep", sequential(*(runs + instant { turret.soloServo = -1 } + hold(0.0)).toTypedArray()))

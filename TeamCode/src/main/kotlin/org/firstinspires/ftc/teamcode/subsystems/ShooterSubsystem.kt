@@ -156,8 +156,9 @@ class ShooterSubsystem(
     }
 }
 
-/** The flywheel is up to speed and the turret is on the goal: a shot can be fired. */
-fun readyToFire(shooter: ShooterSubsystem, turret: TurretSubsystem): Boolean = shooter.atSpeed && turret.onTarget
+/** The flywheel is up to speed and the turret is on the middle of the goal, not just on one of its tags: a shot can be fired. */
+fun readyToFire(shooter: ShooterSubsystem, turret: TurretSubsystem): Boolean =
+    shooter.atSpeed && turret.onTarget && turret.goalCentred
 
 /**
  * Flywheel control and shot defaults, live-editable in Panels. Placeholders

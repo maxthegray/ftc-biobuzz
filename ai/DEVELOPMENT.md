@@ -371,7 +371,9 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   so `spin` keeps the last valid shot.
 - `forDistance { distanceIn }` is `spin` at `ShotModel.shotFor` of the goal
   distance (logged as "Shooter for distance"). `readyToFire(shooter, turret)`
-  is `atSpeed && turret.onTarget`: the gate for feeding a shot.
+  is `atSpeed && turret.onTarget && turret.goalCentred`: the gate for feeding a
+  shot. Centring needs the Limelight pipeline's Full 3D and two tags of the CELL
+  within the last 3 s; without it R2 never feeds.
 
 **Match RED / Match BLUE** (`opmodes/MatchTeleOp.kt`) drive on gamepad1 as in
 `TeleOpBase`. Operator (gamepad2):

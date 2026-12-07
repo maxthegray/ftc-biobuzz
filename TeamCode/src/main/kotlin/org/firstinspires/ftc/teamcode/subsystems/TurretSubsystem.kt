@@ -417,9 +417,13 @@ class TurretSubsystem(
         if (deg.isFinite()) aimDeg = withinTravel(deg)
     }
 
-    private fun withinTravel(deg: Double): Double {
-        val ends = listOf(0.0, 1.0).map { (it - TurretConfig.forwardPosition) * TurretConfig.degPerPosition }
-        return deg.coerceIn(travel).coerceIn(ends.min(), ends.max())
+    private fun withinTravel(deg: Double): Double = deg.coerceIn(reachDeg())
+
+    /** The angles the turret can really reach, degrees CCW: the travel limit, or less where the servos run out of range. */
+    fun reachDeg(): ClosedFloatingPointRange<Double> {
+        val atZero = -TurretConfig.forwardPosition * TurretConfig.degPerPosition
+        val atOne = atZero + TurretConfig.degPerPosition
+        return maxOf(travel.start, minOf(atZero, atOne))..minOf(travel.endInclusive, maxOf(atZero, atOne))
     }
 
     /** Follows the robot heading through its 0/360° wrap; returns how far it turned since last loop, degrees CCW. */

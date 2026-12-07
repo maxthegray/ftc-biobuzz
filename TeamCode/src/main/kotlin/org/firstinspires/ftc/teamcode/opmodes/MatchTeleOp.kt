@@ -40,7 +40,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    back when R2 is released.
  *  - **R2** (hold): dump the mag. Spins for the goal distance; the blocker
  *    opens the first time the flywheel is at speed and the turret is on a
- *    camera goal, and stays open until R2 is released. The transfer and intake
+ *    centred goal, and stays open until R2 is released. The transfer and intake
  *    run only while that holds, so they pause while the flywheel recovers
  *    between balls. R1 or L1 replace it (newest command wins), so press R2
  *    again afterwards.

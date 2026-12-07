@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.ivy.commands.Commands.conditional
 import com.pedropathing.ivy.commands.Commands.instant
-import com.pedropathing.ivy.commands.Commands.waitMs
+import com.pedropathing.ivy.commands.Commands.waitUntil
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.qualcomm.hardware.limelightvision.Limelight3A
@@ -49,6 +49,7 @@ class ShotTestTeleOp : TeleOpBase() {
     private var testHood = ShooterConfig.defaultHood
     private var spinning = false
     private var fired = 0
+    private var firedNs = 0L
     private var made = 0
     private var missed = 0
 
@@ -101,7 +102,7 @@ class ShotTestTeleOp : TeleOpBase() {
                 "Shot test feed",
                 sequential(
                     instant { recordFired() },
-                    race(transfer.feed(), intake.collect(), waitMs(ShotTestConfig.feedMs)),
+                    race(transfer.feed(), intake.collect(), waitUntil { (robot.clock.nanos() - firedNs) / 1e6 >= ShotTestConfig.feedMs }),
                 ),
             ),
         )
@@ -134,6 +135,7 @@ class ShotTestTeleOp : TeleOpBase() {
 
     private fun recordFired() {
         fired++
+        firedNs = robot.clock.nanos()
         robot.recordEvent(
             String.format(
                 Locale.US,

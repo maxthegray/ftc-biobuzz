@@ -245,7 +245,8 @@ class ShooterSubsystemTest {
     }
 
     @Test
-    fun readyToFireNeedsBoth() {
+    fun readyToFireNeedsTheSpeedAndACentredGoalOnTarget() {
+        var centred = true
         setRpm(3000.0)
         spin { Shot(3000.0, 0.2) }
         tick(0.0)
@@ -257,7 +258,7 @@ class ShooterSubsystemTest {
         goalTx = 10.0
         Scheduler.schedule(
             turret.track(
-                goal = { goalTx?.let { GoalSighting(listOf(34), it, 10.0) } },
+                goal = { goalTx?.let { GoalSighting(listOf(34), it, 10.0, centred = centred) } },
                 captureNanos = { clock.nanos() },
                 robotHeading = { 0.0 },
                 robotVelocity = { Velocity.zero() },
@@ -271,6 +272,15 @@ class ShooterSubsystemTest {
         tick(1000.0)
         tick(1000.0)
         assertTrue(turret.onTarget)
+        assertTrue(readyToFire(shooter, turret))
+
+        // One tag, so the turret is on the tag and not the middle of the CELL.
+        centred = false
+        tick()
+        assertTrue(turret.onTarget)
+        assertFalse(readyToFire(shooter, turret))
+        centred = true
+        tick()
         assertTrue(readyToFire(shooter, turret))
 
         setRpm(0.0)

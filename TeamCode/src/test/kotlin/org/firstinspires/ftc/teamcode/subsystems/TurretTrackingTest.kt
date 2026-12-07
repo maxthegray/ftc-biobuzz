@@ -562,4 +562,14 @@ class TurretTrackingTest {
         tick()
         assertEquals(-5.0, turret.leadDeg, 1e-9)
     }
+
+    @Test
+    fun theReachEndsWhereTheServosRunOut() {
+        assertEquals(-100.0, turret.reachDeg().start, 1e-9)
+        assertEquals(100.0, turret.reachDeg().endInclusive, 1e-9)
+        TurretConfig.forwardPosition = 0.1
+        assertEquals(-50.0, turret.reachDeg().start, 1e-9)
+        TurretConfig.degPerPosition = -500.0
+        assertEquals(50.0, turret.reachDeg().endInclusive, 1e-9)
+    }
 }
