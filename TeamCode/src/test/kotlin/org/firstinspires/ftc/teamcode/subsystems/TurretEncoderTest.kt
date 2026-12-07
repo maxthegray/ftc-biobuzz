@@ -83,16 +83,87 @@ class TurretEncoderTest {
     }
 
     @Test
-    fun aStillTurretTakesTheReadingNearestItsTarget() {
+    fun aTurretLeftTurnedReadsRightOnceItArrives() {
         physicalDeg = 120.0
         Scheduler.schedule(turret.aim { 0.0 })
         tick()
         // One encoder reading fits every 122.7° of turret: next to 0° it reads as -2.7°.
         assertEquals(120.0 - 360.0 / ratio, turret.measuredDeg, 1e-6)
-        Scheduler.schedule(turret.aim { 118.0 })
+        moveTo(0.0)
         repeat(15) { tick() }
-        assertEquals(120.0, turret.measuredDeg, 1e-6)
-        assertEquals(120.0, turret.angleDeg, 1e-6)
+        assertFalse(turret.encoderFault)
+        assertEquals(0.0, turret.measuredDeg, 1e-6)
+        assertEquals(0.0, turret.angleDeg, 1e-6)
+    }
+
+    /** Turns the turret to [deg] at 300°/s. */
+    private fun moveTo(deg: Double) {
+        while (abs(deg - physicalDeg) > 1e-9) {
+            physicalDeg += (deg - physicalDeg).coerceIn(-6.0, 6.0)
+            tick()
+        }
+    }
+
+    @Test
+    fun aJamKeepsTheMeasuredAngleAndEndsWhenTheTurretMoves() {
+        // 100, 123 and 245 from the target: where a wrong encoder turn looks closer to it.
+        for (stuckDeg in listOf(80.0, 57.0, -65.0)) {
+            Scheduler.schedule(turret.aim { stuckDeg })
+            moveTo(stuckDeg)
+            repeat(40) { tick() }
+            assertFalse(turret.encoderFault)
+            Scheduler.schedule(turret.aim { 180.0 })
+            repeat(100) {
+                tick()
+                assertEquals(stuckDeg, turret.measuredDeg, 1e-6)
+            }
+            assertTrue("stuck at $stuckDeg", turret.encoderFault)
+            assertTrue(turret.health().contains("possible jam"))
+            assertEquals(0.0, turret.trimDeg, 0.0)
+
+            moveTo(180.0)
+            assertFalse(turret.encoderFault)
+            repeat(40) { tick() }
+            assertEquals(180.0, turret.measuredDeg, 1e-6)
+            assertEquals(180.0, turret.angleDeg, 1e-6)
+        }
+    }
+
+    @Test
+    fun aTurretStuckFromTheStartIsAFault() {
+        physicalDeg = 40.0
+        Scheduler.schedule(turret.aim { 0.0 })
+        repeat(40) { tick() }
+        assertTrue(turret.encoderFault)
+        assertEquals(40.0, turret.measuredDeg, 1e-6)
+    }
+
+    @Test
+    fun beforeStartAndWhileCentringThereIsNoFault() {
+        physicalDeg = 40.0
+        repeat(100) {
+            clock.advanceMs(20.0)
+            encoder.volts = (-physicalDeg * ratio + TurretConfig.encoderForwardDeg).mod(360.0) / 360.0 * RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS
+            turret.periodic()
+        }
+        assertFalse(turret.encoderFault)
+        Scheduler.schedule(turret.centreServos())
+        repeat(100) { tick() }
+        assertFalse(turret.encoderFault)
+    }
+
+    @Test
+    fun recalibratingStartsTheEncoderOver() {
+        physicalDeg = 80.0
+        Scheduler.schedule(turret.aim { 0.0 })
+        repeat(40) { tick() }
+        assertTrue(turret.encoderFault)
+        TurretConfig.encoderForwardDeg = turret.encoderRawDeg
+        physicalDeg = 0.0
+        turret.recalibrated()
+        repeat(40) { tick() }
+        assertFalse(turret.encoderFault)
+        assertEquals(0.0, turret.measuredDeg, 1e-6)
     }
 
     @Test
@@ -139,7 +210,6 @@ class TurretEncoderTest {
         Scheduler.schedule(turret.aim { 90.0 })
         repeat(40) { tick() }
         assertTrue(turret.encoderFault)
-        assertTrue(turret.measuredDeg.isNaN())
         assertEquals(0.0, turret.trimDeg, 1e-9)
         assertEquals(90.0, turret.angleDeg, 1e-9)
     }
@@ -181,15 +251,16 @@ class TurretEncoderTest {
 
     @Test
     fun aWorkingEncoderNeverFaults() {
-        follow = true
-        Scheduler.schedule(turret.aim { 0.0 })
-        tick()
-        Scheduler.schedule(turret.aim { 90.0 })
-        repeat(40) { tick() }
-        Scheduler.schedule(turret.aim { -200.0 })
-        repeat(40) { tick() }
-        assertFalse(turret.encoderFault)
-        assertEquals(-200.0, turret.measuredDeg, 0.5)
+        for (target in listOf(0.0, 90.0, -200.0, 260.0)) {
+            Scheduler.schedule(turret.aim { target })
+            repeat(11) { tick() } // the servos start 220 ms late
+            moveTo(target)
+            repeat(40) {
+                tick()
+                assertFalse(turret.encoderFault)
+            }
+            assertEquals(target, turret.measuredDeg, 1e-6)
+        }
     }
 
     /** True goal angle minus true turret angle, degrees: at the end of the steady motion, then from 0.5 s after it stops. */

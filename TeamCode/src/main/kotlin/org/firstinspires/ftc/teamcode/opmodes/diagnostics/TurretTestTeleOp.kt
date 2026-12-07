@@ -99,7 +99,7 @@ class TurretTestTeleOp : TeleOpBase() {
             instant {
                 TurretConfig.forwardPosition += (turret.targetDeg + turret.trimDeg) / TurretConfig.degPerPosition
                 TurretConfig.encoderForwardDeg = turret.encoderRawDeg
-                turret.clearTrim()
+                turret.recalibrated()
                 aimDeg = 0.0
             }.requiring(turret),
         )

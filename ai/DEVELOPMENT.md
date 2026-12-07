@@ -299,18 +299,20 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   port, its 60-tooth gear on the turret's 176-tooth gear): `periodic()` turns
   the voltage into `measuredDeg` with `encoderForwardDeg` / `encoderReversed`
   (Turret Test). One reading fits every 122.7° of turret, so the angle
-  follows on from the last one, and once the turret has held still 250 ms it
-  takes the fit nearest `targetDeg` (no homing; right after power-up too),
-  unless the target moved over 15° in that time: the turret hasn't started yet.
+  follows on from the last one, and once the turret has held still 250 ms with
+  a fit within 15° of `targetDeg` it takes that fit (no homing; right after
+  power-up too), unless the target moved over 15° in the last 0.5 s: the
+  turret may not have started yet.
   `writeHardware()` adds `trimDeg` to the servo command: while still and
   within 15° of the target it grows by `trimGainPerS` × error per second, up
   to `maxTrimDeg`, so servo calibration and backlash can't leave it off. It
   waits while `leadDeg` is over 0.5°.
 - `angleDeg` is `measuredDeg`, or without a working encoder a model: the
-  target from `servoLagMs` ago, reached at `maxTurretDegPerS`. If the model
-  moves 45° while the encoder stays still for 0.5 s (unplugged or jammed),
-  `encoderFault` latches for the op-mode: trim off, aiming by the model, a
-  `FAULT` in Health. Match runs without the encoder configured (Health says
+  target from `servoLagMs` ago, reached at `maxTurretDegPerS`. If the measured
+  angle stays over 30° from the target for 0.5 s with the encoder still (a jam,
+  an unplugged encoder or a wrong `encoderForwardDeg`), `encoderFault` is set:
+  trim off, aiming by the model, a `FAULT` in Health. `measuredDeg` keeps its
+  value through it, and the fault clears once the encoder moves 5° of turret. Match runs without the encoder configured (Health says
   so); Turret Test requires it. `soloServo` (Turret Test's fighting sweep)
   powers one servo and turns the others' PWM off; every op-mode's first
   write powers them all again.
