@@ -185,6 +185,12 @@ in `TurretConfig` (Panels); copy the final values into the code. The Driver
 Station shows the calibration numbers, or `error deg` and `lead deg` while
 tracking; the rest is in the log (`Turret/`, `Limelight/`).
 
+**Meshing the servos:** with both disengaged from the turret gear, start
+Turret Test and press **R2**: both hold position 0.5 (no calibration or
+encoder correction) and the screen says so. Stop, power off, and mesh them
+with the turret facing front, without turning them. Set `forwardPosition` to
+0.5 in the code and deploy before running the turret again, then do steps 0–3.
+
 0. **Encoder:** hold **dpad left** through more than 115° of turret (one
    encoder turn): `encoder raw deg` must sweep 0–360 smoothly and wrap
    without a gap. A range that stops short means the ELC's analog

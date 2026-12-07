@@ -67,6 +67,7 @@ class TurretSubsystem(
     private var steadySinceNs = 0L
     private var modelWhenEncoderMovedDeg = 0.0
     private var lastWriteNs: Long? = null
+    private var centring = false
     private var writtenSoloServo = Int.MIN_VALUE // the first write enables every servo, even one a test left limp
 
     /** Where the aim is, without the lead: the camera and the robot's turn move this, never [targetDeg]. */
@@ -229,7 +230,7 @@ class TurretSubsystem(
         }
         servos.forEachIndexed { i, servo ->
             val trim = if (i == 0) 0.0 else TurretConfig.secondServoTrim
-            val position = (TurretConfig.forwardPosition + trim + commandDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
+            val position = if (centring) 0.5 else (TurretConfig.forwardPosition + trim + commandDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
             if (i == 0) servoPosition = position
             servo.position = position
         }
@@ -246,7 +247,7 @@ class TurretSubsystem(
         val now = clock.nanos()
         val dt = lastWriteNs?.let { (now - it) / 1e9 } ?: 0.0
         lastWriteNs = now
-        if (abs(leadDeg) > STILL_DEG) return
+        if (centring || abs(leadDeg) > STILL_DEG) return
         val errorDeg = targetDeg - measuredDeg
         if (!errorDeg.isFinite() || abs(errorDeg) > TRIM_WINDOW_DEG || now - stillSinceNs < STILL_NS) return
         val max = TurretConfig.maxTrimDeg
@@ -344,6 +345,16 @@ class TurretSubsystem(
                 targetDeg = aimDeg
                 modelDeg = targetDeg
                 angleDeg = measuredDeg.takeIf { it.isFinite() } ?: modelDeg
+            }.requiring(this).setEnd { makeSafe() },
+        )
+
+    /** Holds every servo at position 0.5, ignoring the calibration and the encoder, until interrupted: for meshing them with the turret. */
+    fun centreServos(): Command =
+        logged(
+            "Turret servos to 0.5",
+            infinite {
+                centring = true
+                soloServo = -1
             }.requiring(this).setEnd { makeSafe() },
         )
 
@@ -454,6 +465,7 @@ class TurretSubsystem(
 
     /** Stops aiming; the servos keep holding the aim, without the lead. */
     private fun makeSafe() {
+        centring = false
         aimMode = AimMode.NONE
         leadDeg = 0.0
         targetDeg = aimDeg
