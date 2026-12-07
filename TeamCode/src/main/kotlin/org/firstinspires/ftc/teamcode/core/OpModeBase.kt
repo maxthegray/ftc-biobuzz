@@ -63,9 +63,6 @@ abstract class OpModeBase : LinearOpMode() {
     /** Called every tick during the main loop. */
     protected open fun onLoop() {}
 
-    /** Set false to suppress the live robot/path drawing on the Panels field view. */
-    protected open val publishFieldView: Boolean get() = true
-
     private val fieldView = FieldView()
     private var fieldViewDrive: MecanumDriveSubsystem? = null
     private var telemetryFailures = 0
@@ -152,7 +149,7 @@ abstract class OpModeBase : LinearOpMode() {
                 onInitLoop()
                 safeTelemetry {
                     publishHealth(includeInitOnly = true)
-                    if (publishFieldView) fieldView.draw(fieldViewDrive)
+                    fieldView.draw(fieldViewDrive)
                     telemetryBag.flush()
                 }
                 sleep(20)
@@ -187,7 +184,7 @@ abstract class OpModeBase : LinearOpMode() {
                     telemetry = {
                         publishLoopTiming()
                         publishHealth(includeInitOnly = false)
-                        if (publishFieldView) fieldView.draw(fieldViewDrive)
+                        fieldView.draw(fieldViewDrive)
                         if (telemetryBag.flush()) robot.profile.resetMaxima()
                     },
                 )

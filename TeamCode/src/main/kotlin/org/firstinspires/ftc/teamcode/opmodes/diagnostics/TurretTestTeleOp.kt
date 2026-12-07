@@ -53,8 +53,6 @@ class TurretTestTeleOp : TeleOpBase() {
     private lateinit var turret: TurretSubsystem
     private var aimDeg = 0.0
 
-    override val startsAtFieldPose: Boolean get() = false
-
     override val diagnosticStartPose: Pose
         get() = Pose(RobotConfig.Field.LENGTH_INCHES / 2.0, RobotConfig.Field.LENGTH_INCHES / 2.0, 0.0)
 

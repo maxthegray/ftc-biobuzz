@@ -137,8 +137,8 @@ facing away from your alliance wall), Circle (field-centric) and
 installs stick driving as the drive's default command. It starts at the pose
 this alliance's auto ended at, or assumes the park pose
 (`RobotConfig.Match.PARK_RED`) and warns in Health; match teleops come in a
-RED and a BLUE class like autos. Diagnostics that measure from zero set
-`startsAtFieldPose = false`.
+RED and a BLUE class like autos. Diagnostics that start somewhere else override
+`diagnosticStartPose`.
 Match teleop also buzzes both controllers twice at 1:00 left (FLOWER
 ownership unlocks) and three times at 0:20 left (`TeleOpBase.onStart`).
 

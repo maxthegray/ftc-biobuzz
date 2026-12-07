@@ -48,11 +48,8 @@ import org.firstinspires.ftc.teamcode.vision.TagSighting
  */
 abstract class TeleOpBase : OpModeBase() {
 
-    /** False for diagnostics that start from [diagnosticStartPose]: no handoff is taken and no park is assumed. */
-    protected open val startsAtFieldPose = true
-
-    /** Where a diagnostic with [startsAtFieldPose] false starts. */
-    protected open val diagnosticStartPose: Pose get() = Pose.zero()
+    /** Where a diagnostic starts. Null in a match: auto's handoff, or else the park pose. */
+    protected open val diagnosticStartPose: Pose? get() = null
 
     protected lateinit var drive: MecanumDriveSubsystem
         private set
@@ -111,7 +108,7 @@ abstract class TeleOpBase : OpModeBase() {
     }
 
     private fun pickStartPose(): Pair<Pose, PoseSource> {
-        if (!startsAtFieldPose) return diagnosticStartPose to PoseSource.START
+        diagnosticStartPose?.let { return it to PoseSource.START }
         val handoff = PoseHandoff.take(alliance, robot.clock.nanos())
         val fromAuto = handoff.pose
         if (fromAuto != null) {

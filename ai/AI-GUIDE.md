@@ -315,8 +315,8 @@ drive.pose / drive.velocity / drive.atPose(target) / drive.toggleFieldCentric()
    `startingPose` to the Pinpoint at every INIT: an autonomous passes its
    field start pose; teleop passes auto's final pose from `PoseHandoff`, or
    else `alliance.mirror(RobotConfig.Match.PARK_RED)` with `poseSource`
-   `ASSUMED_PARK` and a Health warning (diagnostics that set
-   `startsAtFieldPose = false` start at zero). A read that disagrees before one confirms it is a
+   `ASSUMED_PARK` and a Health warning (diagnostics that override
+   `diagnosticStartPose` start there). A read that disagrees before one confirms it is a
    pre-reset sample: the pose is written again, and `ready` stays false until
    a read confirms it within 0.5 in / 1° (fault after five seconds). The pose
    is written, not recalibrated: `Constants` sets Pedro's Pinpoint

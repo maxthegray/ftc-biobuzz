@@ -22,7 +22,6 @@ class VisionTestTeleOp : OpModeBase() {
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = listOf(Preflight.Requirement(RobotConfig.Vision.LIMELIGHT, Limelight3A::class.java))
-    override val publishFieldView: Boolean get() = false
 
     override fun configure() {
         limelight = robot.register(LimelightSubsystem())

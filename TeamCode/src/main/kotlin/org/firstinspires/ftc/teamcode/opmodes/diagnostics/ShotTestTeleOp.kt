@@ -6,6 +6,7 @@ import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitUntil
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
+import com.pedropathing.math.Pose
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import java.util.Locale
 import org.firstinspires.ftc.teamcode.RobotConfig
@@ -50,7 +51,7 @@ class ShotTestTeleOp : TeleOpBase() {
     private var made = 0
     private var missed = 0
 
-    override val startsAtFieldPose: Boolean get() = false
+    override val diagnosticStartPose: Pose get() = Pose.zero()
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.standard + Preflight.mechanisms
