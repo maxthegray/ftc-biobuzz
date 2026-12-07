@@ -440,9 +440,8 @@ def handler_for(library):
                              "/style.css": ("style.css", "text/css"),
                              "/icons.svg": ("icons.svg", "image/svg+xml"),
                              # See vendor/fonts/README.md.
-                             "/vendor/fonts/SourceSansPro-Regular.ttf": ("vendor/fonts/SourceSansPro-Regular.ttf", "font/ttf"),
-                             "/vendor/fonts/SourceSansPro-SemiBold.ttf": ("vendor/fonts/SourceSansPro-SemiBold.ttf", "font/ttf"),
-                             "/vendor/fonts/GeistMono-latin.woff2": ("vendor/fonts/GeistMono-latin.woff2", "font/woff2")}
+                             "/vendor/fonts/Roboto-Regular.ttf": ("vendor/fonts/Roboto-Regular.ttf", "font/ttf"),
+                             "/vendor/fonts/Roboto-Medium.ttf": ("vendor/fonts/Roboto-Medium.ttf", "font/ttf")}
                     if url.path not in files:
                         self.send_json({"error": "Not found"}, 404)
                         return

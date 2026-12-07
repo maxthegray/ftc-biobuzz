@@ -148,7 +148,6 @@ async function openRun(id) {
     $('run-status').textContent = run.report.truncated ? 'Partial log' : 'No readable samples';
     $('run-status').hidden = !run.report.truncated && !run.report.empty;
     $('run-status').classList.toggle('warning', run.report.truncated || run.report.empty);
-    $('field-size').textContent = `${run.fieldLengthIn} × ${run.fieldLengthIn} in`;
     $('scrub').max = run.endSec;
     $('duration').textContent = fmtTime(run.endSec);
     $('duration').title = `Log ends at ${fmt(run.endSec)} s`;

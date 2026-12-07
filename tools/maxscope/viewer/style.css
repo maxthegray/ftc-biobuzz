@@ -1,19 +1,17 @@
-@font-face { font-family: "Source Sans Pro"; font-weight: 400; src: url("/vendor/fonts/SourceSansPro-Regular.ttf"); font-display: block; }
-@font-face { font-family: "Source Sans Pro"; font-weight: 600; src: url("/vendor/fonts/SourceSansPro-SemiBold.ttf"); font-display: block; }
-@font-face { font-family: "Geist Mono"; font-weight: 100 900; src: url("/vendor/fonts/GeistMono-latin.woff2"); font-display: block; }
+@font-face { font-family: "Roboto"; font-weight: 400; src: url("/vendor/fonts/Roboto-Regular.ttf"); font-display: block; }
+@font-face { font-family: "Roboto"; font-weight: 500; src: url("/vendor/fonts/Roboto-Medium.ttf"); font-display: block; }
 
 /* Design tokens. Everything below this block uses them, and the canvases read them too (ui.js). */
 :root {
-  /* Type: one face for words, one for numbers, five sizes, two weights. */
-  --font-ui: "Source Sans Pro", "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  /* Type: one face, five sizes, two weights. */
+  --font: "Roboto", "Helvetica Neue", Arial, sans-serif;
   --text-xs: 11px;     /* axis ticks, column headers, units */
   --text-sm: 12px;     /* numbers, secondary text */
   --text-md: 14px;     /* interface */
   --text-lg: 16px;     /* run and panel titles */
   --text-xl: 20px;     /* playback clock, readouts */
   --regular: 400;
-  --strong: 600;
+  --strong: 500;
 
   /* Spacing */
   --space-1: 4px;
@@ -192,7 +190,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: var(--regular) var(--text-md)/1.4 var(--font-ui);
+  font: var(--regular) var(--text-md)/1.4 var(--font);
   font-variant-numeric: tabular-nums;
 }
 
@@ -202,19 +200,11 @@ strong { font-weight: var(--strong); }
 canvas { display: block; width: 100%; height: 100%; }
 .muted { color: var(--muted); font-size: var(--text-sm); }
 
-.mono, time, .time, .duration, .run-length, .run small, .run-day, #run-file, .metric strong, .pose-readouts strong, .turret-status, .pad-data,
-.overlay-length, .overlay-poses, .overlay-option-date, .overlay-option-length, .metric-overlays, .chart-value, .chart-overlay-values,
-.layer-extremes, .discrete-value, .channel-unit, input[type="number"] {
-  font-family: var(--font-mono);
-}
-
 /* Small quiet headings: table columns, readout names, groups */
 .metric .label, .field-activity-heading, .overlay-group, .shots thead th, .pad-name {
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: var(--regular);
-  letter-spacing: .05em;
-  text-transform: uppercase;
 }
 
 .empty {
@@ -366,8 +356,7 @@ input[type="checkbox"] { margin: 0; accent-color: var(--muted); }
 .brand {
   margin: 0 var(--space-2) var(--space-1);
   color: var(--ink);
-  font: var(--strong) var(--text-lg)/var(--control) var(--font-mono);
-  letter-spacing: -.04em;
+  font: var(--strong) var(--text-lg)/var(--control) var(--font);
   text-decoration: none;
 }
 
@@ -429,7 +418,7 @@ input[type="checkbox"] { margin: 0; accent-color: var(--muted); }
 .run-overlay.on, .overlay-swatch {
   background: var(--run);
   color: var(--overlay-ink);
-  font: var(--strong) var(--text-xs)/1 var(--font-mono);
+  font: var(--strong) var(--text-xs)/1 var(--font);
 }
 
 .run-overlay.on:hover { background: var(--run) !important; color: var(--overlay-ink) !important; }
@@ -519,7 +508,7 @@ header {
 .ticks { top: 0; height: 36px; border-bottom: 1px solid var(--neutral); }
 .tick { position: absolute; bottom: 0; left: calc(var(--at) * 100%); width: 1px; height: 5px; background: var(--neutral); }
 .tick.major { height: 20px; background: var(--muted); }
-.tick span { position: absolute; bottom: 8px; left: 5px; color: var(--muted); font: var(--text-xs)/1.2 var(--font-mono); }
+.tick span { position: absolute; bottom: 8px; left: 5px; color: var(--muted); font: var(--text-xs)/1.2 var(--font); }
 
 .tick.flip span { right: 5px; left: auto; }
 .scrub-markers { z-index: 3; top: 29px; height: 7px; pointer-events: none; }
@@ -583,14 +572,14 @@ header {
 .metric-overlay { display: flex; align-items: center; gap: var(--space-1); }
 
 /* Field. Square to its column's width, but never so tall that the readouts leave the window. */
-.field-wrap { position: relative; width: 100%; aspect-ratio: 1; max-height: max(320px, calc(100dvh - 320px)); }
+.field-wrap { position: relative; margin: 0 var(--space-3); aspect-ratio: 1; max-height: max(320px, calc(100dvh - 300px)); }
 /* Out of flow, so the canvas's own pixel size never feeds back into its wrapper's height. */
 .field-wrap > canvas { position: absolute; inset: 0; cursor: crosshair; }
 
 .field-status {
   position: absolute;
   top: var(--space-2);
-  left: var(--space-3);
+  left: var(--space-2);
   padding: 2px 6px;
   border-radius: var(--radius-mark);
   background: var(--tooltip);
@@ -599,8 +588,8 @@ header {
 }
 
 .field-status:empty { display: none; }
-.turret-status { right: var(--space-3); left: auto; color: var(--ink); font-size: var(--text-xs); }
-.field-hint, .field-zoom { top: auto; bottom: 48px; color: var(--ink); }
+.turret-status { right: var(--space-2); left: auto; color: var(--ink); font-size: var(--text-xs); }
+.field-hint, .field-zoom { top: auto; bottom: var(--space-2); color: var(--ink); }
 .field-hint { left: 50%; white-space: nowrap; transform: translateX(-50%); }
 .field-zoom { display: flex; align-items: center; gap: var(--space-2); }
 
@@ -615,7 +604,6 @@ header {
 
 .start-pose { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-1) var(--space-3); color: var(--muted); }
 .start-pose input { color: var(--ink); }
-.field-caption { padding: 0 var(--space-3) var(--space-2); color: var(--muted); font-size: var(--text-sm); }
 .overlay-poses { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-1) var(--space-3); font-size: var(--text-sm); }
 .overlay-pose { display: flex; align-items: center; gap: var(--space-2); }
 
@@ -672,12 +660,12 @@ header {
   white-space: nowrap;
 }
 
-.shots td { font: var(--text-sm)/1 var(--font-mono); }
+.shots td { font: var(--text-sm)/1 var(--font); }
 .shots thead th { position: sticky; z-index: 1; top: 0; background: var(--surface); }
 .shots .shot-balls, .shots .shots-balls-head { text-align: left; }
 /* The last column takes the spare width, so the numbers stay close together. */
 .shots .shot-flags, .shots .shots-flags-head { width: 100%; padding-left: 0; text-align: left; }
-.shots .shot-flags { color: var(--warning); font-family: var(--font-ui); }
+.shots .shot-flags { color: var(--warning); }
 .shots .shot-action { padding: 0; }
 .shots .shots-run th { height: 36px; padding-bottom: 6px; background: none; font-size: var(--text-md); font-weight: var(--regular); text-align: left; vertical-align: bottom; }
 .shots-run time { margin-left: var(--space-2); color: var(--muted); font-size: var(--text-sm); }
@@ -687,7 +675,7 @@ header {
 .shot.current td { background: var(--selected); }
 .shot.current td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 .shot:focus-visible { outline-offset: -2px; }
-.shot .none { color: var(--muted); font-family: var(--font-ui); font-style: italic; }
+.shot .none { color: var(--muted); font-style: italic; }
 .ball { display: inline-block; width: 13px; color: var(--failure); font-weight: var(--strong); }
 .ball.made { color: var(--success); }
 .shot.struck td:not(.shot-action, .shot-balls, .shot-flags) { text-decoration: line-through; }

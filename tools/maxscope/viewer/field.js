@@ -6,8 +6,8 @@ import {drawBiobuzz, drawTileNames, hiveStates} from './field-elements.js';
 export function drawField() {
   if (!state.run || !$('field').clientWidth) return;
   const {ctx, width, height} = context($('field'));
-  const length = state.run.fieldLengthIn, view = state.fieldView, size = Math.min(width - 78, height - 58);
-  const left = (width - size) / 2 + 8, top = 17, cell = size / view.tiles;
+  const length = state.run.fieldLengthIn, view = state.fieldView, size = Math.min(width, height) - 3;
+  const left = (width - size) / 2, top = (height - size) / 2, cell = size / view.tiles;
   state.fieldGeometry = {left, top, size};
   const [fieldLeft, fieldTop] = fieldPoint([0, length], view, left, top, size), fieldSize = length / view.span * size;
   const expanded = view.tiles > 6;
@@ -20,22 +20,13 @@ export function drawField() {
     ctx.fillStyle = colors.field; ctx.fillRect(fieldLeft, fieldTop, fieldSize, fieldSize);
   }
   // Foam tile seams, then the walls over them.
-  ctx.lineWidth = 2; ctx.strokeStyle = colors.grid; ctx.font = colors.mono;
-  const labelEvery = Math.ceil(view.tiles / 6);
+  ctx.lineWidth = 2; ctx.strokeStyle = colors.grid;
   for (let i = 0; i <= view.tiles; i++) {
-    const at = i * cell, tileX = Math.round(view.minX / view.tile) + i, tileY = Math.round(view.minY / view.tile) + view.tiles - i;
+    const at = i * cell;
     ctx.beginPath(); ctx.moveTo(left + at, top); ctx.lineTo(left + at, top + size); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(left, top + at); ctx.lineTo(left + size, top + at); ctx.stroke();
-    const label = index => fmt(index * view.tile, index === 0 ? 0 : 1);
-    ctx.fillStyle = colors['field-label'];
-    if (tileX % labelEvery === 0) { ctx.textAlign = 'center'; ctx.fillText(label(tileX), left + at, top + size + 16); }
-    if (tileY % labelEvery === 0) { ctx.textAlign = 'right'; ctx.fillText(label(tileY), left - 8, top + at + 3); }
   }
   ctx.strokeStyle = colors.wall; ctx.lineWidth = 2.5; ctx.strokeRect(fieldLeft, fieldTop, fieldSize, fieldSize);
-  ctx.fillStyle = colors['field-label']; ctx.textAlign = 'center';
-  ctx.fillText('AUDIENCE WALL · +X →', left + size / 2, height - 4);
-  // Along the left edge, clear of the tick labels.
-  ctx.save(); ctx.translate(10, top + size / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('+Y →', 0, 0); ctx.restore();
   ctx.save(); ctx.beginPath(); ctx.rect(left, top, size, size); ctx.clip();
   if ($('field-elements-toggle').checked) {
     const at = point => fieldPoint(point, view, left, top, size), scale = size / view.span;
@@ -133,7 +124,7 @@ export function drawField() {
   if (aim && !offView) {
     // Every tag in the frame, from where the camera was when it took the image: a thin ray, and a
     // labelled dot where the Full 3D solve placed it.
-    ctx.font = colors.mono; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = colors.text; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     for (const tag of tagSightings(state.run.playback, state.time)) {
       const [fromX, fromY] = fieldPoint(tag.origin, view, left, top, size);
       const end = tag.point ?? [tag.origin[0] + Math.cos(tag.bearing) * view.span * 2, tag.origin[1] + Math.sin(tag.bearing) * view.span * 2];

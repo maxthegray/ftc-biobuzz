@@ -319,7 +319,7 @@ All spacing, color, radius and type live in the token blocks at the top of
 `viewer/style.css` (shared, light, dark); the canvases and the 3D page read the
 same tokens. The accent is only for the active state, the primary action and
 selection. Green and red only mean made and missed; faults and warnings are
-`--warning`. Icons are in `viewer/icons.svg`, fonts in `viewer/vendor/fonts`.
+`--warning`. Icons are in `viewer/icons.svg`, the font in `viewer/vendor/fonts`.
 
 ```sh
 python3 -m unittest tools/logs/test_analyze_wpilog.py tools/maxscope/test_log_viewer.py tools/maxscope/test_traction.py tools/maxscope/test_battery.py tools/maxscope/test_shots.py

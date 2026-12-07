@@ -272,7 +272,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
         value.title = `Run ${strip.overlay.letter}: ${value.textContent}`;
         return value;
       })));
-      ctx.font = colors.mono; ctx.textBaseline = 'middle';
+      ctx.font = colors.text; ctx.textBaseline = 'middle';
       // Run letters in the left margin, once there is more than one run to tell apart.
       if (strips.length) {
         ctx.textAlign = 'right';
@@ -589,7 +589,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       const [start, end] = state.window;
       const [left, marginRight] = margins(chart), right = width - marginRight, top = 21, bottom = height - 22;
       const x = t => left + (t - start) / (end - start) * (right - left);
-      ctx.font = colors.mono; ctx.lineWidth = 1;
+      ctx.font = colors.text; ctx.lineWidth = 1;
       for (let i = 0; i <= 2; i++) {
         const at = top + (bottom - top) * i / 2;
         ctx.strokeStyle = colors['chart-grid']; ctx.beginPath(); ctx.moveTo(left, at); ctx.lineTo(right, at); ctx.stroke();
@@ -683,7 +683,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
     const color = colors.layers[layer.slot], unit = layer.option?.unit ? ' ' + layer.option.unit : '';
     const {min, max} = chart.extremes;
     const marks = max[1] === min[1] ? [['max', max]] : [['max', max], ['min', min]];
-    ctx.font = colors.mono; ctx.textBaseline = 'middle';
+    ctx.font = colors.text; ctx.textBaseline = 'middle';
     for (const [kind, [time, value]] of marks) {
       const px = x(time), py = y(value);
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.globalAlpha = 0.45; ctx.setLineDash([2, 3]);
@@ -720,7 +720,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
         if (trace.overlay.visible && trace.data.length) rows.push([`  ${trace.overlay.letter}  ${fmt(sampleAt(trace.data, state.hoverTime))}${unit}`, colors.overlays[trace.overlay.slot]]);
       }
     }
-    ctx.font = colors.mono;
+    ctx.font = colors.text;
     const boxWidth = Math.max(...rows.map(([text]) => ctx.measureText(text).width)) + 28, boxHeight = rows.length * 15 + 8;
     let left = state.hoverX + 12;
     if (left + boxWidth > width - 4) left = state.hoverX - 12 - boxWidth;

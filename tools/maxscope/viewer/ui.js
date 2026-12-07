@@ -86,7 +86,7 @@ const cssColors = () => {
   const names = ['field', 'off-field', 'hatch', 'grid', 'field-label', 'wall', 'trail-future', 'run-a', 'turret', 'goal', 'tag',
     'chart-grid', 'chart-label', 'accent', 'ink', 'muted', 'surface', 'lane', 'lane-off', 'lane-edge', 'lane-ink', 'warning', 'tooltip', 'alliance-red', 'alliance-blue', 'frame', 'flower', 'flower-core'];
   return {...Object.fromEntries(names.map(name => [name, read(name)])),
-    mono: `${read('text-xs')} ${read('font-mono')}`, strong: `${read('strong')} ${read('text-xs')} ${read('font-mono')}`,
+    text: `${read('text-xs')} ${read('font')}`, strong: `${read('strong')} ${read('text-xs')} ${read('font')}`,
     lanes: Array.from({length: 6}, (_, i) => read(`lane-${i}`)), layers: Array.from({length: 8}, (_, i) => read(`layer-${i}`)),
     overlays: Array.from({length: 4}, (_, i) => read(`overlay-${i}`))};
 };
