@@ -23,43 +23,23 @@ class AllianceTest {
     }
 
     @Test
-    fun blueMirrorsAcrossConfiguredFieldLengthLikePedro2PoseMirror() {
+    fun blueRotatesAboutTheFieldCentre() {
         val l = RobotConfig.Field.LENGTH_INCHES
-        // MIRROR symmetry = (L - x, y, pi - heading), which Pedro 2.1.1's Pose.mirror(L) produced.
-        assertPose(Pose(l - 10.0, 30.0, Math.PI), Alliance.BLUE.mirror(Pose(10.0, 30.0, 0.0), FieldSymmetry.MIRROR))
-        assertPose(Pose(l - 10.0, 20.0, Math.PI - 0.5), Alliance.BLUE.mirror(Pose(10.0, 20.0, 0.5), FieldSymmetry.MIRROR))
+        assertPose(Pose(l - 10.0, l - 30.0, Math.PI), Alliance.BLUE.mirror(Pose(10.0, 30.0, 0.0)))
     }
 
     @Test
-    fun blueMirrorNormalizesHeading() {
-        val mirrored = Alliance.BLUE.mirror(Pose(0.0, 0.0, Math.toRadians(-45.0)), FieldSymmetry.MIRROR)
-        assertEquals(RobotConfig.Field.LENGTH_INCHES, mirrored.x(), eps)
-        assertEquals(Math.toRadians(225.0), mirrored.heading(), eps)
-    }
-
-    @Test
-    fun mirrorsAreInvolutions() {
+    fun mirroringTwiceIsTheIdentity() {
         val p = Pose(48.0, 96.0, 2.0)
-        for (symmetry in FieldSymmetry.entries) {
-            assertPose(p, Alliance.BLUE.mirror(Alliance.BLUE.mirror(p, symmetry), symmetry))
-        }
+        assertPose(p, Alliance.BLUE.mirror(Alliance.BLUE.mirror(p)))
     }
 
     @Test
-    fun rotationalSymmetryRotatesAboutFieldCenter() {
-        val l = RobotConfig.Field.LENGTH_INCHES
-        assertPose(Pose(l - 10.0, l - 30.0, Math.PI), Alliance.BLUE.mirror(Pose(10.0, 30.0, 0.0), FieldSymmetry.ROTATE))
-    }
-
-    @Test
-    fun headingMirrorMatchesPoseMirrorHeadingForBothSymmetries() {
+    fun headingMirrorMatchesPoseMirrorHeading() {
         val p = Pose(20.0, 40.0, 0.7)
-        for (symmetry in FieldSymmetry.entries) {
-            val poseHeading = Alliance.BLUE.mirror(p, symmetry).heading()
-            val bareHeading = Alliance.BLUE.mirror(p.heading(), symmetry)
-            assertEquals("symmetry $symmetry", 0.0, Angle.normalizeSigned(poseHeading - bareHeading), eps)
-        }
-        assertEquals(1.25, Alliance.RED.mirror(1.25, FieldSymmetry.ROTATE), eps)
+        val difference = Alliance.BLUE.mirror(p).heading() - Alliance.BLUE.mirror(p.heading())
+        assertEquals(0.0, Angle.normalizeSigned(difference), eps)
+        assertEquals(1.25, Alliance.RED.mirror(1.25), eps)
     }
 
     @Test

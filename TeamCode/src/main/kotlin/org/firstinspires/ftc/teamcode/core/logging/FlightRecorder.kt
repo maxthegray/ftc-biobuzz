@@ -9,7 +9,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.max
-import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Clock
 import org.firstinspires.ftc.teamcode.core.GamepadEx
 import org.firstinspires.ftc.teamcode.core.LoopPhase
@@ -64,8 +63,8 @@ class FlightRecorder private constructor(
 
     /**
      * The same pose as [pose], re-encoded for AdvantageScope's 2D Field tab:
-     * a WPILib struct in the FTC field frame — metres about the field centre,
-     * rotated by the season's [RobotConfig.Field.FIELD_VIEW_QUARTER_TURNS].
+     * a WPILib struct in the FTC field frame — metres about the field centre
+     * (see [WpiStruct]).
      * [pose] stays in raw Pedro inches because that is what the line-graph
      * tab, `analyze_wpilog.py`, and the poses in `Constants.java` are all in —
      * reading a tuning number off a metric graph is its own bug.
@@ -171,13 +170,7 @@ class FlightRecorder private constructor(
                 poseValues[1] = p.y()
                 poseValues[2] = p.heading()
                 writer.appendDoubleArray(pose, poseValues, ts)
-                WpiStruct.encodePose2d(
-                    fieldPoseBytes,
-                    p.x(),
-                    p.y(),
-                    p.heading(),
-                    RobotConfig.Field.FIELD_VIEW_QUARTER_TURNS,
-                )
+                WpiStruct.encodePose2d(fieldPoseBytes, p.x(), p.y(), p.heading())
                 writer.appendRaw(fieldPose, fieldPoseBytes, ts)
                 val v = drive.velocity
                 velocityValues[0] = v.vx

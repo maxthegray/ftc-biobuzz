@@ -51,7 +51,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 
 | Channel | Type | Meaning |
 |---|---|---|
-| `Field/Robot` | `struct:Pose2d` | Pose in the FTC field frame for AdvantageScope's 2D field: metres about the centre, axes and heading turned by `RobotConfig.Field.FIELD_VIEW_QUARTER_TURNS` (display only) |
+| `Field/Robot` | `struct:Pose2d` | Pose in the FTC field frame for AdvantageScope's 2D field: metres about the centre, axes and heading turned a quarter turn (display only) |
 | `pose` | `double[]` | `[x in, y in, heading rad]`, raw Pedro frame |
 | `velocity` | `double[]` | `[vx in/s, vy in/s, omega rad/s]`, field frame |
 | `driveMode` | string | `IDLE`, `TELEOP`, `FOLLOWING`, `HOLDING`, `ROBOT_CENTRIC_FALLBACK` |
@@ -238,8 +238,8 @@ coverage: an absent command may simply be unlogged.
 Drag **`Field/Robot`** onto the 2D Field tab and pick an FTC field; its default
 coordinate system (**Center/Rotated**) is the one the channel is written for.
 `Field/Robot` is a WPILib `Pose2d` struct in the FTC field frame: metres about
-the field centre, rotated from Pedro's axes by
-`RobotConfig.Field.FIELD_VIEW_QUARTER_TURNS`. Graph `pose` (raw Pedro inches)
+the field centre, a quarter turn from Pedro's axes
+(`WpiStruct` in `core/logging/WpiLog.kt`). Graph `pose` (raw Pedro inches)
 when comparing against `Constants.java`; never put `pose` on the field, where
 its inches are read as metres.
 
@@ -249,9 +249,9 @@ away from the audience. The FTC frame is fixed by the red wall: +Y points from
 the red wall to the blue wall, and AdvantageScope draws it with the audience
 at the bottom of the screen. In BIOBUZZ the red wall is on the audience's left
 (the alliances are swapped from the usual layout), so the two frames differ by
-one quarter turn counter-clockwise and the constant is `1`. With the usual
-layout (red on the right) it is `-1`. Set it when the game launches, next to
-`SYMMETRY`. On screen a BIOBUZZ log shows Pedro (0, 0) at the bottom-left
+one quarter turn counter-clockwise. With the usual layout (red on the right)
+it is clockwise: change `WpiStruct` when the game launches, along with
+`Alliance.mirror`. On screen a BIOBUZZ log shows Pedro (0, 0) at the bottom-left
 corner and heading 0 pointing right; before this rotation existed the robot
 drew at the top-left facing down.
 
@@ -259,7 +259,7 @@ drew at the top-left facing down.
 corner (audience side, red side in BIOBUZZ) facing along the audience wall,
 start a teleop, drive one tile forward. The drawn robot must sit in the
 bottom-left corner pointing right and move right. A quarter-turn error means
-`FIELD_VIEW_QUARTER_TURNS` is wrong for this field; anything else is the
+the turn in `WpiStruct` is wrong for this field; anything else is the
 localizer. The rotation is display only — autonomous start poses, paths and
 `Alliance` stay in Pedro's frame and need no change when it changes.
 

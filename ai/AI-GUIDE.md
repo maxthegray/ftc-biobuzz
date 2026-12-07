@@ -367,20 +367,20 @@ implements the fault policy in lifecycle rule 5.
 - **Don't use Ivy's `PedroCommands`** for driving; use the drive's commands.
 - **Parametric end ≠ arrival.** Use `holdCommand` or `atPose` when arrival matters.
 - **Mirroring:** `Alliance.poses()` / `Alliance.mirror`, field length
-  `RobotConfig.Field.LENGTH_INCHES` (**141.5**), symmetry
-  `RobotConfig.Field.SYMMETRY`. Not `PoseFactory.mirrorX`, which only reflects.
+  `RobotConfig.Field.LENGTH_INCHES` (**141.5**), a 180° rotation this
+  season. Not `PoseFactory.mirrorX`, which only reflects.
 - **Foresight constants are the sensorbot's AutoTune output.** Never invent
   values; run AutoTune. The Pedro docs' example ForesightConfig numbers are
   another robot's.
 - **Only `Field/Robot` is rotated.** Pedro's frame (origin at the corner on
   the audience's left, +X along the audience wall) and the FTC frame
   AdvantageScope draws (origin at the centre, +Y from the red wall to the
-  blue wall) differ by a quarter turn whose sign depends on which wall is red
-  that season: `RobotConfig.Field.FIELD_VIEW_QUARTER_TURNS` (+1 for BIOBUZZ,
-  −1 when red is on the audience's right). `WpiStruct` applies it to the
+  blue wall) differ by a quarter turn whose direction depends on which wall is
+  red that season (counter-clockwise for BIOBUZZ, clockwise when red is on the
+  audience's right). `WpiStruct.encodePose2d` applies it to the
   field-view channel and nothing else: `pose`, `Constants.java`, autonomous
   start poses and `Alliance` are Pedro's frame and never change for it. A
-  robot drawn a quarter turn off means that constant, not a path.
+  robot drawn a quarter turn off means that turn, not a path.
 - **Pinpoint offsets map as** Pedro 2 `forwardPodY → xPodOffset`,
   `strafePodX → yPodOffset` (same `setOffsets(x, y)` call).
 - **Subsystem writes in `periodic`.** Don't.

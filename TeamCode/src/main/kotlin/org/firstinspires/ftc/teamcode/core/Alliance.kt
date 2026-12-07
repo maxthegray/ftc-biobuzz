@@ -6,50 +6,30 @@ import com.pedropathing.utils.Angle
 import org.firstinspires.ftc.teamcode.RobotConfig
 
 /**
- * How the season's field maps RED coordinates onto BLUE. FTC alternates
- * between the two from game to game, so this is per-season configuration
- * ([RobotConfig.Field.SYMMETRY]).
- */
-enum class FieldSymmetry {
-    /** Reflection across the field's vertical centreline: (L−x, y, π−h). Pedro 2's `Pose.mirror`. */
-    MIRROR,
-
-    /** 180° rotation about the field centre: (L−x, L−y, h+π). Assumes a square field. */
-    ROTATE,
-}
-
-/**
  * Alliance side. Autonomous poses are written once in RED coordinates and
- * transformed onto BLUE with the season's [FieldSymmetry] and
- * [RobotConfig.Field.LENGTH_INCHES].
+ * turned 180° about the field centre onto BLUE.
+ *
+ * BIOBUZZ is a rotation, not a reflection: the red LOADING ZONE is on tile A5
+ * and the blue on F2, the red GARDEN on A1 and the blue on F6 (manual Figures
+ * 9-2, 9-5), and the CELLs raised at setup are RED audience and BLUE far
+ * (Figure 10-2). Check the next game's field drawings: getting this wrong
+ * silently breaks every BLUE auton path.
  */
 enum class Alliance {
     RED,
     BLUE;
 
-    /** [pose] unchanged for RED; mapped onto the BLUE side for BLUE. */
-    fun mirror(
-        pose: Pose,
-        symmetry: FieldSymmetry = RobotConfig.Field.SYMMETRY,
-        fieldLength: Double = RobotConfig.Field.LENGTH_INCHES,
-    ): Pose = if (this == RED) {
+    /** [pose] unchanged for RED; turned onto the BLUE side for BLUE. */
+    fun mirror(pose: Pose): Pose = if (this == RED) {
         pose
     } else {
-        when (symmetry) {
-            FieldSymmetry.MIRROR -> Pose(fieldLength - pose.x(), pose.y(), Math.PI - pose.heading())
-            FieldSymmetry.ROTATE -> Pose(fieldLength - pose.x(), fieldLength - pose.y(), pose.heading() + Math.PI)
-        }
+        val length = RobotConfig.Field.LENGTH_INCHES
+        Pose(length - pose.x(), length - pose.y(), pose.heading() + Math.PI)
     }
 
     /** A bare heading (e.g. a turn target) transformed the same way as a pose's heading, in [0, 2π). */
-    fun mirror(
-        headingRadians: Double,
-        symmetry: FieldSymmetry = RobotConfig.Field.SYMMETRY,
-    ): Double = when {
-        this == RED -> headingRadians
-        symmetry == FieldSymmetry.MIRROR -> Angle.normalize(Math.PI - headingRadians)
-        else -> Angle.normalize(headingRadians + Math.PI)
-    }
+    fun mirror(headingRadians: Double): Double =
+        if (this == RED) headingRadians else Angle.normalize(headingRadians + Math.PI)
 
     /**
      * A Pedro [PoseFactory] (headings in degrees) whose poses are written in

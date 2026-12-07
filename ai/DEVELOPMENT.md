@@ -243,7 +243,7 @@ Everything else is Ivy or Pedro. Each remaining helper has one job:
 | `MecanumDriveSubsystem` | The one drive owner: stick shaping, field-centric, drive commands with requirements, interruption cleanup and measured completion |
 | `LocalizerSubsystem` | Start pose written at every INIT, Pinpoint readiness/fault watchdog |
 | `GamepadEx`, `Trigger` | Deadbanded sticks, edges, and button bindings that schedule Ivy commands (Ivy has none) |
-| `Alliance` | RED→BLUE transform with the season's symmetry (mirror or rotate; Pedro's `mirrorX` only mirrors) |
+| `Alliance` | RED→BLUE transform: a 180° rotation this season (Pedro's `mirrorX` only mirrors) |
 | `FlightRecorder`, `WpiLogWriter`, `WpiStruct`, `StateLog`, `AutomaticStateLog`, `Events` | WPILOG files for MaxScope and AdvantageScope: automatic subsystem state and timestamped events ([Logging](LOGGING.md)) |
 | `logged`, `CommandHistory` | Command history for traced commands (Ivy has no lifecycle hooks or names) |
 | `TelemetryBag`, `FieldView` | Throttled DS/Panels telemetry and Panels field drawing |
@@ -463,5 +463,5 @@ every tag and each alliance's goal.
 ## Season rollover
 
 - Keep `core/`, the drive, localizer and Limelight; replace the season's mechanisms, vision and op-modes.
-- Set `RobotConfig.Field.SYMMETRY` from the game manual and verify the field length.
+- From the game manual, fix the RED→BLUE transform in `Alliance.mirror` (rotation or reflection), the quarter turn in `WpiStruct`, and the field length.
 - Re-run AutoTune when the chassis, weight, wheels or odometry change.

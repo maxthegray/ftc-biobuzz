@@ -39,7 +39,7 @@ The field uses `pose = [x inches, y inches, heading radians]` directly:
 - Field size comes from this checkout's `RobotConfig.Field.LENGTH_INCHES`.
 
 `Field/Robot`, WPILib structs, the metres conversion, centre-origin shift,
-and `FIELD_VIEW_QUARTER_TURNS` are not used. Rendering only maps Cartesian
+and the quarter turn are not used. Rendering only maps Cartesian
 coordinates to canvas pixels. Existing AdvantageScope output remains
 compatible. Field size is not historical metadata in today's logs, so older
 logs with different field dimensions need a future metadata addition.

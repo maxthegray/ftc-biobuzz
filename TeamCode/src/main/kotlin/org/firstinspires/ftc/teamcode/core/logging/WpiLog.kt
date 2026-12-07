@@ -199,14 +199,13 @@ class WpiLogWriter(
  *  - **Field-centre origin, not a corner.** The FTC frame puts (0, 0) at the
  *    middle of the field; Pedro's origin is a corner, so poses run 0 to
  *    `RobotConfig.Field.LENGTH_INCHES`. [FIELD_CENTRE_INCHES] is that offset.
- *  - **A quarter-turn rotation that depends on the season.** Pedro's frame is
- *    fixed by the audience: (0, 0) is the corner on the audience's left, +X
- *    runs along the audience wall to the right, +Y runs away from the
- *    audience. The FTC frame is fixed by the red alliance wall (+Y points from
- *    the red wall to the blue wall) and the audience, and which wall is red
- *    changes with the game. `quarterTurns` is the counter-clockwise quarter
- *    turns from Pedro's axes onto the FTC axes; the season's value lives in
- *    `RobotConfig.Field.FIELD_VIEW_QUARTER_TURNS`. Heading turns with the axes.
+ *  - **A quarter turn counter-clockwise.** Pedro's frame is fixed by the
+ *    audience: (0, 0) is the corner on the audience's left, +X runs along the
+ *    audience wall to the right, +Y runs away from the audience. The FTC frame
+ *    is fixed by the red alliance wall: +Y points from the red wall to the blue
+ *    wall. In BIOBUZZ the red wall is on the audience's left (manual Figure
+ *    9-17), so FTC +X points at the audience. With red on the right (the usual
+ *    layout) the turn would be clockwise. Heading turns with the axes.
  *
  * This rotation is *display only*. `pose`, `Constants.java`, autonomous start
  * poses and `Alliance` all stay in Pedro's frame and never see it.
@@ -245,9 +244,8 @@ object WpiStruct {
      * Encodes a Pedro-frame pose into [buffer] as a WPILib `Pose2d` in the FTC
      * frame: `Translation2d(x, y)` then `Rotation2d(value)`, three
      * little-endian doubles. The pose is moved to the field centre, converted
-     * to metres and rotated [quarterTurns] quarter turns counter-clockwise
-     * (see the class note); the heading is rotated the same way and kept in
-     * Pedro's [0, 2π). A non-finite coordinate lands on the centre line it
+     * to metres and turned a quarter turn counter-clockwise (see the class
+     * note); the heading turns the same way and stays in Pedro's [0, 2π). A non-finite coordinate lands on the centre line it
      * feeds and a non-finite heading becomes 0, rather than poisoning the
      * viewer's auto-scaling. [buffer] must hold at least [POSE2D_SIZE] bytes
      * and is reused across ticks — this runs on the hot loop.
@@ -257,21 +255,10 @@ object WpiStruct {
         xInches: Double,
         yInches: Double,
         headingRadians: Double,
-        quarterTurns: Int,
     ) {
-        val x = toFieldMetres(xInches)
-        val y = toFieldMetres(yInches)
-        val fieldX: Double
-        val fieldY: Double
-        when (Math.floorMod(quarterTurns, 4)) {
-            0 -> { fieldX = x; fieldY = y }
-            1 -> { fieldX = -y; fieldY = x }
-            2 -> { fieldX = -x; fieldY = -y }
-            else -> { fieldX = y; fieldY = -x }
-        }
-        putDouble(buffer, 0, fieldX + 0.0) // + 0.0 turns a -0.0 centre into 0.0
-        putDouble(buffer, 8, fieldY + 0.0)
-        putDouble(buffer, 16, toFieldHeading(headingRadians, quarterTurns))
+        putDouble(buffer, 0, -toFieldMetres(yInches) + 0.0) // + 0.0 turns a -0.0 centre into 0.0
+        putDouble(buffer, 8, toFieldMetres(xInches))
+        putDouble(buffer, 16, toFieldHeading(headingRadians))
     }
 
     /**
@@ -283,12 +270,12 @@ object WpiStruct {
         if (inches.isFinite()) (inches - FIELD_CENTRE_INCHES) * INCHES_TO_METRES else 0.0
 
     /**
-     * Pedro heading rotated with the axes by [quarterTurns], normalised to
+     * Pedro heading turned a quarter turn with the axes, normalised to
      * [0, 2π) like Pedro's own headings. Non-finite becomes 0.
      */
-    fun toFieldHeading(headingRadians: Double, quarterTurns: Int): Double {
+    fun toFieldHeading(headingRadians: Double): Double {
         if (!headingRadians.isFinite()) return 0.0
-        val turned = headingRadians + Math.floorMod(quarterTurns, 4) * QUARTER_TURN
+        val turned = headingRadians + QUARTER_TURN
         val wrapped = turned % FULL_TURN
         return if (wrapped < 0) wrapped + FULL_TURN else wrapped
     }

@@ -121,34 +121,5 @@ object RobotConfig {
     object Field {
         /** Distance from one end of the field to the other along the x-axis, in inches. */
         const val LENGTH_INCHES = 141.5
-
-        /**
-         * How RED coordinates map onto BLUE this season — reflection or 180°
-         * rotation. Check the game manual's field drawings when the game
-         * launches; getting this wrong silently breaks every BLUE auton path.
-         *
-         * BIOBUZZ is ROTATE: the red LOADING ZONE is on tile A5 and the blue
-         * on F2, the red GARDEN on A1 and the blue on F6 (manual Figures 9-2,
-         * 9-5), and the CELLs raised at setup are RED audience and BLUE far
-         * (Figure 10-2). Only a 180° rotation maps each onto the other.
-         */
-        val SYMMETRY = org.firstinspires.ftc.teamcode.core.FieldSymmetry.ROTATE
-
-        /**
-         * Counter-clockwise quarter turns from Pedro's axes onto the FTC field
-         * frame, used only by the flight recorder's `Field/Robot` channel so
-         * AdvantageScope's 2D field (*Center/Rotated*) draws the robot where it
-         * really is. Pedro: (0, 0) at the corner on the audience's left, +X
-         * along the audience wall, +Y away from the audience. FTC: origin at
-         * the centre, +Y from the red wall to the blue wall. So this is +1 when
-         * the red wall is on the audience's left (FTC +X then points at the
-         * audience) and −1 when it is on the right (the usual layout).
-         *
-         * BIOBUZZ is +1: the red ALLIANCE AREA is on the left wall (Pedro
-         * x = 0) as seen from the audience (manual Figure 9-17). Display only:
-         * paths, start poses and `Alliance` stay in Pedro's frame. Verify with
-         * the axis check in ai/LOGGING.md.
-         */
-        const val FIELD_VIEW_QUARTER_TURNS = 1
     }
 }
