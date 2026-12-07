@@ -48,8 +48,6 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
         private set
 
     private var lastFrameNanos = 0L
-    private var targetTxDeg = 0.0
-    private var targetTyDeg = 0.0
 
     override fun init(hardwareMap: HardwareMap) {
         limelight = hardwareMap.get(Limelight3A::class.java, RobotConfig.Vision.LIMELIGHT)
@@ -77,8 +75,6 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
         tags = result?.fiducialResults?.map {
             TagSighting(it.fiducialId, it.targetXDegrees, it.targetYDegrees, tagCentre(it.targetPoseCameraSpace?.position))
         } ?: emptyList()
-        targetTxDeg = result?.tx ?: 0.0
-        targetTyDeg = result?.ty ?: 0.0
     }
 
     override fun health(): String = when {
@@ -91,9 +87,6 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
         log.put("connected", connected)
         log.put("frameAgeMs", frameAgeMs)
         log.put("frameIntervalMs", frameIntervalMs)
-        log.put("target/visible", fresh)
-        log.put("target/txDegrees", targetTxDeg)
-        log.put("target/tyDegrees", targetTyDeg)
         log.put("tags/id", DoubleArray(tags.size) { tags[it].id.toDouble() })
         log.put("tags/txDegrees", DoubleArray(tags.size) { tags[it].txDeg })
         log.put("tags/tyDegrees", DoubleArray(tags.size) { tags[it].tyDeg })

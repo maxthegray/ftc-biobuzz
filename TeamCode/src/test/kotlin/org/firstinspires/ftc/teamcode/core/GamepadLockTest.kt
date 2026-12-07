@@ -37,14 +37,6 @@ class GamepadLockTest {
         t.onTrue(Command.build())
     }
 
-    @Test(expected = IllegalStateException::class)
-    fun composingAfterLockThrows() {
-        val a = host.button(GamepadEx.Button.CROSS)
-        val b = host.button(GamepadEx.Button.CIRCLE)
-        host.lockBindings()
-        a and b
-    }
-
     @Test
     fun preLockBindingsKeepWorkingAfterLock() {
         var condition = false

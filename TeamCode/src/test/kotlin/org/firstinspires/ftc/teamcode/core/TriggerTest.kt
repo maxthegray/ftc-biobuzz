@@ -84,37 +84,6 @@ class TriggerTest {
     }
 
     @Test
-    fun andCompositionRequiresBoth() {
-        var other = false
-        val cmd = endlessCommand()
-        (host.trigger { condition } and host.trigger { other }).onTrue(cmd)
-
-        condition = true
-        poll()
-        assertFalse(Scheduler.isScheduled(cmd))
-
-        other = true
-        poll()
-        assertTrue(Scheduler.isScheduled(cmd))
-    }
-
-    @Test
-    fun composedTriggersSampleEachConditionOncePerPoll() {
-        var leftReads = 0
-        var rightReads = 0
-        val command = endlessCommand()
-        val left = host.trigger { leftReads++; true }
-        val right = host.trigger { rightReads++; true }
-        (left and right).onTrue(command)
-
-        poll()
-
-        assertEquals(1, leftReads)
-        assertEquals(1, rightReads)
-        assertTrue(Scheduler.isScheduled(command))
-    }
-
-    @Test
     fun aThrowingBindingPropagatesAndIsNotRetriedWhileHeld() {
         var starts = 0
         val bad = Command.build().setStart { starts++; error("start failed") }

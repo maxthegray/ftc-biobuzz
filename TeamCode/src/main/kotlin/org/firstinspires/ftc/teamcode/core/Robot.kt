@@ -442,10 +442,6 @@ class LoopProfile {
     var maxTotalNanos: Long = 0
         private set
 
-    /** Residue of [totalNanos] not covered by a named phase. */
-    val overheadNanos: Long
-        get() = (totalNanos - latest.sum()).coerceAtLeast(0)
-
     fun resetMaxima() {
         maxTotalNanos = 0
     }

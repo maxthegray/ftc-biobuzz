@@ -21,39 +21,22 @@ class WpiLogWriter(
     init {
         out.write("WPILOG".toByteArray(StandardCharsets.US_ASCII))
         writeUInt16(0x0100)
-        writeStringBytes(extraHeader)
+        writeBytes(extraHeader.toByteArray(StandardCharsets.UTF_8))
     }
 
-    fun startEntry(
-        name: String,
-        type: String,
-        metadata: String = "",
-        timestampUs: Long = 0L,
-    ): Int {
+    fun startEntry(name: String, type: String, timestampUs: Long = 0L): Int {
         val id = nextEntryId++
-        writeControl(timestampUs) {
+        val nameBytes = name.toByteArray(StandardCharsets.UTF_8)
+        val typeBytes = type.toByteArray(StandardCharsets.UTF_8)
+        // Control record (entry 0): start, id, then name, type and empty metadata, each after its length.
+        writeRecord(0, timestampUs, 17 + nameBytes.size + typeBytes.size) {
             writeByte(0)
             writeUInt32(id)
-            writeStringBytes(name)
-            writeStringBytes(type)
-            writeStringBytes(metadata)
+            writeBytes(nameBytes)
+            writeBytes(typeBytes)
+            writeUInt32(0)
         }
         return id
-    }
-
-    fun finishEntry(entryId: Int, timestampUs: Long = 0L) {
-        writeControl(timestampUs) {
-            writeByte(1)
-            writeUInt32(entryId)
-        }
-    }
-
-    fun setMetadata(entryId: Int, metadata: String, timestampUs: Long = 0L) {
-        writeControl(timestampUs) {
-            writeByte(2)
-            writeUInt32(entryId)
-            writeStringBytes(metadata)
-        }
     }
 
     fun appendDouble(entryId: Int, value: Double, timestampUs: Long) {
@@ -88,13 +71,13 @@ class WpiLogWriter(
     }
 
     /**
-     * Writes [length] bytes of [value] verbatim — the payload of a `raw`,
+     * Writes [value] verbatim — the payload of a `raw`,
      * `structschema`, or `struct:*` entry. Callers own the encoding; see
      * [WpiStruct].
      */
-    fun appendRaw(entryId: Int, value: ByteArray, timestampUs: Long, length: Int = value.size) {
-        writeRecord(entryId, timestampUs, length) {
-            out.write(value, 0, length)
+    fun appendRaw(entryId: Int, value: ByteArray, timestampUs: Long) {
+        writeRecord(entryId, timestampUs, value.size) {
+            out.write(value)
         }
     }
 
@@ -104,14 +87,6 @@ class WpiLogWriter(
 
     override fun close() {
         out.close()
-    }
-
-    private inline fun writeControl(timestampUs: Long, payload: PayloadWriter.() -> Unit) {
-        val buffer = java.io.ByteArrayOutputStream()
-        PayloadWriter(buffer).payload()
-        writeRecord(0, timestampUs, buffer.size()) {
-            buffer.writeTo(out)
-        }
     }
 
     private inline fun writeRecord(
@@ -141,8 +116,7 @@ class WpiLogWriter(
         return length
     }
 
-    private fun writeStringBytes(value: String) {
-        val bytes = value.toByteArray(StandardCharsets.UTF_8)
+    private fun writeBytes(bytes: ByteArray) {
         writeUInt32(bytes.size)
         out.write(bytes)
     }
@@ -157,24 +131,6 @@ class WpiLogWriter(
 
     private fun writeLittle(value: Long, bytes: Int) {
         for (i in 0 until bytes) out.write(((value ushr (8 * i)) and 0xff).toInt())
-    }
-
-    private class PayloadWriter(private val out: OutputStream) {
-        fun writeStringBytes(value: String) {
-            val bytes = value.toByteArray(StandardCharsets.UTF_8)
-            writeUInt32(bytes.size)
-            out.write(bytes)
-        }
-
-        fun writeByte(value: Int) {
-            out.write(value and 0xff)
-        }
-
-        fun writeUInt32(value: Int) = writeLittle(value.toLong(), 4)
-
-        private fun writeLittle(value: Long, bytes: Int) {
-            for (i in 0 until bytes) out.write(((value ushr (8 * i)) and 0xff).toInt())
-        }
     }
 }
 

@@ -114,7 +114,6 @@ In `configure()` / `configureTeleop()` (PS5 names only):
 operator.button(Button.R1).whileTrue(intake.collect())       // runs while held
 driver.button(Button.CROSS).onTrue(lift.raise())             // starts on press
 operator.trigger { operator.r2 > 0.5 }.whileTrue(…)
-(driver.button(Button.L3) and driver.button(Button.R3)).onTrue(…)
 ```
 
 `TeleOpBase` already binds Triangle (reset heading: face away from your

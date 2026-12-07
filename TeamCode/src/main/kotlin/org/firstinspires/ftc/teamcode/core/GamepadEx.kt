@@ -152,18 +152,11 @@ internal fun applyDeadband(value: Double, deadband: Double): Double =
  * driver.button(GamepadEx.Button.CROSS).onTrue(intake.grab())
  * driver.button(GamepadEx.Button.L1).whileTrue(intake.eject())
  * driver.trigger { driver.r2 > 0.5 }.whileTrue(drive.slowMode())
- * (driver.button(GamepadEx.Button.L3) and driver.button(GamepadEx.Button.R3))
- *     .onTrue(resetHeading())
  * ```
  *
- * Create one through [GamepadEx.button] / [GamepadEx.trigger], or by composing
- * existing triggers with [and] / [or]. The owning [GamepadEx] samples
- * every trigger once per loop in [GamepadEx.update], before Ivy's scheduler
- * runs. Composed triggers reuse their operands' samples.
- *
- * Compose triggers from the same [GamepadEx] host: a cross-gamepad
- * composition is polled by the left-hand trigger's host, so the other gamepad
- * may still be on its previous loop sample.
+ * Create one through [GamepadEx.button] / [GamepadEx.trigger]. The owning
+ * [GamepadEx] samples every trigger once per loop in [GamepadEx.update], before
+ * Ivy's scheduler runs.
  */
 class Trigger internal constructor(
     private val host: GamepadEx,
@@ -186,20 +179,11 @@ class Trigger internal constructor(
         }
     }
 
-    /** Active only while both this and [other] are active. */
-    infix fun and(other: Trigger): Trigger = host.trigger { read() && other.read() }
-
-    /** Active while either this or [other] is active. */
-    infix fun or(other: Trigger): Trigger = host.trigger { read() || other.read() }
-
     private fun bind(binding: (prev: Boolean, curr: Boolean) -> Unit): Trigger {
         host.requireBindingsUnlocked()
         bindings += binding
         return this
     }
-
-    /** This trigger's sample for the current host tick. */
-    internal fun read(): Boolean = lastState
 
     /**
      * Sample without firing bindings. [GamepadEx.lockBindings] primes every

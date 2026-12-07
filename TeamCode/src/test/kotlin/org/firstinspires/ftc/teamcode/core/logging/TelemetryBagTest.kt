@@ -48,22 +48,8 @@ class TelemetryBagTest {
     }
 
     @Test
-    fun linesAccumulateAcrossThrottledTicks() {
-        bag.flush()
-        sink.reset()
-        bag.line("first")
-        clock.advanceMs(10.0)
-        assertFalse(bag.flush())
-        bag.line("second")
-        clock.advanceMs(40.0)
-        assertTrue(bag.flush())
-        assertEquals(listOf("first", "second"), sink.lines)
-    }
-
-    @Test
     fun stateIsClearedAfterTransmit() {
         bag.section("S") { put("k", "v") }
-        bag.line("event")
         bag.flush()
         sink.reset()
         clock.advanceMs(50.0)
@@ -110,7 +96,7 @@ class TelemetryBagTest {
     }
 
     @Test
-    fun failingSinkIsDisabledWithoutBlockingHealthySinkOrReplayingLines() {
+    fun failingSinkIsDisabledWithoutBlockingHealthySinkOrReplayingData() {
         var failingCalls = 0
         val failing = object : TelemetryBag.Sink {
             override fun addLine(text: String) {
@@ -135,20 +121,19 @@ class TelemetryBagTest {
             clock = clock,
         )
         isolatedBag.section("S") { put("k", "v") }
-        isolatedBag.line("first")
 
         assertTrue(isolatedBag.flush())
         assertEquals(1, failingCalls)
-        assertEquals(listOf("== S ==", "first"), healthy.lines)
+        assertEquals(listOf("== S =="), healthy.lines)
         assertEquals(listOf("k" to "v"), healthy.data)
         assertEquals(1, healthy.updates)
 
         healthy.reset()
-        isolatedBag.line("second")
+        isolatedBag.section("S") { put("k", "v2") }
         clock.advanceMs(50.0)
         assertTrue(isolatedBag.flush())
         assertEquals(1, failingCalls)
-        assertEquals(listOf("second"), healthy.lines)
+        assertEquals(listOf("k" to "v2"), healthy.data)
         assertEquals(1, healthy.updates)
     }
 
@@ -158,7 +143,6 @@ class TelemetryBagTest {
             override fun toString(): String = error("format failed")
         }
         bag.section("S") { put("bad", badValue) }
-        bag.line("event")
 
         assertThrows(IllegalStateException::class.java) { bag.flush() }
 

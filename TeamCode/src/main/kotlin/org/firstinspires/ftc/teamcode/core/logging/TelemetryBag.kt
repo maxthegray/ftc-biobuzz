@@ -21,8 +21,7 @@ import org.firstinspires.ftc.teamcode.core.Clock
  * }
  * ```
  *
- * A section key keeps its latest value; [line]s pile up until sent. A sink
- * that throws is switched off for the rest of the op-mode, so a Panels
+ * A section key keeps its latest value until sent. A sink that throws is switched off for the rest of the op-mode, so a Panels
  * failure can't take the Driver Station's telemetry with it.
  */
 class TelemetryBag internal constructor(
@@ -60,15 +59,9 @@ class TelemetryBag internal constructor(
     private var lastTransmitNs = Long.MIN_VALUE
     private val enabledSinks = BooleanArray(sinks.size) { true }
     private val sections = linkedMapOf<String, LinkedHashMap<String, Any?>>()
-    private val lines = mutableListOf<String>()
 
     fun section(name: String, block: Section.() -> Unit) {
         Section(sections.getOrPut(name) { LinkedHashMap() }).block()
-    }
-
-    /** A free-form line, sent below the sections. */
-    fun line(text: String) {
-        lines += text
     }
 
     /** Sends everything if [transmitIntervalMs] has passed; returns true when it did. */
@@ -85,11 +78,9 @@ class TelemetryBag internal constructor(
                     forEachSink { it.addData(key, text) }
                 }
             }
-            for (text in lines) forEachSink { it.addLine(text) }
             forEachSink { it.update() }
         } finally {
             for (entries in sections.values) entries.clear()
-            lines.clear()
         }
         return true
     }

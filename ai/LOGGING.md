@@ -23,9 +23,7 @@ Alongside arbitrary channels users select, built-in lookups depend on:
 - `Drive/motors/power`, `Drive/motors/velocityTps`, and
   `Drive/motors/<leftFront|rightFront|leftRear|rightRear>/currentAmps`;
   `Drive/odometryFallback` and `Localizer/faulted`.
-- `Limelight/target/visible`, `Limelight/target/txDegrees`,
-  `Limelight/target/tyDegrees`, and any subsystem's `connected` channel
-  (including `Limelight/connected`).
+- Any subsystem's `connected` channel (`Limelight/connected`).
 - `hubs/control/currentAmps`,
   `hubs/control/volts`; `pose`, `velocity`, `driveMode`, `battery`,
   `gamepad1/axes`, `gamepad1/buttons`, `gamepad2/axes`, `gamepad2/buttons`.

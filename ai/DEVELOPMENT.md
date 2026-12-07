@@ -127,7 +127,6 @@ In `configure()` / `configureTeleop()`, using Ivy commands:
 driver.button(Button.CROSS).onTrue(intake.grab())             // schedule on press
 driver.button(Button.L1).whileTrue(intake.eject())            // cancel on release
 operator.trigger { operator.r2 > 0.5 }.whileTrue(shooter.forDistance { turret.goalDistanceIn })
-(driver.button(Button.L3) and driver.button(Button.R3)).onTrue(instant { … })
 ```
 
 We only use PS5 controllers, so buttons have PS5 names. Bindings lock at
