@@ -82,22 +82,18 @@ chassis in a comment next to pasted values. Foresight and Tests drive through
 `NOMINAL_VOLTS` / battery volts, so the tuning holds on any battery; keep
 `NOMINAL_VOLTS` at 12.0 when tuning and don't change it afterwards.
 
-## 6. First framework path (capped speed)
+## 6. First framework path
 
-Re-enable `opmodes/skeletons/LocalizationTestTeleOp.kt` (and add
-`@Configurable` back to the class to tune its targets in Panels). From a clear origin:
-Dpad up follows 24" forward, Cross returns; speed is capped at 30% of max velocity
-(`pathSpeedFraction`). Press the button again or move a stick to cancel.
-Pressing a button within 0.25 in of its target does nothing; with
-`turnToTargetHeading` the robot turns to the target heading instead.
+After AutoTune's Tests (Hold, Line, Curve) look right, run **Just Path RED** on
+a clear field: place the robot at its start pose before INIT and keep a hand on
+stop. It drives at full speed to the GARDEN, the far FLOWER and the LOADING ZONE.
 Endpoint drift with low `follow/translationalErrorIn` is localization; high
 error is following or battery.
 
 ## 7. Fault drills (on blocks)
 
-- **Localizer watchdog:** with a path running, unplug an odometry pod. Health
-  must show `Localizer: FAULT`, the log must carry `LOCALIZER FAULT`, the path
-  must stop, and sticks must drive robot-centric (`driveMode`
+- **Localizer watchdog:** in Drive Only, unplug an odometry pod. Health
+  must show `Localizer: FAULT`, the log must carry `LOCALIZER FAULT`, and sticks must drive robot-centric (`driveMode`
   `ROBOT_CENTRIC_FALLBACK`) with forward, strafe, turn, precision and release
   all correct. Paths and field-centric stay unavailable until a new run. In
   autonomous the pod fault is only logged (`LOCALIZER FAULT (pose still
@@ -299,12 +295,7 @@ Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
       and the routine goes on to its next step.
 - [ ] `holdCommand` settles within 1 in / 2°.
 
-**Cancellation and takeover**
-- [ ] Localization Test: moving a stick mid-path stops the path immediately
-      and hands control to the sticks; pressing the target button again cancels.
-      Pressing a button while already at that target does nothing (`last
-      press: … already at …`, no `COMMAND FAULT`); with `turnToTargetHeading`
-      and a different heading the robot only turns.
+**Cancellation**
 - [ ] A race timeout stops the drive and the routine continues.
 - [ ] Stopping the op-mode mid-path stops all four motors at once.
 

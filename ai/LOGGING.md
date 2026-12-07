@@ -141,8 +141,7 @@ drive.followCommand(path, name = "Drive to bar")   // drive factories are alread
   teleop`, `Drive follow`, `Drive hold`, `Drive turn`, `Drive robot-centric
   fallback`), TeleOpBase's default `Drive teleop`, `Drive robot-centric
   fallback` and `Reset heading`,
-  Localization Test's moves and `Driver takeover`, Example Auto's routine and
-  steps. Instrument new mechanism commands and autonomous steps the same way;
+  Example Auto's routine and steps. Instrument new mechanism commands and autonomous steps the same way;
   don't wrap trivial `instant`s or marker internals.
 - `#id` numbers each run from 1 per op-mode, so two runs of the same command,
   or two commands with the same name, stay apart.
@@ -321,10 +320,8 @@ Three separate levels; passing one says nothing about the next.
 3. **Hardware (manual).** Park the robot at a known field pose, init an
    op-mode, drive one tile forward and turn 90°, stop, pull the log, and
    confirm the 2D field shows the same start, direction and end (see "Verify
-   the axes" above). In Localization Test, press dpad up, move a stick mid-path, and
-   confirm `commands/events` shows `START … Localization test path`, then
-   `INTERRUPT` of it with `START … Driver takeover` at the moment the sticks
-   moved, and `Drive teleop` resuming after release.
+   the axes" above). In Drive Only, press Triangle while driving and confirm
+   `commands/events` shows `START … Reset heading` and its `FINISH`.
 
 ### Symptom triage
 
