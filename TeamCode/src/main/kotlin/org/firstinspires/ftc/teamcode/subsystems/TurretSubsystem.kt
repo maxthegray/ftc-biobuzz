@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.subsystems
 import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.commands.Commands.infinite
+import com.pedropathing.math.Velocity
 import com.qualcomm.robotcore.hardware.AnalogInput
 import com.qualcomm.robotcore.hardware.HardwareMap
 import com.qualcomm.robotcore.hardware.Servo
@@ -10,8 +11,10 @@ import com.qualcomm.robotcore.hardware.ServoImplEx
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Clock
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
@@ -64,6 +67,8 @@ class TurretSubsystem(
     private var lastWriteNs: Long? = null
     private var writtenSoloServo = Int.MIN_VALUE // the first write enables every servo, even one a test left limp
 
+    /** Where the aim is, without the lead: the camera and the robot's turn move this, never [targetDeg]. */
+    private var aimDeg = 0.0
     private var lastLoopNs: Long? = null
     private var headingDeg = 0.0
     private var lastRawHeadingRad = Double.NaN
@@ -73,8 +78,15 @@ class TurretSubsystem(
     private var lastFieldGoalDeg = Double.NaN
     private var onTargetSinceNs: Long? = null
 
-    /** The angle the servos are told to hold, degrees CCW from the robot's front. */
+    /** The angle the servos are told to hold, degrees CCW from the robot's front: the aim plus [leadDeg], inside the travel. */
     var targetDeg: Double = 0.0
+        private set
+
+    /**
+     * How far ahead of the aim the servos are sent, degrees CCW, because the
+     * turret trails a moving goal by [TurretConfig.leadMs]. 0 unless tracking.
+     */
+    var leadDeg: Double = 0.0
         private set
 
     /**
@@ -215,12 +227,15 @@ class TurretSubsystem(
     /**
      * While the turret holds still near its target, slowly moves [trimDeg] by
      * the measured error ([TurretConfig.trimGainPerS]), so servo calibration,
-     * backlash and load can't leave it off. Runs only after start.
+     * backlash and load can't leave it off. Waits while the target is led: the
+     * turret hasn't started moving yet, which isn't a calibration error. Runs
+     * only after start.
      */
     private fun updateTrim() {
         val now = clock.nanos()
         val dt = lastWriteNs?.let { (now - it) / 1e9 } ?: 0.0
         lastWriteNs = now
+        if (abs(leadDeg) > STILL_DEG) return
         val errorDeg = targetDeg - measuredDeg
         if (!errorDeg.isFinite() || abs(errorDeg) > TRIM_WINDOW_DEG || now - stillSinceNs < STILL_NS) return
         val max = TurretConfig.maxTrimDeg
@@ -244,11 +259,16 @@ class TurretSubsystem(
      * can't make it overshoot. The target glides to the goal
      * over about [TurretConfig.cameraSmoothingMs] and ignores errors under
      * [TurretConfig.cameraDeadbandDeg].
+     *
+     * [robotVelocity] is the robot's field velocity, inches/s and radians/s
+     * (`drive.liveVelocity`; null means no lead), for [leadDeg]: the whole goal
+     * motion in `CAMERA`, the robot's turn only in `HOLD`, none in `MANUAL`.
      */
     fun track(
         goal: (cameraYawDeg: Double) -> GoalSighting?,
         captureNanos: () -> Long,
         robotHeading: () -> Double,
+        robotVelocity: () -> Velocity?,
         manual: () -> Double = { 0.0 },
         override: () -> Boolean = { false },
     ): Command = logged(
@@ -281,13 +301,13 @@ class TurretSubsystem(
             when (aimMode) {
                 AimMode.MANUAL -> {
                     val exp = TurretConfig.manualExponent.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
-                    aimAt(targetDeg + stick.coerceIn(-1.0, 1.0).curve(exp) * TurretConfig.manualDegPerS * dt)
+                    aimAt(aimDeg + stick.coerceIn(-1.0, 1.0).curve(exp) * TurretConfig.manualDegPerS * dt)
                 }
                 AimMode.CAMERA -> {
-                    aimAt(targetDeg - turnedDeg)
+                    aimAt(aimDeg - turnedDeg)
                     correctFromCamera(sighting!!, captureNs)
                 }
-                else -> aimAt(targetDeg - turnedDeg)
+                else -> aimAt(aimDeg - turnedDeg)
             }
             if (aimMode != AimMode.CAMERA) {
                 frameGoalDeg = Double.NaN
@@ -296,6 +316,8 @@ class TurretSubsystem(
             }
             goalAngleDeg = frameGoalDeg - (headingDeg - frameHeadingDeg)
             aimErrorDeg = goalAngleDeg - angleDeg
+            leadDeg = leadFor(robotVelocity())
+            targetDeg = withinTravel(aimDeg + leadDeg)
 
             val inside = abs(aimErrorDeg) <= TurretConfig.onTargetDeg
             onTargetSinceNs = if (inside) onTargetSinceNs ?: now else null
@@ -309,6 +331,7 @@ class TurretSubsystem(
             "Turret aim",
             infinite {
                 aimAt(deg())
+                targetDeg = aimDeg
                 modelDeg = targetDeg
                 angleDeg = measuredDeg.takeIf { it.isFinite() } ?: modelDeg
             }.requiring(this).setEnd { makeSafe() },
@@ -330,7 +353,7 @@ class TurretSubsystem(
     /**
      * A new frame ([captureNs]) places the goal where the modelled turret and
      * the robot pointed when its image was taken, less the robot's turn since.
-     * The target then moves part of the way there: the share a
+     * The aim then moves part of the way there: the share a
      * [TurretConfig.cameraSmoothingMs] glide covers in the time since the last frame.
      */
     private fun correctFromCamera(sighting: GoalSighting, captureNs: Long) {
@@ -341,12 +364,12 @@ class TurretSubsystem(
         frameGoalDeg = (then?.angleDeg ?: angleDeg) - sighting.txDeg
         frameHeadingDeg = then?.headingDeg ?: headingDeg
         updateGoalRate(frameGoalDeg + frameHeadingDeg, sinceLastS)
-        val errorDeg = frameGoalDeg - (headingDeg - frameHeadingDeg) - targetDeg
+        val errorDeg = frameGoalDeg - (headingDeg - frameHeadingDeg) - aimDeg
         val goalStill = abs(goalRateDegPerS) < TurretConfig.goalStillDegPerS
         if (goalStill && abs(errorDeg) < TurretConfig.cameraDeadbandDeg) return
         val smoothingS = TurretConfig.cameraSmoothingMs / 1e3
         val share = if (smoothingS > 0.0) 1.0 - exp(-sinceLastS / smoothingS) else 1.0
-        aimAt(targetDeg + share * errorDeg)
+        aimAt(aimDeg + share * errorDeg)
     }
 
     /** Smooths the goal's field-direction change per frame into [goalRateDegPerS]. */
@@ -361,10 +384,32 @@ class TurretSubsystem(
         goalRateDegPerS += share * ((fieldGoalDeg - last) / sinceLastS - goalRateDegPerS)
     }
 
+    /**
+     * How far the goal's angle will move in [TurretConfig.leadMs]. Turning
+     * CCW moves it CW; driving past it moves it by the turret axis's speed
+     * across the line to the goal over the distance.
+     */
+    private fun leadFor(field: Velocity?): Double {
+        if (field == null || !TurretConfig.leadEnabled || aimMode == AimMode.MANUAL) return 0.0
+        if (!field.vx.isFinite() || !field.vy.isFinite() || !field.omega.isFinite()) return 0.0
+        var radPerS = -field.omega
+        if (aimMode == AimMode.CAMERA && goalAngleDeg.isFinite() && goalDistanceIn.isFinite() && goalDistanceIn >= MIN_LEAD_DISTANCE_IN) {
+            val robot = field.toTwist(Math.toRadians(headingDeg))
+            val axisLeft = robot.vy + field.omega * RobotConfig.Turret.AXIS_FORWARD_IN
+            val goalRad = Math.toRadians(goalAngleDeg)
+            radPerS += (robot.vx * sin(goalRad) - axisLeft * cos(goalRad)) / goalDistanceIn
+        }
+        val max = TurretConfig.maxLeadDeg
+        return (Math.toDegrees(radPerS) * TurretConfig.leadMs / 1e3).coerceIn(-max, max)
+    }
+
     private fun aimAt(deg: Double) {
-        if (!deg.isFinite()) return
+        if (deg.isFinite()) aimDeg = withinTravel(deg)
+    }
+
+    private fun withinTravel(deg: Double): Double {
         val ends = listOf(0.0, 1.0).map { (it - TurretConfig.forwardPosition) * TurretConfig.degPerPosition }
-        targetDeg = deg.coerceIn(travel).coerceIn(ends.min(), ends.max())
+        return deg.coerceIn(travel).coerceIn(ends.min(), ends.max())
     }
 
     /** Follows the robot heading through its 0/360° wrap; returns how far it turned since last loop, degrees CCW. */
@@ -384,9 +429,11 @@ class TurretSubsystem(
         return deg
     }
 
-    /** Stops aiming; the servos keep holding [targetDeg]. */
+    /** Stops aiming; the servos keep holding the aim, without the lead. */
     private fun makeSafe() {
         aimMode = AimMode.NONE
+        leadDeg = 0.0
+        targetDeg = aimDeg
         lastLoopNs = null
         lastRawHeadingRad = Double.NaN
         history.clear()
@@ -423,6 +470,9 @@ class TurretSubsystem(
         log.put("config/cameraSmoothingMs", TurretConfig.cameraSmoothingMs)
         log.put("config/cameraDeadbandDeg", TurretConfig.cameraDeadbandDeg)
         log.put("config/goalStillDegPerS", TurretConfig.goalStillDegPerS)
+        log.put("config/leadEnabled", TurretConfig.leadEnabled)
+        log.put("config/leadMs", TurretConfig.leadMs)
+        log.put("config/maxLeadDeg", TurretConfig.maxLeadDeg)
         log.put("config/encoderForwardDeg", TurretConfig.encoderForwardDeg)
         log.put("config/encoderReversed", TurretConfig.encoderReversed)
         log.put("config/trimGainPerS", TurretConfig.trimGainPerS)
@@ -444,6 +494,9 @@ class TurretSubsystem(
 
         /** Time constant smoothing [goalRateDegPerS]: frames are ~11 ms apart and the goal angle jitters ~0.2°. */
         const val RATE_SMOOTHING_S = 0.15
+
+        /** Closer than this the goal distance is a misread: only the robot's turn is led. */
+        const val MIN_LEAD_DISTANCE_IN = 12.0
 
         /** The turret counts as still once it has stayed within [STILL_DEG] for [STILL_NS]. */
         const val STILL_DEG = 0.5
@@ -531,6 +584,15 @@ object TurretConfig {
 
     /** The goal counts as still below this speed, degrees/s: only then are errors under [cameraDeadbandDeg] left alone. */
     @JvmField var goalStillDegPerS = 4.0
+
+    /** Send the servos ahead of a moving goal ([leadMs]); off, the turret trails it. */
+    @JvmField var leadEnabled = true
+
+    /** How far behind a moving goal the turret runs, ms: raise it if it still trails in a steady turn, lower it if it runs ahead. */
+    @JvmField var leadMs = 140.0
+
+    /** The lead's limit each way, degrees: 10° at 140 ms is a goal moving 71°/s; it trails one that moves faster. */
+    @JvmField var maxLeadDeg = 10.0
 
     @JvmField var onTargetDeg = 1.5
     @JvmField var onTargetMs = 100.0

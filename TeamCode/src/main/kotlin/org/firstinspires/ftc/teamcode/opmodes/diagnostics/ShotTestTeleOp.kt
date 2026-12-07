@@ -76,6 +76,7 @@ class ShotTestTeleOp : TeleOpBase() {
             goal = { yaw -> goalLocks.firstNotNullOfOrNull { it.goal(limelight.tags, yaw) } },
             captureNanos = { limelight.captureNanos },
             robotHeading = { drive.pose.heading() },
+            robotVelocity = { drive.liveVelocity },
         )
 
         operator.button(Button.TRIANGLE).onTrue(

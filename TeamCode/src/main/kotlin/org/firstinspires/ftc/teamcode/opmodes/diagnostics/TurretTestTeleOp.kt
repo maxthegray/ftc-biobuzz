@@ -76,6 +76,7 @@ class TurretTestTeleOp : TeleOpBase() {
                 goal = { yaw -> goalLock.goal(limelight.tags, yaw) },
                 captureNanos = { limelight.captureNanos },
                 robotHeading = { drive.pose.heading() },
+                robotVelocity = { drive.liveVelocity },
                 manual = { -operator.rightStickX },
                 override = { operator.held(Button.R3) },
             ),
@@ -117,6 +118,7 @@ class TurretTestTeleOp : TeleOpBase() {
             put("status", turret.health())
             put("aim", turret.aimMode.name)
             put("target deg", turret.targetDeg, decimals = 1)
+            put("lead deg", turret.leadDeg, decimals = 1)
             put("angle deg", turret.angleDeg, decimals = 1)
             put("measured deg", turret.measuredDeg, decimals = 2)
             put("trim deg", turret.trimDeg, decimals = 2)

@@ -79,6 +79,7 @@ open class MatchTeleOp : TeleOpBase() {
             goal = { yaw -> goalLock.goal(limelight.tags, yaw) },
             captureNanos = { limelight.captureNanos },
             robotHeading = { drive.pose.heading() },
+            robotVelocity = { drive.liveVelocity },
             manual = { -operator.rightStickX },
             override = { operator.held(Button.R3) },
         )

@@ -292,7 +292,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 **Turret tracks with the camera** (`TurretSubsystem.kt`):
 - Two goBILDA 5-turn servos in **positional** mode (names in
   `RobotConfig.Turret.SERVOS`), geared 2.75:1, both commanded to one angle:
-  `targetDeg`, degrees CCW from the robot's front, clamped to
+  `targetDeg` (the aim plus the lead, below), degrees CCW from the robot's front, clamped to
   `RobotConfig.Turret.TRAVEL_DEG`. The servos hold it themselves. Servo
   position = `forwardPosition` + `targetDeg` / `degPerPosition`, plus
   `secondServoTrim` on the second servo so the two agree instead of fighting
@@ -305,7 +305,8 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   takes the fit nearest `targetDeg` (no homing; right after power-up too).
   `writeHardware()` adds `trimDeg` to the servo command: while still and
   within 15° of the target it grows by `trimGainPerS` × error per second, up
-  to `maxTrimDeg`, so servo calibration and backlash can't leave it off.
+  to `maxTrimDeg`, so servo calibration and backlash can't leave it off. It
+  waits while `leadDeg` is over 0.5°.
 - `angleDeg` is `measuredDeg`, or without a working encoder a model: the
   target from `servoLagMs` ago, reached at `maxTurretDegPerS`. If the model
   moves 45° while the encoder stays still for 0.5 s (unplugged or jammed),
@@ -314,7 +315,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   so); Turret Test requires it. `soloServo` (Turret Test's fighting sweep)
   powers one servo and turns the others' PWM off; every op-mode's first
   write powers them all again.
-- `track(goal, captureNanos, robotHeading, manual, override)` aims it
+- `track(goal, captureNanos, robotHeading, robotVelocity, manual, override)` aims it
   (`aimMode`). The camera wins. `MANUAL`: the operator's stick (past
   `manualDeadband`) moves the target at up to `manualDegPerS`, only with no
   goal in view or while `override` (R3 in Match) is held. `CAMERA`: every
@@ -331,11 +332,22 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   overshoot. For the model: an under-estimated `servoLagMs` oscillates, an
   over-estimated one is only slower (simulated: 100 ms / 60 ms is stable for a
   real delay of 40–160 ms). `HOLD`: no stick, no goal, the target counter-rotates the robot's
-  turn, so the turret keeps its field direction. Heading only, never x/y.
+  turn, so the turret keeps its field direction. Heading only, never x/y
+  (the lead uses velocity, not position).
+- **Lead** (`leadDeg`): the turret trails a moving goal by about `leadMs`, so
+  the servos are sent that far ahead: the goal's angular speed × `leadMs`, at
+  most `maxLeadDeg` each way (10° at 140 ms: faster than 71°/s still trails).
+  The speed comes from `drive.liveVelocity`: minus the robot's turn, plus, in
+  `CAMERA` with a `goalDistanceIn`, the turret axis's speed across the line to
+  the goal over that distance. `HOLD` leads the turn only; `MANUAL` and `aim`
+  have none, nor does a faulted localizer (`liveVelocity` is null in
+  `odometryFallback`; `velocity` freezes there). The camera and the robot's turn move a separate un-led
+  aim, never `targetDeg`, so the lead can't build up or be corrected away.
+  `leadEnabled` (Panels) turns it off.
 - `onTarget`: `aimErrorDeg` (goal minus `angleDeg`) within
   `onTargetDeg` for `onTargetMs`, camera only, so shooting needs a goal in view.
   `aim(deg)` points it at a fixed angle, for bring-up. Stopping keeps the
-  servos holding the last target.
+  servos holding the last aim, without the lead.
 
 **Shooter: flywheel and hood** (`ShooterSubsystem.kt`):
 - Hardware names are in `RobotConfig.Shooter`: flywheel `shooterMotor`

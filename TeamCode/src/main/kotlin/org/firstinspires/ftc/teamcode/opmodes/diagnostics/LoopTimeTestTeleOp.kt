@@ -60,6 +60,7 @@ class LoopTimeTestTeleOp : MatchTeleOp() {
             goal = { yaw -> goalLock.goal(limelight.tags, yaw) },
             captureNanos = { limelight.captureNanos },
             robotHeading = { drive.pose.heading() },
+            robotVelocity = { drive.liveVelocity },
             manual = { sign * (TurretConfig.manualDeadband + 0.1) },
         )
         drive.defaultCommand = drive.teleopCommand("Loop test drive") { driveInput() }

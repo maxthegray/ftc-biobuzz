@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems
 
 import com.pedropathing.ivy.Scheduler
+import com.pedropathing.math.Velocity
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
 import org.firstinspires.ftc.teamcode.core.sim.FakeClock
@@ -259,6 +260,7 @@ class ShooterSubsystemTest {
                 goal = { goalTx?.let { GoalSighting(listOf(34), it, 10.0) } },
                 captureNanos = { clock.nanos() },
                 robotHeading = { 0.0 },
+                robotVelocity = { Velocity.zero() },
             ),
         )
         tick(1000.0)

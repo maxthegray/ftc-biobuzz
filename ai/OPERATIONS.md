@@ -216,6 +216,10 @@ in `TurretConfig` (Panels); copy the final values into the code.
    36h11, ID 30–45). `error deg` should settle under `onTargetDeg`. Then turn
    the robot slowly, then faster: the turret should stay on the goal; `goal
    deg` moves with the turn. **Square** stops.
+   **Lead:** turn steadily at 30–60°/s each way (under the `maxLeadDeg` cap) and
+   watch `error deg`: goal still ahead of the turret (`error deg` has the sign
+   of `lead deg`): raise `leadMs` by 20; turret ahead of the goal (opposite
+   signs): lower it. Compare with `leadEnabled` off in Panels.
 
 6. **Step test** (after 0–3, robot still, battery charged): press **L3**.
    It steps 10, 30, 90 and 180° each way from 0° (1.5 s each), then sweeps

@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.subsystems
 
 import com.pedropathing.ivy.Scheduler
+import com.pedropathing.ivy.commands.Commands.instant
+import com.pedropathing.math.Velocity
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
 import org.firstinspires.ftc.teamcode.core.sim.FakeClock
@@ -23,6 +25,8 @@ class TurretTrackingTest {
     private var tx: Double? = null
     private var captureNs = 0L
     private var headingDeg = 0.0
+    private var velocity: Velocity? = Velocity.zero()
+    private var distanceIn: Double? = null
     private var stick = 0.0
     private var overrideHeld = false
 
@@ -36,6 +40,9 @@ class TurretTrackingTest {
         TurretConfig.servoLagMs = 100.0
         TurretConfig.cameraSmoothingMs = 0.0
         TurretConfig.cameraDeadbandDeg = 0.5
+        TurretConfig.leadEnabled = true
+        TurretConfig.leadMs = 100.0
+        TurretConfig.maxLeadDeg = 10.0
         TurretConfig.onTargetDeg = 1.5
         TurretConfig.onTargetMs = 100.0
         TurretConfig.manualDegPerS = 200.0
@@ -67,9 +74,10 @@ class TurretTrackingTest {
 
     private fun track() = Scheduler.schedule(
         turret.track(
-            goal = { tx?.let { GoalSighting(listOf(34), it, 10.0) } },
+            goal = { tx?.let { GoalSighting(listOf(34), it, 10.0, distanceIn = distanceIn) } },
             captureNanos = { captureNs },
             robotHeading = { Math.toRadians(headingDeg) },
+            robotVelocity = { velocity },
             manual = { stick },
             override = { overrideHeld },
         ),
@@ -257,14 +265,215 @@ class TurretTrackingTest {
             goal = { GoalSighting(listOf(34), 10.0, 10.0) },
             captureNanos = { 1L },
             robotHeading = { 0.0 },
+            robotVelocity = { Velocity(0.0, 0.0, 0.5) },
         )
         Scheduler.schedule(command)
         tick()
+        assertEquals(-10.0 + turret.leadDeg, turret.targetDeg, 1e-9)
+        assertTrue(turret.leadDeg < -2.0)
         Scheduler.cancel(command)
         tick()
         assertEquals(AimMode.NONE, turret.aimMode)
         assertEquals(-10.0, turret.targetDeg, 1e-9)
         assertFalse(turret.onTarget)
         assertTrue(turret.goalTxDeg.isNaN())
+        assertEquals(0.0, turret.leadDeg, 1e-9)
+    }
+
+    private fun degPerS(omega: Double) = Velocity(0.0, 0.0, Math.toRadians(omega))
+
+    @Test
+    fun turningLeadsAgainstTheTurn() {
+        velocity = degPerS(50.0)
+        track()
+        tick()
+        frame(0.0)
+        tick()
+        assertEquals(AimMode.CAMERA, turret.aimMode)
+        assertEquals(-5.0, turret.leadDeg, 1e-9)
+        assertEquals(-5.0, turret.targetDeg, 1e-9)
+        assertEquals(0.5 - 5.0 / 500.0, servos[0].position, 1e-9)
+        velocity = degPerS(-50.0)
+        tick()
+        assertEquals(5.0, turret.leadDeg, 1e-9)
+    }
+
+    @Test
+    fun drivingPastTheGoalLeadsTheWayItSweeps() {
+        distanceIn = 60.0
+        headingDeg = 90.0
+        track()
+        tick()
+
+        // Facing +Y with the goal ahead, field -X is the robot's left: the goal sweeps right.
+        velocity = Velocity(-30.0, 0.0, 0.0)
+        frame(0.0)
+        tick()
+        assertEquals(-Math.toDegrees(30.0 / 60.0) * 0.1, turret.leadDeg, 1e-6)
+
+        // Driving straight at it, it stays put.
+        velocity = Velocity(0.0, 30.0, 0.0)
+        tick()
+        assertEquals(0.0, turret.leadDeg, 1e-6)
+    }
+
+    @Test
+    fun drivingForwardPastAGoalOnTheLeftLeadsLeft() {
+        distanceIn = 60.0
+        track()
+        tick()
+        velocity = Velocity(30.0, 0.0, 0.0)
+        frame(-90.0)
+        tick()
+        assertEquals(90.0, turret.goalAngleDeg, 1e-9)
+        assertEquals(Math.toDegrees(30.0 / 60.0) * 0.1, turret.leadDeg, 1e-6)
+    }
+
+    @Test
+    fun turningAlsoSwingsTheTurretAxisSideways() {
+        distanceIn = 60.0
+        velocity = degPerS(50.0)
+        track()
+        tick()
+        frame(0.0)
+        tick()
+        assertEquals(-5.0 * (1 + RobotConfig.Turret.AXIS_FORWARD_IN / 60.0), turret.leadDeg, 1e-6)
+    }
+
+    @Test
+    fun theLeadIsCapped() {
+        track()
+        tick()
+        frame(0.0)
+        velocity = degPerS(300.0)
+        tick()
+        assertEquals(-10.0, turret.targetDeg, 1e-9)
+        velocity = degPerS(-300.0)
+        tick()
+        assertEquals(10.0, turret.targetDeg, 1e-9)
+    }
+
+    @Test
+    fun theLedTargetStaysInsideTheTravel() {
+        track()
+        tick()
+        frame(-98.0)
+        velocity = degPerS(-50.0)
+        tick()
+        assertEquals(100.0, turret.targetDeg, 1e-9)
+        velocity = Velocity.zero()
+        tick()
+        assertEquals(98.0, turret.targetDeg, 1e-9)
+    }
+
+    @Test
+    fun withTheLeadOffTheTargetIsTheAim() {
+        TurretConfig.leadEnabled = false
+        distanceIn = 60.0
+        velocity = Velocity(30.0, 30.0, 2.0)
+        track()
+        tick()
+        frame(10.0)
+        tick()
+        assertEquals(0.0, turret.leadDeg, 1e-9)
+        assertEquals(-10.0, turret.targetDeg, 1e-9)
+    }
+
+    @Test
+    fun theLeadDoesNotBuildUpAndTheCameraDoesNotCancelIt() {
+        TurretConfig.cameraDeadbandDeg = 0.0
+        TurretConfig.cameraSmoothingMs = 60.0
+        velocity = degPerS(50.0)
+        track()
+        tick()
+        repeat(100) {
+            // The goal stays at 0° on the robot, wherever the led turret points.
+            frame(turret.angleDeg)
+            tick()
+            assertEquals(-5.0, turret.targetDeg, 1e-6)
+            assertEquals(0.0, turret.goalAngleDeg, 0.5)
+        }
+        // Really pointing 5° past the goal is an error, not on target.
+        assertEquals(5.0, turret.aimErrorDeg, 1e-6)
+        assertFalse(turret.onTarget)
+        repeat(20) { tick() }
+        assertEquals(-5.0, turret.targetDeg, 1e-6)
+        velocity = Velocity.zero()
+        tick()
+        assertEquals(0.0, turret.targetDeg, 1e-6)
+    }
+
+    @Test
+    fun aLostGoalKeepsOnlyTheTurningLead() {
+        distanceIn = 60.0
+        velocity = Velocity(0.0, 30.0, Math.toRadians(50.0))
+        track()
+        tick()
+        frame(0.0)
+        tick()
+        assertTrue(turret.leadDeg < -7.0)
+        tx = null
+        repeat(10) { tick() }
+        assertEquals(AimMode.HOLD, turret.aimMode)
+        assertEquals(-5.0, turret.leadDeg, 1e-9)
+        assertEquals(-5.0, turret.targetDeg, 1e-9)
+    }
+
+    @Test
+    fun theStickAndAimAreNotLed() {
+        velocity = degPerS(50.0)
+        track()
+        tick()
+        assertEquals(-5.0, turret.targetDeg, 1e-9)
+        stick = 0.5
+        tick(100.0)
+        assertEquals(AimMode.MANUAL, turret.aimMode)
+        assertEquals(0.0, turret.leadDeg, 1e-9)
+        assertEquals(10.0, turret.targetDeg, 1e-9)
+
+        Scheduler.schedule(turret.aim { 30.0 })
+        tick()
+        assertEquals(0.0, turret.leadDeg, 1e-9)
+        assertEquals(30.0, turret.targetDeg, 1e-9)
+    }
+
+    @Test
+    fun withoutADistanceOnlyTheTurnIsLed() {
+        velocity = Velocity(0.0, 30.0, Math.toRadians(50.0))
+        track()
+        tick()
+        for (bad in listOf(null, Double.NaN, Double.POSITIVE_INFINITY, 0.0, -5.0)) {
+            distanceIn = bad
+            frame(0.0)
+            tick()
+            assertEquals(-5.0, turret.leadDeg, 1e-9)
+        }
+    }
+
+    @Test
+    fun aBadVelocityMeansNoLead() {
+        distanceIn = 60.0
+        track()
+        tick()
+        frame(10.0)
+        for (bad in listOf(null, Velocity(Double.NaN, 0.0, 1.0), Velocity(0.0, Double.NaN, 1.0), Velocity(0.0, 0.0, Double.NaN), Velocity(0.0, 0.0, Double.POSITIVE_INFINITY))) {
+            velocity = bad
+            tick()
+            assertEquals(0.0, turret.leadDeg, 1e-9)
+            assertEquals(-10.0, turret.targetDeg, 1e-9)
+        }
+    }
+
+    @Test
+    fun aCommandThatReplacesTrackingSeesTheUnledAngle() {
+        velocity = degPerS(50.0)
+        track()
+        tick()
+        frame(10.0)
+        tick()
+        assertEquals(-15.0, turret.targetDeg, 1e-9)
+        var frozen = Double.NaN
+        Scheduler.schedule(instant { frozen = turret.targetDeg }.requiring(turret))
+        assertEquals(-10.0, frozen, 1e-9)
     }
 }

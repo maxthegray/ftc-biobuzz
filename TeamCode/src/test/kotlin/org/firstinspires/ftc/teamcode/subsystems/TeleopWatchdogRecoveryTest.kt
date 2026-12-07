@@ -4,6 +4,7 @@ import com.pedropathing.api.Paths
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.pedropathing.math.Pose
+import com.pedropathing.math.Velocity
 import com.qualcomm.robotcore.hardware.DcMotorSimple.Direction
 import org.firstinspires.ftc.teamcode.core.Robot
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem.TeleopInput
@@ -11,6 +12,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -89,6 +91,17 @@ class TeleopWatchdogRecoveryTest {
         assertArrayEquals(DoubleArray(4), h.hardware.powers(), 1e-9)
         assertEquals(reads, h.hardware.localizer.reads)
         assertEquals(0, h.robot.commandFaultCount)
+    }
+
+    @Test
+    fun theFallbackHasNoLiveVelocity() {
+        val h = Harness()
+        h.hardware.localizer.measuredVelocity = Velocity(10.0, -2.0, 1.5)
+        h.tick()
+        assertEquals(1.5, h.drive.liveVelocity!!.omega, 1e-9)
+        h.failOdometry()
+        h.tick()
+        assertNull(h.drive.liveVelocity)
     }
 
     @Test

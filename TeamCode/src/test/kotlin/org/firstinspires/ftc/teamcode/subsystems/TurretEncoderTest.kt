@@ -1,6 +1,12 @@
 package org.firstinspires.ftc.teamcode.subsystems
 
 import com.pedropathing.ivy.Scheduler
+import com.pedropathing.math.Velocity
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.sim.AnalogProbe
 import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
@@ -116,6 +122,7 @@ class TurretEncoderTest {
                 goal = { GoalSighting(listOf(34), 2.0, 10.0) },
                 captureNanos = { clock.nanos() },
                 robotHeading = { 0.0 },
+                robotVelocity = { Velocity.zero() },
             ),
         )
         tick()
@@ -148,5 +155,109 @@ class TurretEncoderTest {
         repeat(40) { tick() }
         assertFalse(turret.encoderFault)
         assertEquals(-200.0, turret.measuredDeg, 0.5)
+    }
+
+    /** True goal angle minus true turret angle, degrees: at the end of the steady motion, then from 0.5 s after it stops. */
+    private class Trail(val steadyDeg: Double, val stopped: List<Double>) {
+        val worstStoppedDeg get() = stopped.maxOf { abs(it) }
+        val lastSecondSwingDeg get() = stopped.takeLast(100).let { it.max() - it.min() }
+    }
+
+    /**
+     * Closed loop at 10 ms: the robot turns or strafes for 1.5 s and then stops,
+     * the turret reaches each command [lagMs] late (at most 450°/s), the
+     * camera's images are 50 ms old, and odometry is a loop old.
+     */
+    private fun simulate(lagMs: Int, lead: Boolean, turnDegPerS: Double = 0.0, strafeInPerS: Double = 0.0): Trail {
+        TurretConfig.leadEnabled = lead
+        TurretConfig.leadMs = 140.0
+        TurretConfig.maxLeadDeg = 10.0
+        TurretConfig.cameraSmoothingMs = 60.0
+        TurretConfig.cameraDeadbandDeg = 1.0
+        var headingDeg = 0.0
+        var y = 0.0
+        var speed = 0.0
+        val goalX = 70.0
+        val txs = ArrayDeque<Double>()
+        val commands = ArrayDeque<Double>()
+        var tx: Double? = null
+        var distanceIn = goalX
+        var odometryHeadingDeg = 0.0
+        var odometryVelocity = Velocity.zero()
+        physicalDeg = 0.0
+        Scheduler.schedule(
+            turret.track(
+                goal = { tx?.let { GoalSighting(listOf(34), it, 10.0, centred = true, distanceIn = distanceIn) } },
+                captureNanos = { clock.nanos() - 50_000_000L },
+                robotHeading = { Math.toRadians(odometryHeadingDeg) },
+                robotVelocity = { odometryVelocity },
+            ),
+        )
+        var steadyDeg = Double.NaN
+        val stopped = mutableListOf<Double>()
+        for (loop in 0 until 500) {
+            val moving = loop in 50 until 200
+            speed += ((if (moving) 1.0 else 0.0) - speed).coerceIn(-0.05, 0.05)
+            headingDeg += turnDegPerS * speed * 0.01
+            y += strafeInPerS * speed * 0.01
+            if (commands.size * 10 >= lagMs) physicalDeg += (commands.removeFirst() - physicalDeg).coerceIn(-4.5, 4.5)
+
+            // The turret's axis is ahead of the robot's centre; the robot strafes along field Y.
+            val h = Math.toRadians(headingDeg)
+            val axisX = RobotConfig.Turret.AXIS_FORWARD_IN * cos(h)
+            val axisY = y + RobotConfig.Turret.AXIS_FORWARD_IN * sin(h)
+            val goalDeg = Math.toDegrees(atan2(-axisY, goalX - axisX)) - headingDeg
+            txs.addLast(physicalDeg - goalDeg)
+            if (txs.size > 5) tx = txs.removeFirst()
+            distanceIn = hypot(axisY, goalX - axisX)
+
+            tick(10.0)
+            commands.addLast((servos[0].position - 0.5) * 589.0)
+            odometryHeadingDeg = headingDeg
+            odometryVelocity = Velocity(0.0, strafeInPerS * speed, Math.toRadians(turnDegPerS * speed))
+            if (loop == 199) steadyDeg = goalDeg - physicalDeg
+            if (loop >= 270) stopped += goalDeg - physicalDeg
+        }
+        assertFalse(turret.encoderFault)
+        return Trail(steadyDeg, stopped)
+    }
+
+    /** At rest again, on the goal and not swinging, from 0.5 s after the robot stops. */
+    private fun assertSettled(trail: Trail) {
+        assertEquals(0.0, trail.worstStoppedDeg, 1.0)
+        assertEquals(0.0, trail.lastSecondSwingDeg, 0.1)
+    }
+
+    @Test
+    fun withoutTheLeadTheTurretTrailsASteadyTurn() {
+        assertEquals(-8.6, simulate(lagMs = 140, lead = false, turnDegPerS = 60.0).steadyDeg, 0.5)
+    }
+
+    @Test
+    fun theLeadKeepsTheTurretOnTheGoalInASteadyTurn() {
+        val trail = simulate(lagMs = 140, lead = true, turnDegPerS = 60.0)
+        assertEquals(0.0, trail.steadyDeg, 1.5)
+        assertSettled(trail)
+    }
+
+    @Test
+    fun aFasterTurretOnlyRunsALittleAhead() {
+        val trail = simulate(lagMs = 100, lead = true, turnDegPerS = 60.0)
+        assertEquals(1.5, trail.steadyDeg, 1.0)
+        assertSettled(trail)
+    }
+
+    @Test
+    fun aSlowerTurretOnlyTrailsALittle() {
+        val trail = simulate(lagMs = 180, lead = true, turnDegPerS = 60.0)
+        assertEquals(-3.3, trail.steadyDeg, 1.0)
+        assertSettled(trail)
+    }
+
+    @Test
+    fun theLeadFollowsTheGoalWhileStrafing() {
+        val trail = simulate(lagMs = 140, lead = true, strafeInPerS = 30.0)
+        assertEquals(0.0, trail.steadyDeg, 2.5)
+        assertSettled(trail)
     }
 }

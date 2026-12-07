@@ -249,6 +249,9 @@ class MecanumDriveSubsystem(
     override val pose: Pose get() = follower.pose()
     override val velocity: Velocity get() = follower.velocity()
 
+    /** [velocity] (field frame, inches/s and radians/s), or null in [odometryFallback], where it stays frozen at the last reading. */
+    val liveVelocity: Velocity? get() = velocity.takeUnless { odometryFallback }
+
     /** True while Pedro is following a path. */
     val isFollowing: Boolean get() = follower.following()
 
