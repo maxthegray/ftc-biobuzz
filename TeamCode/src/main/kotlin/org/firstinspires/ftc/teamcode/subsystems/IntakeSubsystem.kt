@@ -61,7 +61,7 @@ class IntakeSubsystem : SubsystemBase("Intake") {
     }
 }
 
-/** Intake powers, live-editable in Panels. Placeholders until the intake is built. */
+/** Intake powers, live-editable in Panels. Not tuned yet. */
 @Configurable
 object IntakeConfig {
     @JvmField var collectPower = 1.0

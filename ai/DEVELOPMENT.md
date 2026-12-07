@@ -260,8 +260,9 @@ object ShooterConfig {
 }
 ```
 
-Panels edits these while the robot runs. **They are not saved**: an op-mode
-restart, app restart or hot reload puts back what is in the code. When a value is right,
+Panels edits these while the robot runs. **They are not saved**: an edit
+stays until the app restarts or you hot reload, then what is in the code is back.
+Stopping and starting an op-mode keeps it. When a value is right,
 type it into the file. The code is always the truth about how the robot is
 tuned. Don't `@Pinned` config objects.
 
@@ -270,11 +271,11 @@ tuned. Don't `@Pinned` config objects.
 Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 `TransferSubsystem`, `ShooterSubsystem` and `TurretSubsystem`.
 
-**Intake and Transfer are implemented** against placeholder hardware:
+**Intake and Transfer:**
 - Names are in `RobotConfig.Intake` / `RobotConfig.Transfer`. The motor names
   are lists, so a second motor is one more name.
 - Powers, blocker positions and the blocker travel time are in
-  `IntakeConfig` / `TransferConfig`: placeholders to tune in Panels, except
+  `IntakeConfig` / `TransferConfig`: not tuned yet (use Panels), except
   the blocker's closed 0.25 / open 0.63 (measured in Blocker Test).
 - Intake: `collect()` / `eject()`.
 - Transfer owns the middle motors and the blocker servo together, so motors
@@ -287,7 +288,6 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   - `reverse()` runs the motors backwards with the blocker closed.
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
 - Match RED / Match BLUE and Shot Test register them; `init` fails on a missing device.
-- `ballStaged` is null until a ball sensor is fitted.
 
 **Turret tracks with the camera** (`TurretSubsystem.kt`):
 - Two goBILDA 5-turn servos in **positional** mode (names in
@@ -353,7 +353,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 **Shooter: flywheel and hood** (`ShooterSubsystem.kt`):
 - Hardware names are in `RobotConfig.Shooter`: flywheel `shooterMotor`
   (a list, so a second motor is one more name; goBILDA 6000 rpm, 28 ticks
-  per revolution, gear ratio placeholder 1.0) and the hood servo `hoodServo`
+  per revolution, gear ratio 1.0: not confirmed on the robot) and the hood servo `hoodServo`
   (position `HOOD_MIN` 0.0 to `HOOD_MAX` 0.3).
 - `spin { shot }` takes a `Shot(rpm, hood)` every tick and runs until
   interrupted. A `null` shot keeps the previous target; with none ever, it uses
@@ -363,7 +363,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   + kP * error`, forward power only (it coasts down). A NaN battery reading
   falls back to uncompensated. `atSpeed` is true once the measured RPM has
   stayed within `atSpeedRpm` of the target for `atSpeedMs`: wait for it before
-  feeding. `kV`, `kS`, `kP` are placeholders to tune in Panels.
+  feeding. `kV`, `kS`, `kP` are not tuned yet (use Panels).
 - `ShotModel.shotFor(distanceIn)` interpolates linearly over
   `ShotModel.table` (`ShotPoint(distanceIn, rpm, hood)`, any order). The input
   is `GoalSighting.distanceIn`. The table is empty until shots at measured
@@ -391,7 +391,7 @@ The newest command wins: R1 or L1 during R2 cancels the shot, so press R2 again 
 
 There is no generic mechanism base class. Build each lift/arm/turret as a
 plain `SubsystemBase` using the SDK's `DcMotorEx` and `Servo` directly. Unit
-tests put fake devices (`MotorProbe`, `ServoProbe`, `CRServoProbe` in `test/…/core/sim/`)
+tests put fake devices (`MotorProbe`, `ServoProbe` in `test/…/core/sim/`)
 into a `FakeHardwareMap`. Add closed-loop control, homing, soft limits or profiles only once you can
 validate them on the mechanism.
 
@@ -424,8 +424,9 @@ decides where to aim:
 - **One tag left:** while the row fits, `GoalLock` remembers its direction in
   the field's frame: the camera-space direction un-pitched
   (`CAMERA_PITCH_UP_DEG`) and turned by the camera's yaw when the image was
-  taken (turret target + robot heading, which `TurretSubsystem.track` passes
-  in; NaN while the turret is still moving, then nothing is learned). With
+  taken (the turret's `angleDeg` then + robot heading, which
+  `TurretSubsystem.track` passes in; NaN before there is any aim history, then
+  nothing is learned). With
   fewer tags it turns that direction back by the current yaw and steps from
   each tag along the row by its offset to the middle, from any viewing angle
   (driving doesn't change the row's direction). The memory lasts 3 s without

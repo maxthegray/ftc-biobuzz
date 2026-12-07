@@ -128,7 +128,7 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
     }
 }
 
-/** Transfer motor powers and blocker servo settings, live-editable in Panels. Placeholders until it's built. */
+/** Transfer motor powers and blocker servo settings, live-editable in Panels. Only the blocker positions are measured. */
 @Configurable
 object TransferConfig {
     @JvmField var stagePower = 0.4

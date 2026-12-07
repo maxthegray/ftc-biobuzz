@@ -161,8 +161,8 @@ fun readyToFire(shooter: ShooterSubsystem, turret: TurretSubsystem): Boolean =
     shooter.atSpeed && turret.onTarget && turret.goalCentred
 
 /**
- * Flywheel control and shot defaults, live-editable in Panels. Placeholders
- * until the shooter is built and its gains are measured.
+ * Flywheel control and shot defaults, live-editable in Panels. Not
+ * tuned yet.
  */
 @Configurable
 object ShooterConfig {

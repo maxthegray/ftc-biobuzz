@@ -56,7 +56,7 @@ object RobotConfig {
         /** goBILDA 6000 rpm motor: encoder ticks per motor output revolution. */
         const val TICKS_PER_MOTOR_REV = 28.0
 
-        /** Flywheel revolutions per motor revolution; placeholder until the gearing is built. */
+        /** Flywheel revolutions per motor revolution; not confirmed on the robot yet. */
         const val FLYWHEEL_REVS_PER_MOTOR_REV = 1.0
 
         /** Hood servo positions at its two ends of travel, from the Shooter Test. */

@@ -34,12 +34,9 @@ Layout (flat on purpose; don't add one-file folders):
   vs `vision/GoalAim`). At season rollover keep `core/`, the drive,
   localizer and Limelight; replace the rest.
 
-The code currently runs on a **sensorbot**: a temporary chassis to develop
-against while the competition robot is built. The competition robot replaces
-it in place — re-run AutoTune into `pedro/Constants.java`, update
-`RobotConfig`, re-check `DriveConfig`. There is no sensorbot branch
-and no robot profile switch; the last sensorbot commit gets tagged
-`sensorbot-final`.
+The code runs on the **competition robot**. Its path following is still tuned
+for the sensorbot, the temporary chassis used before it: re-run AutoTune's
+Foresight procedure into `pedro/Constants.java`. There is no robot profile switch.
 
 ## Stack (exact versions; these are load-bearing)
 
@@ -337,8 +334,8 @@ Use the Sloth-compatible `com.bylazar.sloth:fullpanels` artifact; plain
 
 Tunables are `@Configurable` objects with plain `@JvmField var`s initialised
 in code (`@JvmField var targetRpm = 3200.0`). Panels edits them live; nothing
-is persisted, so an op-mode restart, app restart or Sloth reload restores the code's values and
-the code is the only source of tuning. No `DEFAULT_*` constants, reset
+is persisted. An edit lasts through op-mode restarts, until the app restarts or
+Sloth reloads; then the code's values are back, so the code is the only source of tuning. No `DEFAULT_*` constants, reset
 functions or clamping getters. `DriveConfig.brakeOnTeleop` is copied into Pedro's `manualBrakeMode` when the
 follower is created (next init).
 
@@ -468,7 +465,7 @@ No team or season prefix. `"Match"` or `"Diagnostics"` groups. Title Case, no
 `make deploy` chooses between these two from what changed since the last deploy.
 
 - **Full install** (`make install`): first deploy of a session, and after
-  changing `@Pinned` classes, dependencies, the manifest, `res/`, or anything
+  changing dependencies, the manifest, `res/`, or anything
   outside TeamCode.
 - **Hot reload** (`make hot`, `./gradlew deploySloth`): ordinary TeamCode
   iteration, including `pedro/Constants.java`.

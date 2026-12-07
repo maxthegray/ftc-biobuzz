@@ -170,9 +170,9 @@ Download the pipeline file from the web interface after tuning and commit it.
    and a range. Cover tags at one end of the row with a hand: the goal's tx
    should barely move (well under a degree). If it never says `centred`,
    check Full 3D and the 82.55 mm marker size. The goal line also shows the
-   distance from the turret axis and the tag row's height: tape-measure the
-   distance from two spots, and the height should match the CELL's measured
-   tag height (about 51–58 in). A height that drifts with distance means the
+   distance from the turret axis and the opening's height: tape-measure the
+   distance from two spots, and the height should be the opening's centre,
+   about 59.5 in. A height that drifts with distance means the
    tilt or lens height in `RobotConfig.Turret` is off.
 4. **Pivot aim.** From several spots, turn the robot to
    `GoalAim.pivotBearingRad`: the raised CELL's tags should be in view each time.
@@ -209,7 +209,7 @@ in `TurretConfig` (Panels); copy the final values into the code.
    matches the real delay closely). Small jitter on target: raise
    `cameraDeadbandDeg` (it only applies while the goal is still).
 5. **Tracking:** press **Cross** facing a tag (a real HIVE or a printed one:
-   36h11, ID 30–45). `error deg` should settle under `onTargetDeg`. Then turn
+   36h11, ID 38–45: Turret Test tracks BLUE only). `error deg` should settle under `onTargetDeg`. Then turn
    the robot slowly, then faster: the turret should stay on the goal; `goal
    deg` moves with the turn. **Square** stops.
    **Lead:** turn steadily at 30–60°/s each way (under the `maxLeadDeg` cap) and
@@ -228,6 +228,41 @@ in `TurretConfig` (Panels); copy the final values into the code.
    time, top speed and where it starts slowing, and set `servoLagMs` /
    `maxTurretDegPerS`; from the fighting sweep, both servos together must
    measure within about 1° of each alone, with no extra current.
+
+### What is known so far
+
+The step test hasn't been run yet, so the servos' real delay, top speed and
+slow-down zone are unknown.
+
+- **Servo spec (goBILDA 5-turn Super Speed, no load):** 180 / 230 / 290 RPM at
+  4.8 / 6 / 7.4 V, about 390 / 500 / 630°/s at the turret. The hub's servo rail
+  is about 5 V, so `maxTurretDegPerS` 450 is probably high. The 4 µs deadband is
+  about 1.3° at the turret.
+- **Bench, 2026-12-01, before the lead existed:** turning the base by hand at
+  about 30°/s left the turret about 7° behind; it settled in about 0.25 s.
+- **If the step test shows small moves are slow** (the servo slows down over
+  more than about 10° before its target): briefly command past the target on
+  small jumps. Under about 3°, ignore it.
+- **Why positional servos, not continuous rotation:** a CR turret would need our
+  loop to do the braking, at an estimated 150–200 Hz. Match runs at 35–50.
+- **No I term on the camera error:** it overshoots when the goal stops.
+
+Loop Time Test, 2026-12-01, median ms per loop:
+
+| | HEAVY | LIGHT (parked, no drive writes) |
+|---|---|---|
+| Drive write | 10.8 | 5.3 |
+| Drive periodic | 2.2 | 2.2 |
+| Turret write (2 servos) | 2.6 | 2.7 |
+| Shooter write (motor + hood) | 2.2 | 2.2 |
+| Shooter periodic (velocity read) | 3.6 | 3.6 |
+| Loop rate | about 35 Hz | about 50 Hz |
+
+Each motor or servo write costs 1.1–1.4 ms. The 5.3 is probably the Pinpoint
+read and the 3.6 a bulk read; neither has been timed on its own. The estimated
+ceiling is about 80 Hz. Ideas, in order: Pinpoint I²C at 400 kHz or fewer
+registers, skip writes too small to matter, one bulk read per hub per loop,
+telemetry at about 10 Hz.
 
 ### Operator aim (Match)
 
@@ -267,11 +302,11 @@ validation (including the hardware recording checklist).
 Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
 
 **Install and reload**
-- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Shot Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
+- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Shot Test, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
-- [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live and goes back
-      to the code's value when the op-mode restarts.
+- [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live, stays
+      through an op-mode restart, and is back to the code's value after an app restart.
 - [ ] `make hot` after a small TeamCode edit: change takes effect, Panels still
       edits the reloaded values, AutoTune still lists procedures.
 - [ ] Run Drive Only, stop, run it again three times, then an autonomous and a
