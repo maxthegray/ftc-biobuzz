@@ -209,22 +209,13 @@ class LocalizerSubsystem(
     private fun trip(reason: String) {
         fault = reason
         Events.record("LOCALIZER FAULT: $reason")
-        runPolicy(onFault)
+        onFault()
     }
 
     private fun tripStatus(reason: String) {
         statusFault = reason
         Events.record("LOCALIZER FAULT (pose still live): $reason")
-        runPolicy(onStatusFault)
-    }
-
-    private fun runPolicy(policy: () -> Unit) {
-        try {
-            policy()
-        } catch (_: Throwable) {
-            // The policy callback is best-effort; the latch + event already
-            // carry the diagnosis, and periodic() must keep the loop alive.
-        }
+        onStatusFault()
     }
 
     override fun health(): String = fault?.let { "FAULT: $it" } ?: statusFault?.let { "FAULT (pose still live): $it" } ?: when {

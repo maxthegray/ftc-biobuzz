@@ -5,6 +5,7 @@ import org.firstinspires.ftc.teamcode.core.logging.Events
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -104,7 +105,7 @@ class LocalizerSubsystemTest {
     }
 
     @Test
-    fun watchdogSurvivesThrowingFaultPolicy() {
+    fun aThrowingFaultCallbackIsNotHiddenAndTheFaultStaysLatched() {
         val h = WatchdogHarness()
         val localizer = LocalizerSubsystem(
             h.follower,
@@ -114,7 +115,7 @@ class LocalizerSubsystemTest {
         ).also(::initialized)
         h.setPose(Double.NaN, 0.0, 0.0)
 
-        localizer.periodic() // must not throw
+        assertThrows(IllegalStateException::class.java) { localizer.periodic() }
 
         assertTrue(localizer.fault!!.contains("non-finite"))
     }

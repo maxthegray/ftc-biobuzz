@@ -301,8 +301,7 @@ class TurretSubsystem(
             }
             when (aimMode) {
                 AimMode.MANUAL -> {
-                    val exp = TurretConfig.manualExponent.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
-                    aimAt(aimDeg + stick.coerceIn(-1.0, 1.0).curve(exp) * TurretConfig.manualDegPerS * dt)
+                    aimAt(aimDeg + stick.coerceIn(-1.0, 1.0).curve(TurretConfig.manualExponent) * TurretConfig.manualDegPerS * dt)
                 }
                 AimMode.CAMERA -> {
                     aimAt(aimDeg - turnedDeg)
