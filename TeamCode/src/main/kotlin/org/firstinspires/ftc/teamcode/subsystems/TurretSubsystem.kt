@@ -566,8 +566,8 @@ private class AimHistory {
  */
 @Configurable
 object TurretConfig {
-    /** Servo position (0..1) that points the turret at the robot's front (Turret Test, 2026-12-01). */
-    @JvmField var forwardPosition = 0.3882
+    /** Servo position (0..1) that points the turret at the robot's front (Turret Test, 2026-12-07). */
+    @JvmField var forwardPosition = 0.3992
 
     /**
      * Turret degrees per 1.0 of servo position; negative if a higher position
@@ -619,8 +619,8 @@ object TurretConfig {
     /** Operator stick below this leaves the turret to the camera. */
     @JvmField var manualDeadband = 0.1
 
-    /** The encoder's reading (`encoder raw deg` in Turret Test) with the turret facing the robot's front. Placeholder until calibrated. */
-    @JvmField var encoderForwardDeg = 0.0
+    /** The encoder's reading (`encoder raw deg` in Turret Test) with the turret facing the robot's front (2026-12-07, 60-tooth gear). */
+    @JvmField var encoderForwardDeg = 124.3
 
     /** Set if turning the turret CCW (dpad down, 90° left) makes the measured angle go negative. */
     @JvmField var encoderReversed = false

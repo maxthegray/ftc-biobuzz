@@ -78,8 +78,8 @@ object RobotConfig {
         /** The encoder's 60-tooth gear on the turret's 176-tooth gear. */
         const val ENCODER_TURNS_PER_TURRET_TURN = 176.0 / 60.0
 
-        /** The ELC's analog output for a full encoder turn (0–3.3 V). */
-        const val ENCODER_FULL_SCALE_VOLTS = 3.3
+        /** The ELC's analog output at the top of a turn, just before it wraps to 0 (measured 3.222 V, 2026-12-04). */
+        const val ENCODER_FULL_SCALE_VOLTS = 3.22
 
         /** Turret rotation axis forward of the robot's centre (26 mm). */
         const val AXIS_FORWARD_IN = 26.0 / 25.4
@@ -96,8 +96,8 @@ object RobotConfig {
         /**
          * How far the turret may turn each way from the robot's front, degrees
          * CCW; aiming stops at these, or sooner where the servos run out of
-         * range (`TurretSubsystem.reachDeg`). With `forwardPosition` at 0.3882
-         * that is about 229° to the right and the full 270° to the left; only
+         * range (`TurretSubsystem.reachDeg`). With `forwardPosition` at 0.3992
+         * that is about 235° to the right and the full 270° to the left; only
          * re-seating the servos so it sits near 0.5 gives 270° both ways.
          */
         val TRAVEL_DEG: ClosedFloatingPointRange<Double> = -270.0..270.0

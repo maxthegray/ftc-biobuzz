@@ -220,7 +220,7 @@ tracking; the rest is in the log (`Turret/`, `Limelight/`).
 6. **Step test** (after 0–3, robot still, battery charged): press **L3**.
    It steps 10, 30, 90 and 180° each way from 0° (1.5 s each), then sweeps
    ±180° at 50, 150 and 300°/s, about a minute. Then **L2**: the fighting
-   sweep, end to end of the reachable travel (about -229° to +270°) at 30°/s with both servos, then `turretLeft` alone, then
+   sweep, end to end of the reachable travel (about -235° to +270°) at 30°/s with both servos, then `turretLeft` alone, then
    `turretRight` alone (the other one limp, PWM off), about 2 minutes.
    Square stops either. `make pull-logs`: each step is a named command
    (`Turret step to 90`, `Turret sweep -180 to 180 at 150`) next to

@@ -65,7 +65,7 @@ class TurretEncoderTest {
             physicalDeg = (servos[0].position - 0.5) * 589.0 + servoErrorDeg
         }
         val encoderDeg = (-physicalDeg * ratio + TurretConfig.encoderForwardDeg).mod(360.0)
-        encoder.volts = if (unplugged) 0.0 else encoderDeg / 360.0 * 3.3
+        encoder.volts = if (unplugged) 0.0 else encoderDeg / 360.0 * RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS
         turret.periodic()
         Scheduler.execute()
         turret.writeHardware()
