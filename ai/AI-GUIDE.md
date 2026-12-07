@@ -406,9 +406,10 @@ implements the fault policy in lifecycle rule 5.
   error. A camera frame is applied to where the turret (measured) and robot
   pointed when its image was taken (heading only, never x/y). `targetDeg` is
   that aim plus a lead (`leadDeg`, from `drive.liveVelocity`) for the turret's lag;
-  corrections only ever touch the un-led aim. Without a
+  corrections only ever touch the un-led aim. Past the end of its reach
+  `track` swings a whole turn back to the same direction. Without a
   working encoder it falls back to the servo model. The old
-  continuous-rotation tracker, quadrature zero, unwind and the tag pose fix
+  continuous-rotation tracker, quadrature zero, its unwind and the tag pose fix
   are in git history (861f67f and before); don't bring them back unless
   asked.
 

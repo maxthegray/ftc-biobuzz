@@ -28,7 +28,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Tracks BLUE's goal only (a real HIVE or a printed tag: 36h11, ID 38–45). Operator (gamepad2):
  *  - **Cross**: track with the camera. **Square**: stop, back to the angle below.
  *  - **Right stick X**: turn the turret, as in Match (while tracking, only
- *    with no goal in view or **R3** held).
+ *    with no goal in view or **R3** held). While tracking it swings 360° back
+ *    at the end of its reach; otherwise it stops there.
  *  - **Dpad left / right** (held): turn CCW / CW. **Dpad up**: face forward (0°).
  *    **Dpad down**: face 90° left.
  *  - **Touchpad**: make where the turret points now 0° (turn it to face the

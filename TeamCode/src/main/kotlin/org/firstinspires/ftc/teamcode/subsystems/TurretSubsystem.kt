@@ -266,7 +266,7 @@ class TurretSubsystem(
      * unless [override] is held. With no goal (or [override]), a [manual]
      * stick (-1..1, CCW positive) past [TurretConfig.manualDeadband] turns it
      * at up to [TurretConfig.manualDegPerS]; with neither it holds its field
-     * direction.
+     * direction. At the end of its reach it swings 360° back and carries on.
      *
      * [goal] gets the camera's yaw when the image was taken (modelled turret
      * angle + robot heading, degrees CCW), for `GoalLock`. [captureNanos] is when the camera took the current frame's image
@@ -318,13 +318,13 @@ class TurretSubsystem(
             }
             when (aimMode) {
                 AimMode.MANUAL -> {
-                    aimAt(aimDeg + stick.coerceIn(-1.0, 1.0).curve(TurretConfig.manualExponent) * TurretConfig.manualDegPerS * dt)
+                    aimAround(aimDeg + stick.coerceIn(-1.0, 1.0).curve(TurretConfig.manualExponent) * TurretConfig.manualDegPerS * dt)
                 }
                 AimMode.CAMERA -> {
-                    aimAt(aimDeg - turnedDeg)
+                    aimAround(aimDeg - turnedDeg)
                     correctFromCamera(sighting!!, captureNs)
                 }
-                else -> aimAt(aimDeg - turnedDeg)
+                else -> aimAround(aimDeg - turnedDeg)
             }
             if (aimMode != AimMode.CAMERA) {
                 frameGoalDeg = Double.NaN
@@ -403,12 +403,14 @@ class TurretSubsystem(
         frameGoalDeg = (then?.angleDeg ?: angleDeg) - sighting.txDeg
         frameHeadingDeg = then?.headingDeg ?: headingDeg
         updateGoalRate(frameGoalDeg + frameHeadingDeg, sinceLastS)
-        val errorDeg = frameGoalDeg - (headingDeg - frameHeadingDeg) - aimDeg
+        // Early in a swing the turret still sees the goal a whole turn from the aim.
+        val errorDeg = wrap180(frameGoalDeg - (headingDeg - frameHeadingDeg) - aimDeg)
+        frameGoalDeg = aimDeg + errorDeg + (headingDeg - frameHeadingDeg)
         val goalStill = abs(goalRateDegPerS) < TurretConfig.goalStillDegPerS
         if (goalStill && abs(errorDeg) < TurretConfig.cameraDeadbandDeg) return
         val smoothingS = TurretConfig.cameraSmoothingMs / 1e3
         val share = if (smoothingS > 0.0) 1.0 - exp(-sinceLastS / smoothingS) else 1.0
-        aimAt(aimDeg + share * errorDeg)
+        aimAround(aimDeg + share * errorDeg)
     }
 
     /** Smooths the goal's field-direction change per frame into [goalRateDegPerS]. */
@@ -420,7 +422,7 @@ class TurretSubsystem(
             return
         }
         val share = 1.0 - exp(-sinceLastS / RATE_SMOOTHING_S)
-        goalRateDegPerS += share * ((fieldGoalDeg - last) / sinceLastS - goalRateDegPerS)
+        goalRateDegPerS += share * (wrap180(fieldGoalDeg - last) / sinceLastS - goalRateDegPerS)
     }
 
     /**
@@ -444,6 +446,20 @@ class TurretSubsystem(
 
     private fun aimAt(deg: Double) {
         if (deg.isFinite()) aimDeg = withinTravel(deg)
+    }
+
+    /**
+     * [aimAt] for tracking: past the end of the reach the turret swings a whole
+     * turn back to the same direction, if it can reach it there. The goal moves
+     * with it, so [onTarget] is false until the turret lands. A jammed turret
+     * stays at the end instead.
+     */
+    private fun aimAround(deg: Double) {
+        val reach = reachDeg()
+        val turn = if (deg > reach.endInclusive) -360.0 else if (deg < reach.start) 360.0 else 0.0
+        val swing = turn != 0.0 && !encoderFault && deg + turn in reach
+        if (swing) frameGoalDeg += turn
+        aimAt(if (swing) deg + turn else deg)
     }
 
     private fun withinTravel(deg: Double): Double = deg.coerceIn(reachDeg())

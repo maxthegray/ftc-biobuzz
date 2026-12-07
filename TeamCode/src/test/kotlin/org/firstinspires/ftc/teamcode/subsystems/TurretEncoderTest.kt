@@ -263,6 +263,133 @@ class TurretEncoderTest {
         }
     }
 
+    /**
+     * Tracks for [seconds] at 10 ms: each command reaches the turret 150 ms
+     * late, at 350°/s at most. Images are 50 ms old and show the goal at field
+     * angle [goalFieldDeg] when it is within 25° of the camera.
+     */
+    private fun trackFor(
+        seconds: Double,
+        turnDegPerS: Double = 0.0,
+        stick: Double = 0.0,
+        goalFieldDeg: Double? = null,
+        jammed: Boolean = false,
+        check: (headingDeg: Double) -> Unit = {},
+    ) {
+        Scheduler.schedule(
+            turret.track(
+                goal = { seenTx?.let { GoalSighting(listOf(34), it, 10.0) } },
+                captureNanos = { clock.nanos() - 50_000_000L },
+                robotHeading = { Math.toRadians(wrappedHeadingDeg) },
+                robotVelocity = { Velocity(0.0, 0.0, Math.toRadians(turnDegPerS)) },
+                manual = { stick },
+            ),
+        )
+        val commands = ArrayDeque<Double>()
+        val txs = ArrayDeque<Double?>()
+        var headingDeg = wrappedHeadingDeg
+        repeat((seconds * 100).toInt()) {
+            headingDeg += turnDegPerS * 0.01
+            wrappedHeadingDeg = wrap(headingDeg)
+            if (commands.size >= 15) {
+                val command = commands.removeFirst()
+                if (!jammed) physicalDeg += (command - physicalDeg).coerceIn(-3.5, 3.5)
+            }
+            txs.addLast(goalFieldDeg?.let { wrap(physicalDeg + headingDeg - it) }?.takeIf { abs(it) < 25.0 })
+            if (txs.size > 5) seenTx = txs.removeFirst()
+            tick(10.0)
+            commands.addLast((servos[0].position - 0.5) * 589.0)
+            check(headingDeg)
+        }
+    }
+
+    private var seenTx: Double? = null
+    private var wrappedHeadingDeg = 0.0
+    private fun wrap(deg: Double) = (deg + 180.0).mod(360.0) - 180.0
+
+    private fun startAt(deg: Double) {
+        Scheduler.schedule(turret.aim { deg })
+        tick()
+        moveTo(deg)
+        repeat(40) { tick() }
+    }
+
+    private fun swings(targets: List<Double>): Int = targets.zipWithNext().count { (a, b) -> abs(b - a) > 180.0 }
+
+    @Test
+    fun theStickSwingsTheTurretAroundAtEitherLimit() {
+        for (side in listOf(1.0, -1.0)) {
+            startAt(side * 260.0)
+            val targets = mutableListOf<Double>()
+            trackFor(0.5, stick = side) { targets += turret.targetDeg }
+            assertEquals(1, swings(targets))
+            val aim = turret.targetDeg
+            assertTrue(side * aim in -90.0..90.0)
+            trackFor(2.0)
+            assertEquals(aim, physicalDeg, 1.0)
+            assertEquals(physicalDeg, turret.measuredDeg, 1e-6)
+            assertFalse(turret.encoderFault)
+        }
+    }
+
+    @Test
+    fun aSpinningRobotKeepsTheTurretsFieldDirection() {
+        for (turn in listOf(90.0, -90.0)) {
+            wrappedHeadingDeg = 0.0
+            startAt(0.0)
+            val targets = mutableListOf<Double>()
+            var worst = 0.0
+            trackFor(12.0, turnDegPerS = turn) {
+                targets += turret.targetDeg
+                worst = maxOf(worst, abs(turret.targetDeg))
+            }
+            // Three turns of the robot: the first swing at 270°, then one every 360°.
+            assertEquals(3, swings(targets))
+            assertTrue(worst <= 270.0)
+            trackFor(2.0)
+            assertEquals(0.0, wrap(physicalDeg + wrappedHeadingDeg), 2.0)
+            assertEquals(physicalDeg, turret.measuredDeg, 1e-6)
+            assertFalse(turret.encoderFault)
+        }
+    }
+
+    @Test
+    fun theCameraSwingsAroundAndIsOnTargetOnlyAfterItLands() {
+        TurretConfig.cameraSmoothingMs = 60.0
+        TurretConfig.cameraDeadbandDeg = 1.0
+        for (side in listOf(1.0, -1.0)) {
+            wrappedHeadingDeg = 0.0
+            seenTx = null
+            startAt(side * 250.0)
+            val goal = side * 250.0
+            trackFor(1.0, goalFieldDeg = goal)
+            assertTrue(turret.onTarget)
+            val targets = mutableListOf<Double>()
+            trackFor(1.0, turnDegPerS = -side * 30.0, goalFieldDeg = goal) { heading ->
+                targets += turret.targetDeg
+                if (turret.onTarget) assertEquals(0.0, wrap(goal - heading - physicalDeg), 5.0)
+                if (abs(turret.targetDeg - physicalDeg) > 30.0) assertFalse(turret.onTarget)
+                assertTrue(abs(turret.goalRateDegPerS) < 60.0)
+            }
+            trackFor(2.0, goalFieldDeg = goal) { targets += turret.targetDeg }
+            assertEquals(1, swings(targets))
+            assertEquals(AimMode.CAMERA, turret.aimMode)
+            assertTrue(turret.onTarget)
+            assertEquals(wrap(goal - wrappedHeadingDeg), physicalDeg, 1.5)
+            assertFalse(turret.encoderFault)
+        }
+    }
+
+    @Test
+    fun aJammedTurretDoesNotSwing() {
+        startAt(200.0)
+        val targets = mutableListOf<Double>()
+        trackFor(3.0, stick = 1.0, jammed = true) { if (turret.encoderFault) targets += turret.targetDeg }
+        assertTrue(turret.encoderFault)
+        assertEquals(0, swings(targets))
+        assertEquals(200.0, turret.measuredDeg, 1e-6)
+    }
+
     /** True goal angle minus true turret angle, degrees: at the end of the steady motion, then from 0.5 s after it stops. */
     private class Trail(val steadyDeg: Double, val stopped: List<Double>) {
         val worstStoppedDeg get() = stopped.maxOf { abs(it) }

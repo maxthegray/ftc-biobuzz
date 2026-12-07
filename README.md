@@ -148,7 +148,7 @@ field-centric.
 
 | Operator (gamepad2) | Action |
 |---|---|
-| Right stick X | aim the turret until the camera sees our goal; then the camera takes over |
+| Right stick X | aim the turret until the camera sees our goal; then the camera takes over. At the end of its travel the turret swings 360° back |
 | R3 held + right stick X | override the camera |
 | R1 (hold) | collect (intake + transfer stage) |
 | L1 (hold) | eject |

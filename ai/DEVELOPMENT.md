@@ -336,6 +336,12 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   turn, so the turret keeps its field direction. Heading only, never x/y
   (the lead uses velocity, not position). The driver's Triangle heading reset
   calls `headingReset` with the jump, so it isn't taken for a turn.
+- **360° swing:** when the aim would pass the end of `reachDeg()` in any
+  `track` mode, it moves a whole turn the other way (about 1 s) and carries on
+  from there; after it the turret is over 140° from the other end, so it can't
+  swing back and forth. `onTarget` is false until it lands. No swing during an
+  `encoderFault`, and `aim(deg)` stops at the end instead. Nothing predicts the
+  swing or starts it early.
 - **Lead** (`leadDeg`): the turret trails a moving goal by about `leadMs`, so
   the servos are sent that far ahead: the goal's angular speed × `leadMs`, at
   most `maxLeadDeg` each way (10° at 140 ms: faster than 71°/s still trails).

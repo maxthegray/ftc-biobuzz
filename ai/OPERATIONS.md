@@ -223,6 +223,14 @@ with the turret facing front, without turning them. Set `forwardPosition` to
    of `lead deg`): raise `leadMs` by 20; turret ahead of the goal (opposite
    signs): lower it. Compare with `leadEnabled` off in Panels.
 
+   **360° swing** (first check the cables have slack for a fast full turn from
+   end to end): with no tag in view press **Cross**, then hold gamepad2's right
+   stick until the turret passes the end of its reach (about -235° or +270°).
+   It should swing a whole turn the other way and keep going. Without Cross the
+   stick just stops at the end. Then let go and spin the robot with gamepad1:
+   the turret keeps its field direction, with a swing whenever it runs out.
+   Last, do it slowly with a tag in view: it should swing and find the tag again.
+
 6. **Step test** (after 0–3, robot still, battery charged): press **L3**.
    It steps 10, 30, 90 and 180° each way from 0° (1.5 s each), then sweeps
    ±180° at 50, 150 and 300°/s, about a minute. Then **L2**: the fighting
