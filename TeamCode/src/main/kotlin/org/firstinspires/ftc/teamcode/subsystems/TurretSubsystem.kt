@@ -67,7 +67,9 @@ class TurretSubsystem(
     private var steadySinceNs = 0L
     private var divergedSinceNs: Long? = null
     private var faultRawDeg = 0.0
-    private var lastWriteNs: Long? = null
+    private var started = false
+    private var steadyCommandDeg = Double.NaN
+    private var steadyCommandSinceNs = 0L
     private var centring = false
     private var writtenSoloServo = Int.MIN_VALUE // the first write enables every servo, even one a test left limp
 
@@ -209,7 +211,7 @@ class TurretSubsystem(
         val atTarget = fitNearest(targetDeg)
         measuredDeg = if (measuredDeg.isNaN()) atTarget else fitNearest(measuredDeg)
 
-        val diverged = lastWriteNs != null && !centring && abs(targetDeg - measuredDeg) > FAULT_DEG
+        val diverged = started && !centring && abs(targetDeg - measuredDeg) > FAULT_DEG
         divergedSinceNs = if (diverged) divergedSinceNs ?: now else null
         if (encoderFault) {
             encoderFault = abs(wrap180(raw - faultRawDeg)) / ratio <= FAULT_CLEAR_DEG
@@ -243,21 +245,26 @@ class TurretSubsystem(
     }
 
     /**
-     * While the turret holds still near its target, slowly moves [trimDeg] by
-     * the measured error ([TurretConfig.trimGainPerS]), so servo calibration,
-     * backlash and load can't leave it off. Waits while the target is led: the
-     * turret hasn't started moving yet, which isn't a calibration error. Runs
-     * only after start.
+     * Once the turret has stopped near its target, moves [trimDeg] by the whole
+     * measured error in one jump, so the servos snap it there whatever their
+     * calibration, backlash and load. Errors under [TurretConfig.trimDeadbandDeg]
+     * are left alone. The command must have held for [COMMAND_HOLD_NS] first:
+     * until then the turret may not have started on it. Runs only after start.
      */
     private fun updateTrim() {
         val now = clock.nanos()
-        val dt = lastWriteNs?.let { (now - it) / 1e9 } ?: 0.0
-        lastWriteNs = now
+        started = true
+        val commandDeg = targetDeg + trimDeg
+        if (centring || steadyCommandDeg.isNaN() || abs(commandDeg - steadyCommandDeg) > STILL_DEG) {
+            steadyCommandDeg = commandDeg
+            steadyCommandSinceNs = now
+        }
         if (encoderFault || centring || abs(leadDeg) > STILL_DEG) return
         val errorDeg = targetDeg - measuredDeg
-        if (!errorDeg.isFinite() || abs(errorDeg) > TRIM_WINDOW_DEG || now - stillSinceNs < STILL_NS) return
+        if (!errorDeg.isFinite() || abs(errorDeg) > TRIM_WINDOW_DEG || abs(errorDeg) < TurretConfig.trimDeadbandDeg) return
+        if (now - stillSinceNs < STILL_NS || now - steadyCommandSinceNs < COMMAND_HOLD_NS) return
         val max = TurretConfig.maxTrimDeg
-        trimDeg = (trimDeg + TurretConfig.trimGainPerS * errorDeg * dt).coerceIn(-max, max)
+        trimDeg = (trimDeg + errorDeg).coerceIn(-max, max)
     }
 
     /**
@@ -535,7 +542,7 @@ class TurretSubsystem(
         log.put("config/maxLeadDeg", TurretConfig.maxLeadDeg)
         log.put("config/encoderForwardDeg", TurretConfig.encoderForwardDeg)
         log.put("config/encoderReversed", TurretConfig.encoderReversed)
-        log.put("config/trimGainPerS", TurretConfig.trimGainPerS)
+        log.put("config/trimDeadbandDeg", TurretConfig.trimDeadbandDeg)
     }
 
     override fun onCommandFault() {
@@ -564,6 +571,9 @@ class TurretSubsystem(
 
         /** A target that moved more than this, degrees, has jumped. Well under half of one encoder turn (61° of turret). */
         const val TARGET_JUMP_DEG = 15.0
+
+        /** The servos start up to about 0.23 s after a new command: the trim waits this long after the last one. */
+        const val COMMAND_HOLD_NS = 300_000_000L
 
         /** The trim ignores errors bigger than this, degrees: the turret is still on its way. */
         const val TRIM_WINDOW_DEG = 15.0
@@ -679,9 +689,9 @@ object TurretConfig {
     /** Set if turning the turret CCW (dpad down, 90° left) makes the measured angle go negative. */
     @JvmField var encoderReversed = false
 
-    /** How fast the trim closes the measured error, per second (0 turns the trim off). */
-    @JvmField var trimGainPerS = 2.0
+    /** Once stopped, measured errors smaller than this aren't corrected, degrees. The servos' own deadband is about 1.3° of turret. */
+    @JvmField var trimDeadbandDeg = 1.0
 
-    /** The trim's limit each way, degrees: bigger errors mean recalibrate `forwardPosition` / `degPerPosition`. */
+    /** The trim's limit each way, degrees: bigger errors mean recalibrate `forwardPosition` / `degPerPosition`. 0 turns the trim off. */
     @JvmField var maxTrimDeg = 8.0
 }

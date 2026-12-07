@@ -43,7 +43,7 @@ class TurretEncoderTest {
         TurretConfig.secondServoTrim = 0.0
         TurretConfig.encoderForwardDeg = 123.0
         TurretConfig.encoderReversed = true
-        TurretConfig.trimGainPerS = 2.0
+        TurretConfig.trimDeadbandDeg = 1.0
         TurretConfig.maxTrimDeg = 8.0
         TurretConfig.cameraSmoothingMs = 0.0
         TurretConfig.cameraDeadbandDeg = 0.0
@@ -172,8 +172,67 @@ class TurretEncoderTest {
         servoErrorDeg = -3.0
         Scheduler.schedule(turret.aim { 30.0 })
         repeat(400) { tick() }
-        assertEquals(3.0, turret.trimDeg, 0.2)
-        assertEquals(30.0, turret.measuredDeg, 0.3)
+        assertEquals(3.0, turret.trimDeg, 1e-6)
+        assertEquals(30.0, turret.measuredDeg, 1e-6)
+    }
+
+    /**
+     * Runs [seconds] at 10 ms with the servos starting 220 ms late and stopping
+     * [servoErrorDeg] off, [playDeg] to the near side of where they were sent.
+     * Returns every trim.
+     */
+    private fun settle(seconds: Double, playDeg: Double, commands: ArrayDeque<Double>): List<Double> =
+        List((seconds * 100).toInt()) {
+            if (commands.size >= 22) {
+                val to = commands.removeFirst() + servoErrorDeg
+                val rest = physicalDeg.coerceIn(to - playDeg, to + playDeg)
+                physicalDeg += (rest - physicalDeg).coerceIn(-3.5, 3.5)
+            }
+            tick(10.0)
+            commands.addLast((servos[0].position - 0.5) * 589.0)
+            turret.trimDeg
+        }
+
+    @Test
+    fun theTrimSnapsTheTurretOntoItsTarget() {
+        servoErrorDeg = 5.0
+        val commands = ArrayDeque<Double>()
+        for (target in listOf(0.0, 90.0, -90.0, -80.0, 8.0)) {
+            Scheduler.schedule(turret.aim { target })
+            settle(2.5, playDeg = 0.0, commands)
+            assertEquals("to $target", target, physicalDeg, 1.0)
+            assertEquals(-5.0, turret.trimDeg, 1.0)
+        }
+    }
+
+    @Test
+    fun theTrimSettlesAcrossPlayAndThenStaysPut() {
+        servoErrorDeg = 2.0
+        val commands = ArrayDeque<Double>()
+        for (target in listOf(0.0, 90.0, -90.0, 0.0)) {
+            Scheduler.schedule(turret.aim { target })
+            settle(4.0, playDeg = 3.0, commands)
+            assertEquals("to $target", target, physicalDeg, 1.0)
+            assertEquals(1, settle(2.0, playDeg = 3.0, commands).distinct().size)
+        }
+    }
+
+    @Test
+    fun aNewTargetIsNotTakenForAnError() {
+        val commands = ArrayDeque<Double>()
+        Scheduler.schedule(turret.aim { 0.0 })
+        settle(1.0, playDeg = 0.0, commands)
+        Scheduler.schedule(turret.aim { 10.0 })
+        assertEquals(listOf(0.0), settle(1.0, playDeg = 0.0, commands).distinct())
+    }
+
+    @Test
+    fun theTrimLeavesATinyErrorAlone() {
+        follow = true
+        servoErrorDeg = -0.8
+        Scheduler.schedule(turret.aim { 30.0 })
+        repeat(200) { tick() }
+        assertEquals(0.0, turret.trimDeg, 0.0)
     }
 
     @Test
@@ -463,7 +522,7 @@ class TurretEncoderTest {
 
     @Test
     fun withoutTheLeadTheTurretTrailsASteadyTurn() {
-        assertEquals(-8.6, simulate(lagMs = 140, lead = false, turnDegPerS = 60.0).steadyDeg, 0.5)
+        assertEquals(-9.4, simulate(lagMs = 140, lead = false, turnDegPerS = 60.0).steadyDeg, 0.5)
     }
 
     @Test
