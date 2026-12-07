@@ -55,7 +55,7 @@ class AutomaticStateLogTest {
         assertEquals(mapOf("power" to 0.0), intake.values)
         val transfer = Capture().also { TransferSubsystem().logState(it) }
         assertEquals(
-            mapOf("motorPower" to 0.0, "blockerOpen" to false, "blockerSettled" to false, "blockerPosition" to Double.NaN),
+            mapOf("motorPower" to 0.0, "targetTps" to 0.0, "velocityTps" to 0.0, "blockerOpen" to false, "blockerSettled" to false, "blockerPosition" to Double.NaN),
             transfer.values,
         )
         val turret = Capture().also { TurretSubsystem().logState(it) }

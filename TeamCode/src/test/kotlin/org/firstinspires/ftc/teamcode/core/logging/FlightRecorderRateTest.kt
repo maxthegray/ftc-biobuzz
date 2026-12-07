@@ -79,6 +79,38 @@ class FlightRecorderRateTest {
     }
 
     @Test
+    fun logEveryLoopLiftsTheCapWhileItIsSet() {
+        val logDir = File.createTempFile("every-loop-logs", "").also {
+            it.delete()
+            it.mkdirs()
+        }
+        try {
+            val clock = FakeClock()
+            val robot = Robot(HardwareMap(null, null), clock)
+            var samples = 0
+            robot.register(object : SubsystemBase("Test") {
+                override fun logState(log: StateLog) { samples++ }
+            })
+            robot.enableFlightRecorder("EveryLoopTest", { null }, { null }, directory = logDir)
+            robot.start()
+            fun samplesIn(loops: Int): Int {
+                val before = samples
+                repeat(loops) { clock.advanceMs(1.0); robot.loop() }
+                return samples - before
+            }
+
+            assertEquals(1, samplesIn(5))
+            robot.logEveryLoop = true
+            assertEquals(4, samplesIn(4))
+            robot.logEveryLoop = false
+            assertEquals(0, samplesIn(1))
+            robot.stop()
+        } finally {
+            logDir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun sameMicrosecondEventsStayDistinctAndLaterEventsKeepTheirOwnTime() {
         val logDir = File.createTempFile("event-timestamps", "").also {
             it.delete()

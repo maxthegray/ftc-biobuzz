@@ -22,10 +22,12 @@ class FakeHardwareMap : HardwareMap(null, null) {
         allDevicesMap[name]?.firstOrNull { type.isInstance(it) }?.let(type::cast)
 }
 
-/** A [DcMotorEx] that records every power written and reports [velocity] in ticks per second and [position] in ticks. */
+/** A [DcMotorEx] that records every power and velocity target written, and reports [velocity] in ticks per second and [position] in ticks. */
 class MotorProbe {
     var power = 0.0
     var velocity = 0.0
+    var mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
+    var targetVelocity = 0.0
     var position = 0
     var direction = DcMotorSimple.Direction.FORWARD
     var zeroPowerBehavior = DcMotor.ZeroPowerBehavior.UNKNOWN
@@ -43,6 +45,10 @@ class MotorProbe {
             "setDirection" -> { direction = args[0] as DcMotorSimple.Direction; null }
             "setZeroPowerBehavior" -> { zeroPowerBehavior = args[0] as DcMotor.ZeroPowerBehavior; null }
             "getVelocity" -> velocity
+            // Like the SDK: a velocity target switches the motor to RUN_USING_ENCODER.
+            "setVelocity" -> { targetVelocity = args[0] as Double; mode = DcMotor.RunMode.RUN_USING_ENCODER; null }
+            "getMode" -> mode
+            "setMode" -> { mode = args[0] as DcMotor.RunMode; null }
             "getCurrentPosition" -> position
             "getCurrent" -> 0.0
             else -> null

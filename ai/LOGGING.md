@@ -45,7 +45,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 ## Flight recorder and WPILOG channels
 
 `FlightRecorder` writes `/sdcard/FIRST/logs/<OpMode>-<timestamp>-<n>.wpilog`
-(30 files kept). Channels (sampled at ≤ 100 Hz unless noted):
+(30 files kept). Channels (sampled at ≤ 100 Hz unless noted; every loop while `robot.logEveryLoop`, which Shot Test sets during a shot):
 
 | Channel | Type | Meaning |
 |---|---|---|
@@ -63,6 +63,8 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `Drive/motors/power`, `Drive/motors/velocityTps` | `double[]` | every tick, `[leftFront, rightFront, leftRear, rightRear]` (Pedro's mixer order): the power Pedro commanded (0 once the drivetrain stops) and the encoder velocity in ticks/s from the bulk read |
 | `Drive/motors/<wheel>/currentAmps` | double | one motor sampled every 200 ms round-robin (each every 800 ms), logged once at the next sample; `getCurrent` is a real Lynx transaction |
 | `hubs/<hub>/currentAmps`, `hubs/<hub>/volts` | double | `<hub>` is `control` or `expansion<address>`: each hub's input current and voltage, read back to back by `Robot.hubPower`, one hub every 50 ms round-robin, logged once at the next sample; a 0 V reading (the hub after stop) is dropped. Counts everything the hub powers; MaxScope's battery analysis uses it. The Control Hub's voltage also feeds `battery` |
+| `Transfer/targetTps`, `Transfer/velocityTps` | double | feeder motor's velocity target (0 when it runs on `motorPower`) and measured velocity, encoder ticks/s |
+| `Transfer/blockerPosition` | double | the **commanded** servo position; the blocker has no position feedback |
 | `Limelight/tags/id`, `tags/txDegrees`, `tags/tyDegrees` | `double[]` | every AprilTag in the latest fresh result (empty when stale) |
 | `Limelight/tags/xInches`, `tags/yInches`, `tags/zInches` | `double[]` | each tag's centre from the Full 3D solve, camera space (+x right, +y down, +z out); NaN without Full 3D |
 | `Limelight/frameAgeMs`, `Limelight/frameIntervalMs` | double | age of the latest frame's image (capture + processing latency + time since it arrived; NaN when stale) and the time between the last two new frames |

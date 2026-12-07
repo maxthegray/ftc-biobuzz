@@ -19,7 +19,7 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
 /**
  * One WPILOG file per op-mode run, for MaxScope and AdvantageScope.
  * Pose, gamepads, loop timing, battery and every subsystem's [StateLog]
- * channels are sampled at up to 100 Hz; `events` and the command history keep
+ * channels are sampled at up to 100 Hz (every loop while [Robot.logEveryLoop]); `events` and the command history keep
  * their own timestamps. A full SD card or other I/O error turns the recorder
  * off for the run; a subsystem whose `logState` throws loses only its own
  * channels. The robot keeps running either way.
@@ -149,7 +149,7 @@ class FlightRecorder private constructor(
             val ts = timestampUs(now)
             accumulateTiming(robot)
             maybeFlush(now)
-            if (!continuousSampleDue(now)) return@guard
+            if (!continuousSampleDue(now) && !robot.logEveryLoop) return@guard
 
             sampledThisLoop = true
             sampleTimestampUs = ts
