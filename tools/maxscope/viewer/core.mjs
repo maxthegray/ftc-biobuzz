@@ -367,6 +367,17 @@ export function matchPhases(match) {
         {tSec: start + match.finalTwentySec, label: 'Final 20 seconds'}, {tSec: end, label: '2:00'}]};
 }
 
+// Timeline ticks: labelled ones on round times from `origin` (the op-mode start), at least 64 px apart,
+// with four unlabelled ones between.
+export function timelineTicks(length, origin, width) {
+  const step = [0.5, 1, 2, 5, 10, 20, 30, 60, 120, 300, 600].find(step => step / length * width >= 64) ?? 1800;
+  const ticks = [];
+  for (let i = Math.ceil(-origin / step * 5); origin + i * step / 5 <= length; i++) {
+    ticks.push({tSec: origin + i * step / 5, label: i % 5 ? null : `${i < 0 ? '−' : ''}${Math.abs(i / 5 * step)}`});
+  }
+  return ticks;
+}
+
 export const minutes = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 // The phase at `time` and what the driver station clock would read: time left in the period, or

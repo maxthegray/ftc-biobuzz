@@ -1,5 +1,5 @@
 import {finite, indexAt, sampleAt, fieldPoint, ROBOT_HALF_IN, TURRET_AXIS_FORWARD_IN, turretAim, tagSightings} from './core.mjs';
-import {$, state, fmt, fmtTime, context, colors, problemColor} from './ui.js';
+import {$, state, fmt, fmtTime, context, colors} from './ui.js';
 import {shownOverlays} from './overlays.js';
 import {drawBiobuzz, drawTileNames, hiveStates} from './field-elements.js';
 
@@ -20,7 +20,7 @@ export function drawField() {
     ctx.fillStyle = colors.field; ctx.fillRect(fieldLeft, fieldTop, fieldSize, fieldSize);
   }
   // Foam tile seams, then the walls over them.
-  ctx.lineWidth = 2; ctx.strokeStyle = colors.grid; ctx.font = '9px ui-monospace, monospace';
+  ctx.lineWidth = 2; ctx.strokeStyle = colors.grid; ctx.font = colors.mono;
   const labelEvery = Math.ceil(view.tiles / 6);
   for (let i = 0; i <= view.tiles; i++) {
     const at = i * cell, tileX = Math.round(view.minX / view.tile) + i, tileY = Math.round(view.minY / view.tile) + view.tiles - i;
@@ -32,7 +32,7 @@ export function drawField() {
     if (tileY % labelEvery === 0) { ctx.textAlign = 'right'; ctx.fillText(label(tileY), left - 8, top + at + 3); }
   }
   ctx.strokeStyle = colors.wall; ctx.lineWidth = 2.5; ctx.strokeRect(fieldLeft, fieldTop, fieldSize, fieldSize);
-  ctx.fillStyle = colors['field-caption']; ctx.textAlign = 'center';
+  ctx.fillStyle = colors['field-label']; ctx.textAlign = 'center';
   ctx.fillText('AUDIENCE WALL · +X →', left + size / 2, height - 4);
   // Along the left edge, clear of the tick labels.
   ctx.save(); ctx.translate(10, top + size / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('+Y →', 0, 0); ctx.restore();
@@ -72,7 +72,7 @@ export function drawField() {
     const first = Math.max(0, indexAt(series, windowStart)), last = indexAt(series, windowEnd);
     const stride = Math.max(1, Math.ceil((last - first) / 3000));
     ctx.save(); ctx.globalAlpha = 0.22; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = colors['trail-window']; ctx.beginPath();
+    ctx.strokeStyle = colors.accent; ctx.beginPath();
     let connected = false;
     for (let i = first; i <= last; i += stride) {
       const pose = series[i][1];
@@ -83,7 +83,7 @@ export function drawField() {
     }
     ctx.stroke(); ctx.restore();
   }
-  drawTrail(state.trail || [], false, colors['trail-future']); drawTrail(state.trail || [], true, colors['trail-past']);
+  drawTrail(state.trail || [], false, colors['trail-future']); drawTrail(state.trail || [], true, colors['run-a']);
 
   const series = state.run.playback.pose || [];
   if (state.problemsOn) {
@@ -92,8 +92,10 @@ export function drawField() {
       const at = sampleAt(series, item.startSec);
       if (!Array.isArray(at) || !at.slice(0, 2).every(finite)) continue;
       const [px, py] = fieldPoint(at, view, left, top, size);
-      ctx.strokeStyle = problemColor(item); ctx.beginPath();
-      ctx.moveTo(px - 4, py - 4); ctx.lineTo(px + 4, py + 4); ctx.moveTo(px + 4, py - 4); ctx.lineTo(px - 4, py + 4); ctx.stroke();
+      // Solid for a fault, hollow for a warning, as on the timeline.
+      ctx.strokeStyle = ctx.fillStyle = colors.warning; ctx.beginPath(); ctx.rect(px - 4, py - 4, 8, 8);
+      if (item.severity === 'fault') ctx.fill();
+      ctx.stroke();
     }
   }
   // Each overlay's robot at the cursor, tagged with its letter, once that run has started.
@@ -107,7 +109,7 @@ export function drawField() {
     ctx.save(); ctx.translate(gx, gy); ctx.rotate(-ghost[2]);
     drawRobot(ctx, radius, color);
     ctx.restore();
-    ctx.globalAlpha = 1; ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.globalAlpha = 1; ctx.font = colors.strong; ctx.textAlign = 'center';
     ctx.fillStyle = color; ctx.fillText(overlay.letter, gx, gy - radius * 1.5 - 3);
   }
   const pose = sampleAt(series, state.time);
@@ -131,7 +133,7 @@ export function drawField() {
   if (aim && !offView) {
     // Every tag in the frame, from where the camera was when it took the image: a thin ray, and a
     // labelled dot where the Full 3D solve placed it.
-    ctx.font = '9px ui-monospace, monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = colors.mono; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     for (const tag of tagSightings(state.run.playback, state.time)) {
       const [fromX, fromY] = fieldPoint(tag.origin, view, left, top, size);
       const end = tag.point ?? [tag.origin[0] + Math.cos(tag.bearing) * view.span * 2, tag.origin[1] + Math.sin(tag.bearing) * view.span * 2];
@@ -161,16 +163,16 @@ export function drawField() {
   if (offView) {
     const edgeX = Math.min(left + size - 2, Math.max(left + 2, x)), edgeY = Math.min(top + size - 2, Math.max(top + 2, y));
     ctx.translate(edgeX, edgeY); ctx.rotate(Math.atan2(y - edgeY, x - edgeX));
-    ctx.fillStyle = colors['robot-arrow']; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-12, -6); ctx.lineTo(-12, 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = colors['run-a']; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-12, -6); ctx.lineTo(-12, 6); ctx.closePath(); ctx.fill();
   } else if (valid) {
     const radius = Math.max(5, ROBOT_HALF_IN * size / view.span);
     ctx.translate(x, y); ctx.rotate(-pose[2]);
-    drawRobot(ctx, radius, colors.lime);
+    drawRobot(ctx, radius, colors['run-a']);
     if (aim) drawTurret(ctx, TURRET_AXIS_FORWARD_IN * size / view.span, radius, aim.angleDeg, colors.turret);
     // With overlays on, the open run's robot is A, matching the overlay bar.
     if (overlays.length) {
-      ctx.rotate(pose[2]); ctx.font = '600 10px Inter, system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillStyle = colors.lime; ctx.fillText('A', 0, -radius * 1.5 - 3);
+      ctx.rotate(pose[2]); ctx.font = colors.strong; ctx.textAlign = 'center';
+      ctx.fillStyle = colors['run-a']; ctx.fillText('A', 0, -radius * 1.5 - 3);
     }
   }
   ctx.restore();

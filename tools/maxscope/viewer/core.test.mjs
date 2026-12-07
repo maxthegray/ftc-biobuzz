@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, posePasses, nextPass, followWindow, desmosRows, shotsCsv} from './core.mjs';
+import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, timelineTicks, posePasses, nextPass, followWindow, desmosRows, shotsCsv} from './core.mjs';
 
 test('Pedro field corners retain their axes with only screen Y inverted', () => {
   const view = {minX: 0, minY: 0, span: 141.5};
@@ -345,4 +345,11 @@ test('Shots to fit need a target, a distance and enough makes, and struck ones a
   const csv = shotsCsv(rows).trimEnd().split('\n');
   assert.equal(csv.length, 6);
   assert.equal(csv[1], 'a.wpilog,1,62,3100,,,0.15,,,,true,,OOXO,3,4');
+});
+
+test('timeline ticks land on round times from the op-mode start', () => {
+  const ticks = timelineTicks(12, 2.5, 600), labelled = ticks.filter(tick => tick.label !== null);
+  assert.deepEqual(labelled.map(tick => [tick.tSec, tick.label]), [[0.5, '−2'], [2.5, '0'], [4.5, '2'], [6.5, '4'], [8.5, '6'], [10.5, '8']]);
+  assert.ok(ticks.every(tick => tick.tSec >= 0 && tick.tSec <= 12));
+  assert.ok(timelineTicks(7200, 0, 300).length < 100);
 });

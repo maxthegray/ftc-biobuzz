@@ -12,6 +12,26 @@ export const node = (tag, className, text) => {
   return element;
 };
 
+export function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  svg.setAttribute('class', 'icon'); svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', `/icons.svg#${name}`);
+  svg.append(use);
+  return svg;
+}
+
+// An icon-only button; its label is the tooltip and the accessible name.
+export function setIcon(button, name, label) {
+  button.replaceChildren(icon(name));
+  button.title = label;
+  button.setAttribute('aria-label', label);
+}
+export function iconButton(name, label, className = '') {
+  const button = node('button', `icon-button ${className}`.trim());
+  setIcon(button, name, label);
+  return button;
+}
+
 // Times shown to people count from the op-mode start, like the driver station; init is negative.
 // `start` is another run's start when labelling an overlay run's own clock.
 export function fmtTime(time, digits = 2, start = state.run?.match?.startSec ?? 0) {
@@ -63,14 +83,13 @@ export function commandCoverage() {
 export let colors = null;
 const cssColors = () => {
   const style = getComputedStyle(document.documentElement), read = name => style.getPropertyValue(`--${name}`).trim();
-  const names = ['field', 'off-field', 'hatch', 'grid', 'field-label', 'wall', 'field-caption', 'trail-future', 'trail-past', 'lime', 'robot-line', 'robot-arrow', 'turret', 'goal', 'tag',
-    'chart-grid', 'chart-label', 'chart-cursor', 'muted', 'surface', 'lane', 'lane-off', 'lane-edge', 'lane-ink', 'layer-0', 'red', 'amber', 'trail-window', 'tooltip', 'alliance-red', 'alliance-blue', 'frame', 'flower', 'flower-core'];
+  const names = ['field', 'off-field', 'hatch', 'grid', 'field-label', 'wall', 'trail-future', 'run-a', 'turret', 'goal', 'tag',
+    'chart-grid', 'chart-label', 'accent', 'ink', 'muted', 'surface', 'lane', 'lane-off', 'lane-edge', 'lane-ink', 'warning', 'tooltip', 'alliance-red', 'alliance-blue', 'frame', 'flower', 'flower-core'];
   return {...Object.fromEntries(names.map(name => [name, read(name)])),
+    mono: `${read('text-xs')} ${read('font-mono')}`, strong: `${read('strong')} ${read('text-xs')} ${read('font-mono')}`,
     lanes: Array.from({length: 6}, (_, i) => read(`lane-${i}`)), layers: Array.from({length: 8}, (_, i) => read(`layer-${i}`)),
     overlays: Array.from({length: 4}, (_, i) => read(`overlay-${i}`))};
 };
-
-export const problemColor = problem => colors[problem.severity === 'fault' ? 'red' : 'amber'];
 
 export function refreshColors() { colors = cssColors(); }
 

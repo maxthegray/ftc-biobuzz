@@ -76,10 +76,11 @@ reduced trail; the coordinate readout always uses the full pose series.
   drawn square to its column's width; columns stack on narrow windows. Graph
   selections and the field's checkboxes are saved in this browser.
 - Signals starts with one large graph. **+ Graph** adds another (up to eight);
-  × beside a graph removes it. With several graphs, **Expand** temporarily
-  fills the Signals view with one; **Show all graphs** restores the others.
+  × beside a graph removes it. With several graphs, the expand icon temporarily
+  fills the Signals view with one; the same icon restores the others. Hover any
+  icon for its name.
   Existing saved graphs are retained when upgrading from the earlier viewer.
-- **Dark** / **Light** in the header switches the theme. The choice is saved
+- The sun or moon in the header switches the theme. The choice is saved
   in this browser; until you pick one, the viewer follows the system setting.
 - Every time shown counts from the op-mode `start` event, like the driver
   station; init time is negative and hovering the clock shows the log time.
@@ -87,9 +88,9 @@ reduced trail; the coordinate readout always uses the full pose series.
   SECONDS and time left in the 2:00 driver period (AUTO and 0:30 for op-modes
   named `…Auto`), then time past the end. Start, FLOWER ownership unlocked
   at 1:00 left, the final 20 seconds, and the end of the period are marked
-  under the slider and on every graph. Timing comes from `RobotConfig.Match`,
+  under the timeline and on every graph. Timing comes from `RobotConfig.Match`,
   with BIOBUZZ defaults if its source is unavailable. A run is opened at its start.
-- Scrub the shared time slider, click a graph, event, or command bar to seek.
+- Drag the playhead on the timeline, click a graph, event, or command bar to seek.
 - Click the field to jump to when the robot was there. If it passed that spot
   more than once, the note says how many times and each click goes to the
   next pass.
@@ -97,7 +98,7 @@ reduced trail; the coordinate readout always uses the full pose series.
 - Left/right arrow steps 20 ms; Shift+arrow steps one second.
 - Each graph has Overview, Drive, Timing, Shooter, Turret and Vision presets for its own
   signal layers. Applying a preset replaces that graph’s selection. Click a
-  graph's **+ Add signal** button to browse expandable folders (for example,
+  graph's **+ Signal** button to browse expandable folders (for example,
   `Drive → motors → leftFront → power`) or search full channel paths.
   Arrays such as `pose` expand into named components. Escape closes the
   picker, and **Clear graph** empties that graph. Each graph supports up to
@@ -110,7 +111,7 @@ reduced trail; the coordinate readout always uses the full pose series.
   it: the other signals dim, and its max and min in view are marked on the
   graph and listed under its name. Click either to jump there. Click the name
   again, double-click away from the lines, or press Escape to clear.
-- **+ Discrete** adds state lanes below a graph: strings, booleans, integer
+- **+ State** adds state lanes below a graph: strings, booleans, integer
   states, or individual gamepad buttons. Commands appears under the first
   graph by default. Each lane shares the graph's time axis, zoom, and cursor;
   click to seek and hover to inspect a state. Lane selections are saved.
@@ -149,8 +150,8 @@ reduced trail; the coordinate readout always uses the full pose series.
   **Follow playback** (or F) puts them back on the cursor. While detached, a
   soft band under the field path marks the stretch the graphs show. Hovering a
   graph draws a crosshair on all of them and lists that graph's values at the
-  pointer. The slider always spans the complete run.
-- **Find problems** in the playback bar scans the run for moments worth a
+  pointer. The timeline always spans the complete run.
+- **Check faults** in the playback bar scans the run for moments worth a
   look. It is off when the viewer opens, so nothing is drawn until you ask.
   The rules use channels already logged: battery under 9.5 V (a fault under
   8 V; readings of 1 V or less are ignored as dead), loops over 50 ms
@@ -162,11 +163,11 @@ reduced trail; the coordinate readout always uses the full pose series.
   (battery: five seconds, one per stretch of hard driving); the time listed
   is only the time actually past the threshold, with how many dips merged.
   While on, they
-  show as marks under the slider, faint bands on every graph and ✕ marks on
-  the field where the robot was, and the Problems list joins every tab; its
-  chips filter by kind. It stays on as you switch runs. Click the
+  show as marks on the timeline, faint bands on every graph and squares on
+  the field where the robot was, and the Faults list joins every tab; its
+  buttons filter by kind. Solid marks are faults, hollow ones are warnings. It stays on as you switch runs. Click the
   button again to turn it off. `[` and `]`
-  step to the previous and next problem, turning it on first if needed.
+  step to the previous and next one, turning it on first if needed.
   Rules live in `problems()` in `log_viewer.py`; a log without a channel
   just has no problems of that kind.
 - **Overlay runs** in the header lays up to four other runs over the open
@@ -217,16 +218,18 @@ library; `shots.py` builds it. Filter to the open run or its day.
 - **Set RPM**, hood and distance are from the `SHOT FIRED` event, when Cross was
   pressed. **RPM at feed** is the measured flywheel speed when the feeder
   started; **Lowest RPM** is the dip while the feeder ran.
-- **Balls** are the Circle/Square marks in firing order. They say which ball,
+- **Balls** are the Circle/Square marks in firing order: a filled green dot is made, a hollow red ring is
+  missed. They say which ball,
   not when it left, so RPM is per burst.
 - Click a row to open its run and graph that burst with the Shooter preset:
   flywheel and feeder as lines, the blocker as an open/closed strip.
 - **Copy for Desmos** copies the highlighted rows as three columns (distance,
   RPM, hood): on target, with a known distance and at least the chosen number
-  of balls made. **CSV** downloads every row shown, with all columns.
-- **Strike** crosses a bad burst out and leaves it out of both; **Restore** undoes
-  it. Strikes are saved in this browser, not in the log.
-- ⚑ marks a burst noted with the driver's R1, one per press. It excludes nothing.
+  of balls made. The download icon saves every row shown as CSV, with all columns.
+- The strike icon (⊘) crosses a bad burst out and leaves it out of both; the same
+  icon restores it. Strikes are saved in this browser, not in the log.
+- **Flags** shows *off target*, and *note* for a burst noted with the driver's R1, with a count
+  when there is more than one. A note excludes nothing; *off target* does.
 
 ## Battery
 
@@ -281,7 +284,7 @@ for it.
   5 samples; turn counts as the inches a wheel would travel),
   `thresholdInPerS`, and `wheelsMinusPinpointInPerS` (positive: the wheels
   outran the robot).
-- **Find problems** looks at stretches where the mismatch stays over
+- **Check faults** looks at stretches where the mismatch stays over
   8 in/s + 25% of wheel speed for at least 0.1 s (stretches 0.5 s apart
   merge). Hard driving skids past that all the time, so only two kinds are
   reported. **Wheels slipping**: the wheels turned while the robot stayed
@@ -317,6 +320,12 @@ it has its own run picker and playback.
 code is plain ES modules and Canvas; reload after edits. The server binds
 only to `127.0.0.1`, exposes an allowlist of assets, and accepts same-origin
 local requests. No cloud hosting or build step is needed.
+
+All spacing, color, radius and type live in the token blocks at the top of
+`viewer/style.css` (shared, light, dark); the canvases and the 3D page read the
+same tokens. The accent is only for the active state, the primary action and
+selection. Green and red only mean made and missed; faults and warnings are
+`--warning`. Icons are in `viewer/icons.svg`, fonts in `viewer/vendor/fonts`.
 
 ```sh
 python3 -m unittest tools/logs/test_analyze_wpilog.py tools/maxscope/test_log_viewer.py tools/maxscope/test_traction.py tools/maxscope/test_battery.py tools/maxscope/test_shots.py

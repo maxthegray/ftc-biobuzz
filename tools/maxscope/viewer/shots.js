@@ -1,5 +1,5 @@
 import {shotsCsv, desmosRows, madeCount} from './core.mjs';
-import {$, state, fmt, node, api, notice, runLabel, runDay, runClock} from './ui.js';
+import {$, state, fmt, node, api, notice, runLabel, runDay, runClock, icon, iconButton} from './ui.js';
 
 // The Shots table: one row per Shot Calibration burst, across runs.
 export function createShots({openBurst}) {
@@ -22,6 +22,9 @@ export function createShots({openBurst}) {
   const shown = () => rows.filter(inScope);
   const usable = () => desmosRows(shown(), Number($('shots-made').value));
 
+  const none = text => node('span', 'none', text);
+  const cell = content => { const element = node('td'); element.append(content); return element; };
+
   async function load() {
     try { rows = await api('/api/shots'); for (const row of rows) row.struck = struck.has(name(row)); render(); } catch (error) { notice(error.message, true); }
   }
@@ -33,8 +36,9 @@ export function createShots({openBurst}) {
     for (const row of visible) {
       if (row.runId !== run) {
         run = row.runId;
-        const heading = node('tr', 'shots-run'), cell = node('th', '', `${runLabel(row.run)} · ${runDay({name: row.run})} · ${runClock({name: row.run})}`);
-        cell.colSpan = 9; heading.append(cell); $('shots-body').append(heading);
+        const heading = node('tr', 'shots-run'), title = node('th', '', runLabel(row.run));
+        title.append(node('time', '', `${runDay({name: row.run})} ${runClock({name: row.run})}`));
+        title.colSpan = 10; heading.append(title); $('shots-body').append(heading);
       }
       const line = node('tr', 'shot');
       line.classList.toggle('fit', fit.has(row));
@@ -42,20 +46,24 @@ export function createShots({openBurst}) {
       line.classList.toggle('struck', row.struck);
       line.tabIndex = 0;
       const balls = node('td', 'shot-balls');
-      for (const ball of row.balls) balls.append(node('span', ball === 'O' ? 'made' : 'missed', ball));
-      if (!row.balls) balls.textContent = 'not marked';
-      const distance = node('td', '', row.distanceIn === null ? 'no goal' : fmt(row.distanceIn, 1));
-      if (!row.onTarget) distance.append(node('small', 'off-target', 'off target'));
-      const burst = node('td', '', String(row.burst));
-      if (row.notes) burst.prepend(node('span', 'shot-note', `${'⚑'.repeat(Math.min(row.notes, 4))} `));
-      const action = node('td', 'shot-action'), toggle = node('button', 'text-button', row.struck ? 'Restore' : 'Strike');
-      toggle.setAttribute('aria-label', `${toggle.textContent} burst ${row.burst}`);
+      for (const ball of row.balls) balls.append(node('span', ball === 'O' ? 'ball made' : 'ball'));
+      if (row.balls) {
+        balls.title = [...row.balls].map(ball => ball === 'O' ? 'made' : 'missed').join(', ');
+        balls.setAttribute('aria-label', balls.title);
+      } else balls.append(none('not marked'));
+      const flags = node('td', 'shot-flags');
+      if (!row.onTarget) flags.append(node('span', '', 'off target'));
+      if (row.notes) {
+        const note = node('span', '', row.notes === 1 ? 'note' : `${row.notes} notes`);
+        note.prepend(icon('flag')); flags.append(note);
+      }
+      const action = node('td', 'shot-action'), toggle = iconButton(row.struck ? 'restore' : 'strike', `${row.struck ? 'Restore' : 'Strike'} burst ${row.burst}`);
       toggle.onclick = event => { event.stopPropagation(); strike(row); };
       toggle.onkeydown = event => event.stopPropagation();
       action.append(toggle);
-      line.append(burst, distance, node('td', '', fmt(row.rpm, 0)),
-        node('td', '', row.feedSec === null ? 'never fed' : fmt(row.feedRpm, 0)), node('td', '', fmt(row.lowestRpm, 0)),
-        node('td', '', fmt(row.hood, 3)), balls, node('td', '', row.balls ? `${madeCount(row)}/${row.balls.length}` : '—'), action);
+      line.append(cell(String(row.burst)), cell(row.distanceIn === null ? none('no distance') : fmt(row.distanceIn, 1)), cell(fmt(row.rpm, 0)),
+        cell(row.feedSec === null ? none('never fed') : fmt(row.feedRpm, 0)), cell(fmt(row.lowestRpm, 0)),
+        cell(fmt(row.hood, 3)), balls, cell(row.balls ? `${madeCount(row)}/${row.balls.length}` : '—'), action, flags);
       const open = () => { current = `${row.runId}:${row.burst}`; render(); openBurst(row); };
       line.onclick = open;
       line.onkeydown = event => { if (event.key === 'Enter') open(); };
@@ -63,8 +71,8 @@ export function createShots({openBurst}) {
     }
     $('shots-table').hidden = !visible.length;
     $('shots-empty').hidden = visible.length > 0;
-    $('shots-empty').textContent = rows.length ? 'No bursts here. Show all runs to see the others.'
-      : 'No bursts yet. Run Shot Calibration, then make pull-logs.';
+    $('shots-empty').textContent = rows.length ? 'No bursts in this selection. Switch to All runs to see the rest.'
+      : 'No bursts recorded. Run Shot Calibration, then make pull-logs.';
     $('shots-copy').disabled = !fit.size;
     $('shots-copy').textContent = `Copy ${fit.size} for Desmos`;
     $('shots-csv').disabled = visible.every(row => row.struck);

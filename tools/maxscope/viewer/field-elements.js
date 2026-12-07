@@ -120,7 +120,7 @@ export function drawBiobuzz(ctx, {length, at, scale, colors, hives}) {
 export function drawTileNames(ctx, {length, at, colors}) {
   const tile = length / 6, inset = tile * 0.16;
   ctx.save();
-  ctx.font = '600 9px Inter, system-ui, sans-serif'; ctx.fillStyle = colors['field-label']; ctx.globalAlpha = 0.8;
+  ctx.font = colors.mono; ctx.fillStyle = colors['field-label']; 
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
   for (let i = 0; i < 6; i++) {
     ctx.fillText('ABCDEF'[i], ...at([(i + 0.5) * tile, inset]));

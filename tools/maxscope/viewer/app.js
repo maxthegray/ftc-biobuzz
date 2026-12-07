@@ -1,5 +1,5 @@
-import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, channelTree, discreteOptions, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, minutes, posePasses, nextPass} from './core.mjs';
-import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, refreshColors, runLabel, runDay, runClock, runDate} from './ui.js';
+import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, channelTree, discreteOptions, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, timelineTicks, minutes, posePasses, nextPass} from './core.mjs';
+import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, refreshColors, runLabel, runDay, runClock, runDate, setIcon, iconButton} from './ui.js';
 import {createOverlays, shownOverlays, MAX_OVERLAYS} from './overlays.js';
 import {createCharts} from './charts.js';
 import {createLayout} from './layout.js';
@@ -39,7 +39,7 @@ function renderLibrary() {
   const runs = matching.filter(listed);
   const hidden = matching.filter(log => log.short).length;
   $('short-toggle').hidden = !hidden;
-  $('short-toggle').textContent = state.showShort ? 'Hide short runs' : `${hidden} short run${hidden === 1 ? '' : 's'} hidden · Show`;
+  $('short-toggle').textContent = state.showShort ? 'Hide short runs' : `Show ${hidden} short run${hidden === 1 ? '' : 's'}`;
   $('runs').replaceChildren();
   let day = null;
   for (const log of runs) {
@@ -52,14 +52,15 @@ function renderLibrary() {
     button.title = log.name;
     const top = node('span', 'run-top');
     top.append(node('strong', '', runLabel(log.name)));
-    if (state.newIds.has(log.id)) top.append(node('span', 'run-new', 'NEW'));
+    if (state.newIds.has(log.id)) top.append(node('span', 'run-new', 'new'));
     top.append(node('span', 'run-length', !log.scanned ? '…' : log.drivenSec !== null ? minutes(log.drivenSec) : 'init only'));
     button.append(top, node('small', '', `${runClock(log)} · ${(log.bytes / 1048576).toFixed(1)} MiB`));
     button.onclick = () => openRun(log.id);
     row.append(button);
     if (log.id !== state.run?.id && state.run) {
       const overlay = state.overlays.find(item => item.id === log.id);
-      const toggle = node('button', `run-overlay${overlay ? ' on' : ''}`, overlay?.letter ?? '+');
+      const toggle = iconButton('plus', '', `run-overlay${overlay ? ' on' : ''}`);
+      if (overlay) toggle.textContent = overlay.letter;
       if (overlay) toggle.style.setProperty('--run', `var(--overlay-${overlay.slot})`);
       toggle.title = overlay ? `Remove overlay ${overlay.letter}` : 'Overlay this run';
       toggle.setAttribute('aria-label', `${toggle.title}: ${runLabel(log.name)} ${runDate(log)}`);
@@ -69,7 +70,7 @@ function renderLibrary() {
     }
     $('runs').append(row);
   }
-  if (!runs.length) $('runs').append(node('p', 'empty', state.logs.length ? 'No matching runs.' : 'No local logs yet. Open a WPILOG or run make pull-logs.'));
+  if (!runs.length) $('runs').append(node('p', 'empty', state.logs.length ? 'No run matches this filter.' : 'robot-logs is empty. Run make pull-logs, or open a WPILOG.'));
 }
 
 // The newest pulled run worth opening: scanned, and not a short one. Null while it is still scanning.
@@ -85,7 +86,7 @@ async function refresh() {
   try {
     const logs = await api('/api/logs');
     const signature = list => list.map(log => `${log.id}:${log.scanned}`).join();
-    const changed = signature(logs) !== signature(state.logs.filter(log => !log.uploaded));
+    const changed = !state.knownIds || signature(logs) !== signature(state.logs.filter(log => !log.uploaded));
     if (state.knownIds) for (const log of logs) if (!state.knownIds.has(log.id)) state.newIds.add(log.id);
     state.knownIds = new Set([...(state.knownIds || []), ...logs.map(log => log.id)]);
     state.logs = [...state.logs.filter(log => log.uploaded), ...logs];
@@ -114,7 +115,7 @@ async function openRun(id) {
   $('play').disabled = true;
   $('workspace').hidden = true;
   $('welcome').hidden = true;
-  notice('Opening flight log… Large runs can take a few seconds.');
+  notice('Reading log…');
   try {
     const run = await api(`/api/log?id=${encodeURIComponent(id)}`);
     if (generation !== state.generation) return;
@@ -148,7 +149,7 @@ async function openRun(id) {
     $('run-status').textContent = run.report.truncated ? 'Partial log' : 'No readable samples';
     $('run-status').hidden = !run.report.truncated && !run.report.empty;
     $('run-status').classList.toggle('warning', run.report.truncated || run.report.empty);
-    $('field-size').textContent = `Field · ${run.fieldLengthIn}" × ${run.fieldLengthIn}"`;
+    $('field-size').textContent = `${run.fieldLengthIn} × ${run.fieldLengthIn} in`;
     $('scrub').max = run.endSec;
     $('duration').textContent = fmtTime(run.endSec);
     $('duration').title = `Log ends at ${fmt(run.endSec)} s`;
@@ -156,7 +157,7 @@ async function openRun(id) {
     $('workspace').hidden = false;
     $('overlay-open').hidden = false;
     overlays.render();
-    renderPhaseMarks();
+    renderTimeline();
     renderMetrics();
     renderProblems();
     if (state.problemsOn) loadProblems();
@@ -169,9 +170,9 @@ async function openRun(id) {
     // Op-mode start, or the first pose after it: the start event lands a loop before any sample.
     seek(Math.max(state.match?.start ?? 0, run.loggedPose[0]?.[0] ?? 0));
     const warnings = [];
-    if (run.report.truncated) warnings.push('This log has an incomplete ending. All complete records before it are available.');
-    if (run.report.empty) warnings.push('This file contains no supported sample data. Choose another run.');
-    if (!run.loggedPose.length) warnings.push('No native pose channel was recorded; field playback is unavailable.');
+    if (run.report.truncated) warnings.push('The log ends mid-record. Everything before that is shown.');
+    if (run.report.empty) warnings.push('The log has no readable samples.');
+    if (!run.loggedPose.length) warnings.push('No pose channel, so the field is empty.');
     if (run.report.commandHistoryLostRecords) warnings.push(`${run.report.commandHistoryLostRecords} command records were lost.`);
     notice(warnings.join(' '));
     if (state.layout?.layers) {
@@ -199,11 +200,11 @@ function renderMetrics() {
   const report = state.run.report;
   const faults = (events = []) => events.filter(event => faultPattern.test(event.text)).length;
   const metrics = [
-    ['RUN LENGTH', fmt(state.run.endSec, 1), 's', `${(report.recordCount || 0).toLocaleString()} records`, run => fmt(run.endSec, 1)],
-    ['BATTERY MINIMUM', fmt(report.battery?.minV), 'V', `Start ${fmt(report.battery?.startV)} V`, run => fmt(run.report.battery?.minV)],
-    ['BATTERY RESISTANCE', resistance(report), 'mΩ', resistanceDetail(report.batteryModel), run => resistance(run.report)],
-    ['LOOP P99', fmt(report.loop?.p99Ms), 'ms', `Peak ${fmt(report.loop?.maxMs)} ms`, run => fmt(run.report.loop?.p99Ms)],
-    ['FAULT EVENTS', String(faults(report.events)), '', `${state.run.channels.length} recorded channels`, run => String(faults(run.report.events))],
+    ['Run length', fmt(state.run.endSec, 1), 's', `${(report.recordCount || 0).toLocaleString()} records`, run => fmt(run.endSec, 1)],
+    ['Battery minimum', fmt(report.battery?.minV), 'V', `Start ${fmt(report.battery?.startV)} V`, run => fmt(run.report.battery?.minV)],
+    ['Battery resistance', resistance(report), 'mΩ', resistanceDetail(report.batteryModel), run => resistance(run.report)],
+    ['Loop p99', fmt(report.loop?.p99Ms), 'ms', `Peak ${fmt(report.loop?.maxMs)} ms`, run => fmt(run.report.loop?.p99Ms)],
+    ['Fault events', String(faults(report.events)), '', `${state.run.channels.length} recorded channels`, run => String(faults(run.report.events))],
   ];
   $('metrics').replaceChildren(...metrics.map(([label, value, unit, detail, of]) => {
     const item = node('div', 'metric');
@@ -241,10 +242,9 @@ async function loadProblems() {
 
 function updateProblemsButton() {
   const count = state.problems.length;
-  $('problems-toggle').textContent = !state.problemsOn ? 'Find problems' : state.problemsScanning ? 'Scanning…' : `${count} problem${count === 1 ? '' : 's'}`;
+  $('problems-toggle').textContent = !state.problemsOn ? 'Check faults' : state.problemsScanning ? 'Checking…' : `${count} flagged`;
   $('problems-toggle').setAttribute('aria-pressed', String(state.problemsOn));
-  $('problems-toggle').classList.toggle('fault', state.problemsOn && state.problems.some(item => item.severity === 'fault'));
-  $('problems-toggle').title = state.problemsOn ? 'Hide problems' : 'Scan this run for problems · [ and ] step between them';
+  $('problems-toggle').title = state.problemsOn ? 'Hide faults' : 'Check battery, loop time, connections, localizer and commands. [ and ] step between faults.';
 }
 
 async function setProblems(on) {
@@ -268,13 +268,13 @@ function renderProblems() {
   for (const item of problems) kinds.set(item.kind, (kinds.get(item.kind) || 0) + 1);
   const truncated = Object.entries(state.problemCounts).filter(([kind, count]) => count > (kinds.get(kind) || 0));
   if (state.problemFilter && !kinds.has(state.problemFilter)) state.problemFilter = null;
-  $('problem-count').textContent = state.problemsScanning ? 'SCANNING' : problems.length ? `${problems.length} FLAGGED` : 'NONE FLAGGED';
+  $('problem-count').textContent = state.problemsScanning ? '' : `${problems.length} flagged`;
   $('problem-count').classList.toggle('warning', problems.some(item => item.severity === 'fault'));
   $('problem-prev').disabled = $('problem-next').disabled = !problems.length;
   $('problem-kinds').replaceChildren(...[...kinds].map(([kind, count]) => {
-    const chip = node('button', `problem-kind ${problems.find(item => item.kind === kind).severity}`, `${kind} · ${count}`);
+    const chip = node('button', `button problem-kind ${problems.find(item => item.kind === kind).severity}`, `${kind} ${count}`);
     chip.setAttribute('aria-pressed', String(state.problemFilter === kind));
-    chip.title = state.problemFilter === kind ? 'Show every problem' : `Show only ${kind.toLowerCase()}`;
+    chip.title = state.problemFilter === kind ? 'Show every fault' : `Show only ${kind.toLowerCase()}`;
     chip.onclick = () => { state.problemFilter = state.problemFilter === kind ? null : kind; renderProblems(); updateDetails(); };
     return chip;
   }));
@@ -287,13 +287,12 @@ function renderProblems() {
     state.problemNodes.push([item, button]);
     return button;
   }));
-  if (!problems.length) $('problems').append(node('p', 'empty', state.problemsScanning ? 'Scanning this run…' : 'Nothing flagged in this run. Only the rules above are checked.'));
+  if (!problems.length) $('problems').append(node('p', 'empty', state.problemsScanning ? 'Checking this run…' : 'None found. Checked battery, loop time, connections, localizer, pose jumps, fault events and commands.'));
   for (const [kind, count] of truncated) $('problems').append(node('p', 'empty', `${kind}: showing the first ${kinds.get(kind) || 0} of ${count}.`));
   renderMarkers();
 }
 
-// Problem spans on the playback slider. The range thumb's centre can't reach the track ends, so
-// the markers are inset by half a thumb to line up with it.
+// Fault spans on the timeline.
 function renderMarkers() {
   const length = Math.max(state.run.endSec, 0.001);
   $('scrub-markers').replaceChildren(...state.problems.map(item => {
@@ -306,14 +305,32 @@ function renderMarkers() {
   }));
 }
 
-// Match boundaries and BIOBUZZ milestones under the slider.
-function renderPhaseMarks() {
-  const length = Math.max(state.run.endSec, 0.001);
-  $('phase-marks').replaceChildren(...(state.match?.marks || []).filter(mark => mark.tSec <= state.run.endSec).map(mark => {
-    const label = node('span', 'phase-mark', mark.label);
-    label.style.setProperty('--at', String(mark.tSec / length));
-    return label;
+// The timeline's ticks, counted from the op-mode start, and the match milestones hanging from it.
+function renderTimeline() {
+  const length = Math.max(state.run.endSec, 0.001), width = $('ticks').clientWidth;
+  if (!width) return;
+  $('ticks').replaceChildren(...timelineTicks(length, state.match?.start ?? 0, width).map(({tSec, label}) => {
+    const tick = node('span', label === null ? 'tick' : 'tick major');
+    tick.style.setProperty('--at', String(tSec / length));
+    if (label !== null) tick.append(node('span', '', label));
+    tick.classList.toggle('flip', (1 - tSec / length) * width < 30);
+    return tick;
   }));
+  $('phase-marks').replaceChildren(...(state.match?.marks || []).filter(mark => mark.tSec <= state.run.endSec).map(mark => {
+    const tick = node('span', 'phase-mark');
+    tick.append(node('span', '', mark.label));
+    tick.title = `${mark.label} · ${fmtTime(mark.tSec)}`;
+    tick.style.setProperty('--at', String(mark.tSec / length));
+    return tick;
+  }));
+  // A label that would run off the end hangs left of its tick; one that would cover the last is dropped.
+  let last = -Infinity;
+  for (const tick of $('phase-marks').children) {
+    const label = tick.firstChild, edge = $('phase-marks').getBoundingClientRect().right;
+    tick.classList.toggle('flip', label.getBoundingClientRect().right > edge);
+    const box = label.getBoundingClientRect();
+    if (box.left < last + 6) label.hidden = true; else last = box.right;
+  }
 }
 
 async function stepProblem(direction) {
@@ -356,7 +373,7 @@ function updateFieldView() {
 function renderCommands() {
   const coverage = state.run.report.commandHistoryCoverage || 'none';
   const lost = state.run.report.commandHistoryLostRecords || 0;
-  $('coverage').textContent = coverage === 'instrumented' ? 'INSTRUMENTED ONLY' : coverage === 'all scheduled' ? 'LEGACY SNAPSHOTS' : 'NOT RECORDED';
+  $('coverage').textContent = coverage === 'instrumented' ? 'Instrumented only' : coverage === 'all scheduled' ? 'Sampled' : 'Not recorded';
   $('coverage').classList.toggle('warning', lost > 0 || coverage === 'none');
   $('coverage-note').textContent = coverage === 'instrumented'
     ? `${lost ? `${lost} records lost. ` : ''}Unlogged commands are absent. FINISH means the command ended, not necessarily arrival.`
@@ -374,7 +391,9 @@ function renderCommands() {
     const label = node('div', 'command-label');
     label.append(node('span', '', run.id === undefined ? run.name : `#${run.id} ${run.name}`), node('span', '', run.outcome === 'SAMPLED' ? 'sampled' : run.outcome));
     const track = node('div', 'command-track');
-    const bar = node('button', `command-bar ${run.outcome.toLowerCase()}`);
+    // Every command still running when the op-mode stops is aborted; that is not a failure.
+    const stopped = run.outcome === 'ABORT' && run.detail === 'op-mode stop';
+    const bar = node('button', `command-bar ${stopped ? '' : run.outcome.toLowerCase()}`);
     const length = Math.max(state.run.endSec, 0.001);
     bar.style.left = `${run.startSec / length * 100}%`;
     bar.style.width = `${Math.max(0, ((run.endSec ?? length) - run.startSec) / length * 100)}%`;
@@ -406,7 +425,7 @@ function renderEvents() {
     $('events').append(button);
     state.eventNodes.push([event, button]);
   }
-  if (!events.length) $('events').append(node('p', 'empty', 'No matching events in this run.'));
+  if (!events.length) $('events').append(node('p', 'empty', $('event-filter').value === 'faults' ? 'No fault events in this run.' : 'No events in this run.'));
   state.eventPageTime = state.time;
 }
 
@@ -420,7 +439,7 @@ function renderGamepads() {
       stick.append(dot); sticks.append(stick); return dot;
     });
     const data = node('div', 'pad-data');
-    pad.append(node('div', 'pad-name', `GAMEPAD ${number}`), sticks, data);
+    pad.append(node('div', 'pad-name', `Gamepad ${number}`), sticks, data);
     $('gamepads').append(pad);
     return {number, dots, data};
   });
@@ -435,7 +454,7 @@ function updateDetails() {
   const commandText = active === null ? 'No command sample at this time' : active || 'No active logged commands';
   if ($('field-active-commands').dataset.value !== commandText) {
     $('field-active-commands').dataset.value = commandText;
-    $('field-active-commands').replaceChildren(...commandText.split('\n').map(name => node('span', 'active-command-chip', name)));
+    $('field-active-commands').replaceChildren(...commandText.split('\n').map(name => node('span', 'active-command', name)));
   }
   $('active').textContent = `${mode || 'No drive mode recorded'}${active ? '\n' + active : ''}`;
   const progress = state.run.endSec ? state.time / state.run.endSec * 100 : 0;
@@ -476,14 +495,14 @@ function seek(time) {
 function stop() {
   state.playing = false;
   cancelAnimationFrame(state.frame);
-  $('play').textContent = '▶'; $('play').setAttribute('aria-label', 'Play');
+  setIcon($('play'), 'play', 'Play (Space)');
 }
 
 $('play').onclick = () => {
   if (state.playing) { stop(); return; }
   if (state.time >= state.run.endSec) seek(0);
   state.playing = true;
-  $('play').textContent = 'Ⅱ'; $('play').setAttribute('aria-label', 'Pause');
+  setIcon($('play'), 'pause', 'Pause (Space)');
   let last = performance.now();
   const tick = now => {
     if (!state.playing) return;
@@ -526,8 +545,8 @@ $('field').addEventListener('click', event => {
 $('file').onchange = async event => {
   const file = event.target.files[0];
   if (!file) return;
-  if (file.size > 256 * 1048576) { notice('This draft supports logs up to 256 MiB.', true); return; }
-  notice('Opening local file…');
+  if (file.size > 256 * 1048576) { notice(`${file.name} is ${(file.size / 1048576).toFixed(0)} MiB. The limit is 256 MiB.`, true); return; }
+  notice('Reading file…');
   try {
     const log = await api(`/api/upload?name=${encodeURIComponent(file.name)}`, {method: 'POST', body: file, headers: {'Content-Type': 'application/octet-stream'}});
     state.logs.unshift(log); renderLibrary(); await openRun(log.id);
@@ -547,8 +566,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   refreshColors();
   const next = theme === 'dark' ? 'light' : 'dark';
-  $('theme-toggle').textContent = theme === 'dark' ? 'Light' : 'Dark';
-  $('theme-toggle').setAttribute('aria-label', `Switch to ${next} mode`);
+  setIcon($('theme-toggle'), theme === 'dark' ? 'sun' : 'moon', `Switch to ${next} theme`);
   if (state.run && !$('workspace').hidden) { drawField(); drawCharts(); }
 }
 $('theme-toggle').onclick = () => {
@@ -563,7 +581,9 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
 });
 applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 initializeLayout();
-const redrawOnResize = new ResizeObserver(() => { if (state.run && !$('workspace').hidden) { preparePlots(); drawField(); drawCharts(); } });
+const redrawOnResize = new ResizeObserver(() => { if (state.run && !$('workspace').hidden) { renderTimeline(); preparePlots(); drawField(); drawCharts(); } });
 redrawOnResize.observe($('workspace'));
 redrawOnResize.observe(document.querySelector('.field-wrap'));
+// Canvas text is drawn once, so draw it again when the fonts arrive.
+document.fonts.addEventListener('loadingdone', () => { if (state.run && !$('workspace').hidden) { renderTimeline(); drawField(); drawCharts(); } });
 await poll(true);

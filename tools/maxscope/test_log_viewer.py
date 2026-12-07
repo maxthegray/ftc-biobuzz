@@ -128,7 +128,8 @@ class ViewerTest(unittest.TestCase):
             imported = json.loads(response.read())
             self.assertEqual(200, response.status)
             self.assertEqual("Imported.wpilog", self.library.overview(imported["id"])["name"])
-            for path in ("/3d", "/field3d.js", "/vendor/three/three.module.js", "/vendor/three/OrbitControls.js"):
+            for path in ("/3d", "/field3d.js", "/vendor/three/three.module.js", "/vendor/three/OrbitControls.js",
+                         "/icons.svg", "/vendor/fonts/SourceSansPro-Regular.ttf", "/vendor/fonts/SourceSansPro-SemiBold.ttf", "/vendor/fonts/GeistMono-latin.woff2"):
                 connection.request("GET", path)
                 response = connection.getresponse()
                 response.read()

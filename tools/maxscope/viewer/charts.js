@@ -1,5 +1,5 @@
 import {finite, indexAt, sampleAt, scalarSeries, extremes, plotPoints, plotBounds, plotMargins, OUTER_AXIS_WIDTH, channelTree, discreteSeries, discreteIntervals, buttonNames, shiftSeries, followWindow} from './core.mjs';
-import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, context, colors, problemColor} from './ui.js';
+import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, context, colors, icon, setIcon, iconButton} from './ui.js';
 import {OVERLAY_DASHES, shownOverlays} from './overlays.js';
 
 export function createCharts({seek, saveLayout, onWindow}) {
@@ -13,18 +13,20 @@ export function createCharts({seek, saveLayout, onWindow}) {
 
   function createChart(keys = [], discreteKeys = []) {
     const root = node('div', 'chart'), top = node('div', 'chart-top');
-    const select = node('button', 'channel-select', '+ Add signal');
+    const select = node('button', 'button');
+    select.append(icon('plus'), 'Signal');
     select.setAttribute('aria-haspopup', 'dialog');
     select.setAttribute('aria-controls', 'channel-picker');
-    const addDiscrete = node('button', 'channel-select', '+ Discrete');
+    const addDiscrete = node('button', 'button');
+    addDiscrete.append(icon('plus'), 'State');
     addDiscrete.setAttribute('aria-haspopup', 'dialog');
     const lanes = node('div', 'discrete-lanes');
     const title = node('h4', 'graph-title');
     const actions = node('div', 'graph-actions');
     const preset = node('select', 'graph-preset');
-    preset.append(new Option('Preset…', ''), ...['Overview', 'Drive', 'Timing', 'Shooter', 'Turret', 'Vision'].map(name => new Option(name, name)));
-    const focus = node('button', 'text-button graph-focus', 'Expand');
-    const remove = node('button', 'text-button graph-remove', '×');
+    preset.append(new Option('Preset', ''), ...['Overview', 'Drive', 'Timing', 'Shooter', 'Turret', 'Vision'].map(name => new Option(name, name)));
+    const focus = node('button', 'icon-button');
+    const remove = node('button', 'icon-button');
     const legend = node('div', 'chart-legend');
     const canvas = node('canvas');
     actions.append(preset, select, addDiscrete, focus, remove);
@@ -181,16 +183,13 @@ export function createCharts({seek, saveLayout, onWindow}) {
     state.charts.forEach((chart, i) => {
       chart.title.textContent = `Graph ${i + 1}`;
       chart.select.setAttribute('aria-label', `Add signal to graph ${i + 1}`);
-      chart.addDiscrete.setAttribute('aria-label', `Add discrete field to graph ${i + 1}`);
+      chart.addDiscrete.setAttribute('aria-label', `Add state to graph ${i + 1}`);
       chart.preset.setAttribute('aria-label', `Preset for graph ${i + 1}`);
       chart.canvas.setAttribute('aria-label', `Signal graph ${i + 1}`);
-      chart.remove.setAttribute('aria-label', `Remove graph ${i + 1}`);
-      chart.remove.title = `Remove graph ${i + 1}`;
+      setIcon(chart.remove, 'close', `Remove graph ${i + 1}`);
       chart.remove.hidden = state.charts.length === 1;
       chart.focus.hidden = state.charts.length === 1;
-      chart.focus.textContent = state.focusedChart === chart ? 'Show all graphs' : 'Expand';
-      chart.focus.setAttribute('aria-label', state.focusedChart === chart ? 'Show all graphs' : `Expand graph ${i + 1}`);
-      chart.focus.setAttribute('aria-pressed', String(state.focusedChart === chart));
+      setIcon(chart.focus, state.focusedChart === chart ? 'collapse' : 'expand', state.focusedChart === chart ? 'Show all graphs' : `Expand graph ${i + 1}`);
       chart.root.hidden = Boolean(state.focusedChart && state.focusedChart !== chart);
     });
     preparePlots(); drawCharts();
@@ -215,8 +214,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       if (lane.key === '@commands') header.append(node('span', 'discrete-coverage', commandCoverage()));
       lane.value = node('span', 'discrete-value');
       lane.overlayValues = node('span', 'chart-overlay-values discrete-overlay-values');
-      const remove = node('button', 'layer-remove', '×');
-      remove.setAttribute('aria-label', `Remove discrete ${label} from graph ${state.charts.indexOf(chart) + 1}`);
+      const remove = iconButton('close', `Remove ${label} from graph ${state.charts.indexOf(chart) + 1}`);
       remove.onclick = () => { chart.discreteKeys = chart.discreteKeys.filter(key => key !== lane.key); loadCharts(); };
       header.append(lane.value, lane.overlayValues, remove);
       lane.canvas = node('canvas');
@@ -274,11 +272,11 @@ export function createCharts({seek, saveLayout, onWindow}) {
         value.title = `Run ${strip.overlay.letter}: ${value.textContent}`;
         return value;
       })));
-      ctx.font = '10px ui-monospace, monospace'; ctx.textBaseline = 'middle';
+      ctx.font = colors.mono; ctx.textBaseline = 'middle';
       // Run letters in the left margin, once there is more than one run to tell apart.
       if (strips.length) {
         ctx.textAlign = 'right';
-        ctx.fillStyle = colors.lime; ctx.fillText('A', left - 8, LANE_HEIGHT / 2);
+        ctx.fillStyle = colors['run-a']; ctx.fillText('A', left - 8, LANE_HEIGHT / 2);
         strips.forEach((strip, i) => {
           ctx.fillStyle = colors.overlays[strip.overlay.slot];
           ctx.fillText(strip.overlay.letter, left - 8, LANE_HEIGHT + i * (STRIP_HEIGHT + STRIP_GAP) + STRIP_HEIGHT / 2);
@@ -295,15 +293,15 @@ export function createCharts({seek, saveLayout, onWindow}) {
         ctx.fillStyle = colors.overlays[strip.overlay.slot]; ctx.fillRect(left, top, 2, STRIP_HEIGHT);
       });
       if (state.time >= start && state.time <= end) {
-        ctx.strokeStyle = colors['layer-0']; ctx.setLineDash([3, 3]); ctx.beginPath();
-        ctx.moveTo(x(state.time), 0); ctx.lineTo(x(state.time), height); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle = colors.accent; ctx.beginPath();
+        ctx.moveTo(x(state.time), 0); ctx.lineTo(x(state.time), height); ctx.stroke();
       }
       if (state.hoverTime !== null && state.hoverTime >= start && state.hoverTime <= end) {
         ctx.strokeStyle = colors.muted; ctx.lineWidth = 1; ctx.beginPath();
         ctx.moveTo(x(state.hoverTime), 0); ctx.lineTo(x(state.hoverTime), height); ctx.stroke();
       }
       if (!lane.data.length) {
-        ctx.fillStyle = colors['chart-label']; ctx.fillText(chart.loading ? 'Loading…' : 'No recorded samples', left + 8, LANE_HEIGHT / 2);
+        ctx.fillStyle = colors['chart-label']; ctx.fillText(chart.loading ? 'Reading samples…' : 'Not recorded in this run', left + 8, LANE_HEIGHT / 2);
       }
       ctx.restore();
     }
@@ -328,19 +326,17 @@ export function createCharts({seek, saveLayout, onWindow}) {
       layer.name.title = 'Highlight this signal and mark its min and max';
       layer.name.disabled = !layer.option;
       layer.name.onclick = () => highlight(chart, chart.highlight === layer.key ? null : layer.key);
-      label.style.color = `var(--layer-${layer.slot})`;
-      label.append(check, layer.name);
+      label.style.setProperty('--signal', `var(--layer-${layer.slot})`);
+      label.append(check, node('span', 'layer-swatch'), layer.name);
       layer.value = node('span', 'chart-value', '—');
       layer.overlayValues = node('span', 'chart-overlay-values');
       const side = layer.axis % 2 ? 'R' : 'L', ring = Math.floor(layer.axis / 2) + 1;
       const axis = node('span', 'axis-label', ring > 1 ? side + ring : side);
       axis.title = `${side === 'R' ? 'Right' : 'Left'} axis${ring > 1 ? ' ' + ring : ''}`;
-      const remove = node('button', 'layer-remove', '×');
-      remove.setAttribute('aria-label', `Remove ${layer.option?.label || layer.key}`);
+      const remove = iconButton('close', `Remove ${layer.option?.label || layer.key}`);
       remove.onclick = () => { chart.keys = chart.keys.filter(key => key !== layer.key); loadCharts(); };
       layer.item = item;
       layer.extremes = node('div', 'layer-extremes');
-      layer.extremes.style.setProperty('--signal', `var(--layer-${layer.slot})`);
       item.append(label, axis, layer.value, layer.overlayValues, remove, layer.extremes);
       chart.legend.append(item);
     });
@@ -404,10 +400,10 @@ export function createCharts({seek, saveLayout, onWindow}) {
     state.pickerChart = chart;
     state.pickerMode = mode;
     $('channel-search').value = '';
-    $('picker-title').textContent = `Graph ${state.charts.indexOf(chart) + 1} ${mode === 'discrete' ? 'discrete field' : 'signal'}`;
-    $('channel-clear').textContent = mode === 'discrete' ? 'Clear discrete fields' : 'Clear graph';
+    $('picker-title').textContent = `Graph ${state.charts.indexOf(chart) + 1} ${mode === 'discrete' ? 'state' : 'signal'}`;
+    $('channel-clear').textContent = mode === 'discrete' ? 'Remove all states' : 'Remove all signals';
     $('channel-clear').disabled = !(mode === 'discrete' ? chart.discreteKeys : chart.keys).length;
-    document.querySelector('.picker-note').textContent = mode === 'discrete' ? 'Up to 8 discrete lanes · Strings, buttons, and states' : 'Layer up to 8 signals · One scale per unit';
+    document.querySelector('.picker-note').textContent = mode === 'discrete' ? 'Up to 8 states per graph: text, buttons, on/off' : 'Up to 8 signals per graph, one scale per unit';
     renderChannelTree();
     $('channel-picker').showModal();
     $('channel-search').focus();
@@ -438,7 +434,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       const included = selectedKeys.includes(option.key);
       button.setAttribute('aria-pressed', String(included));
       button.disabled = included || selectedKeys.length >= 8;
-      if (button.disabled && !included) button.title = discrete ? 'Up to 8 discrete fields per graph' : 'Up to 8 signals per graph';
+      if (button.disabled && !included) button.title = discrete ? 'Up to 8 states per graph' : 'Up to 8 signals per graph';
       button.append(node('span', 'channel-name', label), node('span', 'channel-unit', option.unit));
       button.onclick = () => chooseChannel(option);
       return button;
@@ -446,7 +442,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
     if (query) {
       const matches = options.filter(option => query.split(/\s+/).every(word => option.label.toLowerCase().includes(word)));
       for (const option of matches) tree.append(leaf(option, option.label));
-      if (!matches.length) tree.append(node('p', 'empty', 'No matching channels.'));
+      if (!matches.length) tree.append(node('p', 'empty', `No channel matches "${query}".`));
       $('channel-count').textContent = `${matches.length} matches`;
       return;
     }
@@ -473,7 +469,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       }
     };
     render(discrete ? channelTree(options) : state.channelTree, tree);
-    $('channel-count').textContent = `${options.length} ${discrete ? 'fields' : 'signals'}`;
+    $('channel-count').textContent = `${options.length} ${discrete ? 'states' : 'signals'}`;
   }
 
   async function applyPreset(chart, preset) {
@@ -593,7 +589,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       const [start, end] = state.window;
       const [left, marginRight] = margins(chart), right = width - marginRight, top = 21, bottom = height - 22;
       const x = t => left + (t - start) / (end - start) * (right - left);
-      ctx.font = '9px ui-monospace, monospace'; ctx.lineWidth = 1;
+      ctx.font = colors.mono; ctx.lineWidth = 1;
       for (let i = 0; i <= 2; i++) {
         const at = top + (bottom - top) * i / 2;
         ctx.strokeStyle = colors['chart-grid']; ctx.beginPath(); ctx.moveTo(left, at); ctx.lineTo(right, at); ctx.stroke();
@@ -606,20 +602,21 @@ export function createCharts({seek, saveLayout, onWindow}) {
         const outward = Math.floor(axis / 2) * OUTER_AXIS_WIDTH;
         ctx.textAlign = axis % 2 ? 'left' : 'right';
         const at = axis % 2 ? right + 7 + outward : left - 7 - outward;
-        ctx.fillText(unit || 'value', at, 10);
-        for (let i = 0; i <= 2; i++) ctx.fillText(fmt(max - (max - min) * i / 2, Math.abs(max) > 100 ? 0 : 1), at, top + (bottom - top) * i / 2 + 3);
+        const name = unit || 'value';
+        ctx.fillText(name, axis % 2 ? Math.min(at, width - ctx.measureText(name).width) : at, 10);
+        for (let i = 0; i <= 2; i++) ctx.fillText(fmt(max - (max - min) * i / 2, Math.abs(max) > 100 ? 0 : max - min < 0.5 ? 2 : 1), at, top + (bottom - top) * i / 2 + 3);
       });
       ctx.fillStyle = colors.muted; ctx.textAlign = 'left'; ctx.fillText(fmtTime(start, 1), left, height - 4);
       ctx.textAlign = 'right'; ctx.fillText(fmtTime(end, 1), right, height - 4);
       ctx.save(); ctx.beginPath(); ctx.rect(left, top - 3, right - left, bottom - top + 6); ctx.clip();
-      ctx.globalAlpha = 0.14;
-      for (const item of state.problems) {
+            for (const item of state.problems) {
         if (item.endSec < start || item.startSec > end) continue;
         const a = x(Math.max(start, item.startSec)), b = x(Math.min(end, item.endSec));
-        ctx.fillStyle = problemColor(item); ctx.fillRect(a - 1, top - 3, Math.max(2, b - a), bottom - top + 6);
+        ctx.globalAlpha = item.severity === 'fault' ? 0.26 : 0.12;
+        ctx.fillStyle = colors.warning; ctx.fillRect(a - 1, top - 3, Math.max(2, b - a), bottom - top + 6);
       }
       ctx.globalAlpha = 1;
-      ctx.font = '9px ui-monospace, monospace'; ctx.textAlign = 'left';
+      ctx.font = colors.mono; ctx.textAlign = 'left';
       for (const mark of state.match?.marks || []) {
         if (mark.tSec < start || mark.tSec > end) continue;
         ctx.strokeStyle = colors['chart-label']; ctx.globalAlpha = 0.6; ctx.setLineDash([2, 4]);
@@ -663,12 +660,12 @@ export function createCharts({seek, saveLayout, onWindow}) {
           if (!trace.points.length) continue;
           ctx.setLineDash(OVERLAY_DASHES[trace.overlay.slot]); stroke(trace.points, y);
         }
-        ctx.setLineDash([]); ctx.globalAlpha = alpha; ctx.lineWidth = layer === highlighted ? 2.25 : 1.5;
+        ctx.setLineDash([]); ctx.globalAlpha = alpha; ctx.lineWidth = layer === highlighted ? 2.5 : 1.75;
         stroke(layer.points, y);
       }
       ctx.globalAlpha = 1;
       if (state.time >= start && state.time <= end) {
-        ctx.strokeStyle = colors['chart-cursor']; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(x(state.time), top); ctx.lineTo(x(state.time), bottom); ctx.stroke(); ctx.setLineDash([]);
+        ctx.strokeStyle = colors.accent; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x(state.time), top); ctx.lineTo(x(state.time), bottom); ctx.stroke();
       }
       if (state.hoverTime !== null && state.hoverTime >= start && state.hoverTime <= end) {
         ctx.strokeStyle = colors.muted; ctx.lineWidth = 1; ctx.beginPath();
@@ -680,7 +677,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       drawDiscrete(chart);
       if (!chart.layers.some(layer => layer.data.length)) {
         ctx.fillStyle = colors.muted; ctx.textAlign = 'center';
-        ctx.fillText(chart.loading ? 'Loading samples…' : chart.keys.length ? 'No recorded samples' : 'Add signals to compare them', (left + right) / 2, (top + bottom) / 2);
+        ctx.fillText(chart.loading ? 'Reading samples…' : chart.keys.length ? 'Not recorded in this run' : 'No signals. Add one or pick a preset.', (left + right) / 2, (top + bottom) / 2);
       }
     }
   }
@@ -693,7 +690,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
     const color = colors.layers[layer.slot], unit = layer.option?.unit ? ' ' + layer.option.unit : '';
     const {min, max} = chart.extremes;
     const marks = max[1] === min[1] ? [['max', max]] : [['max', max], ['min', min]];
-    ctx.font = '10px ui-monospace, monospace'; ctx.textBaseline = 'middle';
+    ctx.font = colors.mono; ctx.textBaseline = 'middle';
     for (const [kind, [time, value]] of marks) {
       const px = x(time), py = y(value);
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.globalAlpha = 0.45; ctx.setLineDash([2, 3]);
@@ -709,17 +706,17 @@ export function createCharts({seek, saveLayout, onWindow}) {
       if (boxTop < 1) boxTop = below;
       if (boxTop + boxHeight > height - 1) boxTop = above;
       ctx.fillStyle = colors.tooltip; ctx.strokeStyle = color; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.roundRect(boxLeft, boxTop, boxWidth, boxHeight, 4); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(boxLeft, boxTop, boxWidth, boxHeight, 2); ctx.fill(); ctx.stroke();
       ctx.textAlign = 'left';
       ctx.fillStyle = colors.muted; ctx.fillText(prefix, boxLeft + 6, boxTop + boxHeight / 2);
-      ctx.fillStyle = color; ctx.fillText(text, boxLeft + 6 + prefixWidth, boxTop + boxHeight / 2);
+      ctx.fillStyle = colors.ink; ctx.fillText(text, boxLeft + 6 + prefixWidth, boxTop + boxHeight / 2);
     }
     ctx.textBaseline = 'alphabetic';
   }
 
   // Values at the hovered time, beside the pointer and flipped to its left near the right edge.
   function drawTooltip(chart, ctx, width, top, bottom) {
-    const rows = [[fmtTime(state.hoverTime, 3), colors.muted]];
+    const rows = [[fmtTime(state.hoverTime, 3), null]];
     for (const layer of chart.layers) {
       if (!layer.visible || !layer.data.length) continue;
       const unit = layer.option?.unit ? ' ' + layer.option.unit : '';
@@ -730,15 +727,19 @@ export function createCharts({seek, saveLayout, onWindow}) {
         if (trace.overlay.visible && trace.data.length) rows.push([`  ${trace.overlay.letter}  ${fmt(sampleAt(trace.data, state.hoverTime))}${unit}`, colors.overlays[trace.overlay.slot]]);
       }
     }
-    ctx.font = '10px ui-monospace, monospace';
-    const boxWidth = Math.max(...rows.map(([text]) => ctx.measureText(text).width)) + 16, boxHeight = rows.length * 14 + 8;
+    ctx.font = colors.mono;
+    const boxWidth = Math.max(...rows.map(([text]) => ctx.measureText(text).width)) + 28, boxHeight = rows.length * 15 + 8;
     let left = state.hoverX + 12;
     if (left + boxWidth > width - 4) left = state.hoverX - 12 - boxWidth;
     const boxTop = Math.max(2, Math.min(bottom - boxHeight, top));
     ctx.fillStyle = colors.tooltip; ctx.strokeStyle = colors['chart-grid'];
-    ctx.beginPath(); ctx.roundRect(left, boxTop, boxWidth, boxHeight, 5); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(left, boxTop, boxWidth, boxHeight, 3); ctx.fill(); ctx.stroke();
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    rows.forEach(([text, color], i) => { ctx.fillStyle = color; ctx.fillText(text, left + 8, boxTop + 11 + i * 14); });
+    rows.forEach(([text, color], i) => {
+      const y = boxTop + 12 + i * 15;
+      if (color) { ctx.fillStyle = color; ctx.fillRect(left + 8, y - 4, 4, 8); }
+      ctx.fillStyle = color ? colors.ink : colors.muted; ctx.fillText(text, left + (color ? 18 : 8), y);
+    });
     ctx.textBaseline = 'alphabetic';
   }
 

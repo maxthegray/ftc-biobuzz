@@ -1,5 +1,5 @@
 import {alignmentAnchor, shiftSeries, sampleAt, minutes} from './core.mjs';
-import {$, state, fmt, fmtTime, node, api, notice, runLabel, runDate} from './ui.js';
+import {$, state, fmt, fmtTime, node, api, notice, runLabel, runDate, iconButton} from './ui.js';
 
 // Up to four other runs drawn over the open one, lettered B–E. On the field each run has its own
 // color; on graphs the color stays the signal's and each run has its own dash pattern.
@@ -91,14 +91,11 @@ export function createOverlays({onChange, downsample}) {
       shift.title = `Shift ${overlay.letter} later, in seconds`;
       shift.setAttribute('aria-label', `Shift run ${overlay.letter} later, in seconds`);
       shift.oninput = () => { overlay.shift = Number(shift.value) || 0; if (overlay.run) { align(overlay); onChange(); } };
-      const eye = node('button', 'overlay-eye', overlay.visible ? 'Hide' : 'Show');
-      eye.setAttribute('aria-pressed', String(!overlay.visible));
+      const eye = iconButton(overlay.visible ? 'eye' : 'eye-off', `${overlay.visible ? 'Hide' : 'Show'} run ${overlay.letter}`);
       eye.onclick = () => { overlay.visible = !overlay.visible; onChange(false); };
-      const close = node('button', 'overlay-remove', '×');
-      close.title = `Remove run ${overlay.letter}`;
-      close.setAttribute('aria-label', `Remove run ${overlay.letter}`);
+      const close = iconButton('close', `Remove run ${overlay.letter}`);
       close.onclick = () => remove(overlay.id);
-      chip.append(swatch, dash, name, length, node('span', 'overlay-shift-label', 'shift'), shift, eye, close);
+      chip.append(swatch, dash, name, length, node('span', 'overlay-shift-label', 'Shift, s'), shift, eye, close);
       return chip;
     }));
   }
@@ -127,7 +124,7 @@ export function createOverlays({onChange, downsample}) {
     if (same.length) groups.push(node('div', 'overlay-group', `Same op-mode · ${current}`), ...same.map(row));
     if (others.length) groups.push(node('div', 'overlay-group', 'Other runs'), ...others.map(row));
     $('overlay-list').replaceChildren(...groups);
-    if (!groups.length) $('overlay-list').append(node('p', 'empty', query ? 'No matching runs.' : 'No other runs to overlay.'));
+    if (!groups.length) $('overlay-list').append(node('p', 'empty', query ? `No run matches "${query}".` : 'No other runs in robot-logs.'));
     $('overlay-count').textContent = `${state.overlays.length} of ${MAX_OVERLAYS}`;
     $('overlay-clear').disabled = !state.overlays.length;
   }

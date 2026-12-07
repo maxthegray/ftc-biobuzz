@@ -7,7 +7,7 @@ import * as THREE from './vendor/three/three.module.js';
 import {OrbitControls} from './vendor/three/OrbitControls.js';
 import {finite, sampleAt, indexAt, matchPhases, phaseAt, ROBOT_HALF_IN} from './core.mjs';
 import {BIOBUZZ, flowerPoints, hiveStates} from './field-elements.js';
-import {runLabel, runDate} from './ui.js';
+import {runLabel, runDate, icon} from './ui.js';
 
 const $ = id => document.getElementById(id);
 const page = {run: null, match: null, time: 0, playing: false, frame: null, view: 'audience', poses: [], generation: 0};
@@ -138,7 +138,7 @@ function buildScene(length) {
   }
 
   // The robot: a 16 in. chassis box with a pale front face and four wheels.
-  const accent = css('lime'), size = ROBOT_HALF_IN * 2;
+  const accent = css('run-a'), size = ROBOT_HALF_IN * 2;
   const robot = new THREE.Group();
   const body = box(size, size, ROBOT_HEIGHT - 3, material(accent, {transparent: true, opacity: 0.85}));
   body.position.z = (ROBOT_HEIGHT - 3) / 2 + 2.5; body.castShadow = true; edges(body, 0x111111);
@@ -216,7 +216,7 @@ function setTime(time) {
 
 async function load(id, time = null) {
   const generation = ++page.generation;
-  $('field3d-note').hidden = false; $('field3d-note').textContent = 'Opening run…';
+  $('field3d-note').hidden = false; $('field3d-note').textContent = 'Reading log…';
   try {
     const response = await fetch(`/api/log?id=${encodeURIComponent(id)}`);
     const run = await response.json();
@@ -238,13 +238,13 @@ async function load(id, time = null) {
 
 function stop() {
   page.playing = false; cancelAnimationFrame(page.frame);
-  $('play').textContent = '▶'; $('play').setAttribute('aria-label', 'Play');
+  $('play').replaceChildren(icon('play')); $('play').setAttribute('aria-label', 'Play');
 }
 
 $('play').onclick = () => {
   if (page.playing) { stop(); return; }
   if (page.time >= page.run.endSec) setTime(0);
-  page.playing = true; $('play').textContent = 'Ⅱ'; $('play').setAttribute('aria-label', 'Pause');
+  page.playing = true; $('play').replaceChildren(icon('pause')); $('play').setAttribute('aria-label', 'Pause');
   let last = performance.now();
   const tick = now => {
     if (!page.playing) return;

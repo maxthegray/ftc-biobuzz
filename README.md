@@ -205,7 +205,7 @@ blocker stays open, how long the feeder runs and its speed are in Panels
 (`ShotCalibrationConfig`). Every loop of a shot is logged.
 At 4–5 distances, try RPM/hood pairs, mark every ball, then `make pull-logs`
 and open the **Shots** tab in `make viewer`: one row per burst, click one for its
-graph, **Strike** leaves a bad one out. **Copy for Desmos** gives distance, RPM and hood of the good bursts;
+graph, the ⊘ icon strikes a bad one out. **Copy for Desmos** gives distance, RPM and hood of the good bursts;
 fit both against distance and put the two functions in
 `shotRpm` and `shotHood` (`ShooterSubsystem.kt`).
 

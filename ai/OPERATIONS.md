@@ -298,7 +298,7 @@ click it. The blocker strip is the command, not a measurement.
    rpm=<target> hood=<pos> feedTps=<t> openMs=<ms> feedMs=<ms> onTarget=<b>`
    followed by a `SHOT MADE burst=<n> ball=<1-4>` or `SHOT MISSED …` per ball.
 4. **Copy for Desmos** copies distance, RPM and hood of the highlighted bursts:
-   `onTarget`, with a distance, enough balls made and not struck out (**Strike**). Fit RPM and hood against
+   `onTarget`, with a distance, enough balls made and not struck out (⊘ in its row). Fit RPM and hood against
    distance and put the two functions
    in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`), with the distance
    clamped to the range you measured.
