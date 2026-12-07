@@ -13,7 +13,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
 
   function createChart(keys = [], discreteKeys = []) {
     const root = node('div', 'chart'), top = node('div', 'chart-top');
-    const select = node('button', 'button');
+    const select = node('button', 'text-button');
     select.append(icon('plus'), 'Signal');
     select.setAttribute('aria-haspopup', 'dialog');
     select.setAttribute('aria-controls', 'channel-picker');
@@ -24,19 +24,22 @@ export function createCharts({seek, saveLayout, onWindow}) {
     const title = node('h4', 'graph-title');
     const actions = node('div', 'graph-actions');
     const preset = node('select', 'graph-preset');
-    preset.append(new Option('Preset', ''), ...['Overview', 'Drive', 'Timing', 'Shooter', 'Turret', 'Vision'].map(name => new Option(name, name)));
+    preset.append(new Option('Presets', ''), ...['Overview', 'Drive', 'Timing', 'Shooter', 'Turret', 'Vision'].map(name => new Option(name, name)));
     const focus = node('button', 'icon-button');
     const remove = node('button', 'icon-button');
     const legend = node('div', 'chart-legend');
     const canvas = node('canvas');
-    actions.append(preset, select, addDiscrete, focus, remove);
+    const menu = node('details', 'menu'), more = node('summary', 'icon-button'), panel = node('div', 'menu-panel');
+    setIcon(more, 'more', 'States and presets');
+    panel.append(addDiscrete, preset); menu.append(more, panel);
+    actions.append(select, menu, focus, remove);
     top.append(title, actions);
     root.append(top, legend, canvas, lanes); $('charts').append(root);
     const chart = {root, title, select, preset, focus, remove, legend, canvas, keys: [...keys], discreteKeys: [...discreteKeys], lanes, addDiscrete, discrete: [], layers: [], axes: [], bounds: []};
     state.charts.push(chart);
     select.onclick = () => openPicker(chart);
-    addDiscrete.onclick = () => openPicker(chart, 'discrete');
-    preset.onchange = () => { if (preset.value) applyPreset(chart, preset.value); preset.value = ''; };
+    addDiscrete.onclick = () => { menu.open = false; openPicker(chart, 'discrete'); };
+    preset.onchange = () => { if (preset.value) applyPreset(chart, preset.value); preset.value = ''; menu.open = false; };
     focus.onclick = () => { state.focusedChart = state.focusedChart === chart ? null : chart; updateChartControls(); };
     remove.onclick = () => {
       if (state.charts.length <= 1) return;
@@ -211,7 +214,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       const header = node('div', 'discrete-heading');
       const label = lane.option?.label || `${lane.key} (not recorded)`;
       header.append(node('span', 'discrete-name', label));
-      if (lane.key === '@commands') header.append(node('span', 'discrete-coverage', commandCoverage()));
+      if (lane.key === '@commands') header.title = `Command coverage: ${commandCoverage()}`;
       lane.value = node('span', 'discrete-value');
       lane.overlayValues = node('span', 'chart-overlay-values discrete-overlay-values');
       const remove = iconButton('close', `Remove ${label} from graph ${state.charts.indexOf(chart) + 1}`);
@@ -327,7 +330,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       layer.name.disabled = !layer.option;
       layer.name.onclick = () => highlight(chart, chart.highlight === layer.key ? null : layer.key);
       label.style.setProperty('--signal', `var(--layer-${layer.slot})`);
-      label.append(check, node('span', 'layer-swatch'), layer.name);
+      label.append(check, layer.name);
       layer.value = node('span', 'chart-value', '—');
       layer.overlayValues = node('span', 'chart-overlay-values');
       const side = layer.axis % 2 ? 'R' : 'L', ring = Math.floor(layer.axis / 2) + 1;

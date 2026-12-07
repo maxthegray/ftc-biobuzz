@@ -55,7 +55,7 @@ the area outside it is hatched. A pose past that limit is shown as an arrow on
 the edge of the view. The view is fixed for the run, so it doesn't move while
 scrubbing.
 
-The **BIOBUZZ** checkbox on the field (on by default, saved) draws this
+**BIOBUZZ** in the field's **View** menu (on by default, saved) draws this
 season's elements: red and blue alliance walls, LOADING ZONES (A5, F2),
 GARDENS (A1, F6), the HIVE frame and both HIVES with their CELLS, the four
 FLOWERS, and tile names A–F / 1–6. Positions come from the 2026-27 manual
@@ -73,16 +73,18 @@ reduced trail; the coordinate readout always uses the full pose series.
 ## Controls
 
 - Four tabs with fixed layouts: **Field** (field, graphs, gamepads, run
-  summary), **Signals**, **Shots** (see **Shots**) and **Events** (commands and
+  summary; click **Gamepads** to open it), **Signals**, **Shots** (see **Shots**) and **Events** (commands and
   the event list). All share playback time and the same graphs. The field is
-  drawn square to its column's width; columns stack on narrow windows. Graph
-  selections and the field's checkboxes are saved in this browser.
+  as large as the window's height allows; columns stack on narrow windows.
+  Graph selections and the field's **View** options are saved in this browser.
+- The sidebar lists each run's start time, op-mode and length; hover one for
+  its file name and size. The folder icon opens a WPILOG from anywhere.
 - Signals starts with one large graph. **+ Graph** adds another (up to eight);
   × beside a graph removes it. With several graphs, the expand icon temporarily
   fills the Signals view with one; the same icon restores the others. Hover any
   icon for its name.
   Existing saved graphs are retained when upgrading from the earlier viewer.
-- The sun or moon in the header switches the theme. The choice is saved
+- The sun or moon in the sidebar switches the theme. The choice is saved
   in this browser; until you pick one, the viewer follows the system setting.
 - Every time shown counts from the op-mode `start` event, like the driver
   station; init time is negative and hovering the clock shows the log time.
@@ -93,7 +95,7 @@ reduced trail; the coordinate readout always uses the full pose series.
   next pass.
 - Play at 0.25–4×. Space toggles playback when focus is outside a control.
 - Left/right arrow steps 20 ms; Shift+arrow steps one second.
-- Each graph has Overview, Drive, Timing, Shooter, Turret and Vision presets for its own
+- Each graph's **⋯** menu has Overview, Drive, Timing, Shooter, Turret and Vision presets for its own
   signal layers. Applying a preset replaces that graph’s selection. Click a
   graph's **+ Signal** button to browse expandable folders (for example,
   `Drive → motors → leftFront → power`) or search full channel paths.
@@ -108,12 +110,12 @@ reduced trail; the coordinate readout always uses the full pose series.
   it: the other signals dim, and its max and min in view are marked on the
   graph and listed under its name. Click either to jump there. Click the name
   again, double-click away from the lines, or press Escape to clear.
-- **+ State** adds state lanes below a graph: strings, booleans, integer
+- **+ State** in the **⋯** menu adds state lanes below a graph: strings, booleans, integer
   states, or individual gamepad buttons. Commands appears under the first
   graph by default. Each lane shares the graph's time axis, zoom, and cursor;
   click to seek and hover to inspect a state. Lane selections are saved.
-- Field shows active commands above the replay. Its **Commands** checkbox
-  toggles this display. Multiple active commands and suspended states are
+- Field shows active commands above the replay. **Commands** in
+  **View** toggles this display. Multiple active commands and suspended states are
   shown as recorded; this is only the command coverage available in the log.
 - **Turret** (shown when the log has turret channels) draws the turret on the
   robot and a solid ray from its axis (26 mm ahead of the robot's centre)
@@ -129,7 +131,7 @@ reduced trail; the coordinate readout always uses the full pose series.
   turret were when the image was taken (`Limelight/frameAgeMs` earlier): a
   labelled square where the Full 3D solve placed it, or a dotted ray along its
   `tx` without one. Tags off the camera ray mean the turret is off target.
-- **Start** under the field shows where the run's pose began. When the robot
+- **Start** in the field's **View** menu shows where the run's pose began. When the robot
   started somewhere other than where the op-mode assumed (Turret Test assumes
   the field's centre facing +X), type the real start X, Y and heading: the
   whole path, the turret and the tags move rigidly with it. Reset puts back

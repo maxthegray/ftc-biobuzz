@@ -42,7 +42,7 @@ export function fmtTime(time, digits = 2, start = state.run?.startSec ?? 0) {
 // Run names and dates from the log's filename: "BallFollowTeleOp-20280309-124145-…" reads as
 // "Ball Follow Tele Op" on Mar 9 at 12:41:45.
 export function runLabel(name) {
-  return name.replace(/-\d{8}-\d{6}.*\.wpilog$/, '').replace(/\.wpilog$/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+  return name.replace(/-\d{8}-\d{6}.*\.wpilog$/, '').replace(/\.wpilog$/, '').replace(/TeleOp(?=[A-Z]|$)/, '').replace(/([a-z])([A-Z])/g, '$1 $2') || name;
 }
 
 const stamp = log => log.name.match(/-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/);

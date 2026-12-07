@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg">
   <symbol id="play" viewBox="0 0 16 16"><path d="M4.5 3v10l8-5z"/></symbol>
   <symbol id="pause" viewBox="0 0 16 16"><path d="M4.5 3.5h1.5v9H4.5zM10 3.5h1.5v9H10z"/></symbol>
+  <symbol id="open" viewBox="0 0 16 16"><path d="M2 12.5v-9h4l1.5 2H14v7z"/></symbol>
+  <symbol id="more" viewBox="0 0 16 16"><path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2"/></symbol>
   <symbol id="refresh" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5L13 6M13 2.5V6H9.5"/></symbol>
   <symbol id="sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M12.6 3.4l-1 1M4.4 11.6l-1 1"/></symbol>
   <symbol id="moon" viewBox="0 0 16 16"><path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7z"/></symbol>

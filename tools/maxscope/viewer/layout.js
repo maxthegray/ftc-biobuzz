@@ -34,7 +34,7 @@ export function createLayout({seek, preparePlots, onTab}) {
   function saveLayout() {
     state.layout = {layers: state.charts.length ? state.charts.map(chart => [...chart.keys]) : state.layout?.layers,
       discrete: state.charts.length ? state.charts.map(chart => [...chart.discreteKeys]) : state.layout?.discrete,
-      fieldCommands: $('field-commands-toggle').checked, fieldTurret: $('field-turret-toggle').checked, fieldElements: $('field-elements-toggle').checked};
+      fieldCommands: $('field-commands-toggle').checked, fieldTurret: $('field-turret-toggle').checked, fieldElements: $('field-elements-toggle').checked, gamepads: $('gamepads-card').open};
     try { localStorage.setItem(layoutKey, JSON.stringify(state.layout)); } catch { /* Storage may be disabled. */ }
   }
 
@@ -58,6 +58,7 @@ export function createLayout({seek, preparePlots, onTab}) {
       $('field-commands-toggle').checked = saved?.fieldCommands !== false;
       $('field-turret-toggle').checked = saved?.fieldTurret !== false;
       $('field-elements-toggle').checked = saved?.fieldElements !== false;
+      $('gamepads-card').open = saved?.gamepads === true;
       if (Array.isArray(saved?.layers) && saved.layers.length) {
         state.layout = {layers: saved.layers.slice(0, 8).map(strings),
           discrete: Array.isArray(saved.discrete) ? saved.discrete.slice(0, 8).map(strings) : undefined};

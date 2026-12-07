@@ -49,12 +49,10 @@ function renderLibrary() {
     const button = node('button', 'run');
     button.classList.toggle('selected', log.id === state.run?.id);
     button.classList.toggle('short', log.short);
-    button.title = log.name;
-    const top = node('span', 'run-top');
-    top.append(node('strong', '', runLabel(log.name)));
-    if (state.newIds.has(log.id)) top.append(node('span', 'run-new', 'new'));
-    top.append(node('span', 'run-length', !log.scanned ? '…' : log.drivenSec !== null ? minutes(log.drivenSec) : 'init only'));
-    button.append(top, node('small', '', `${runClock(log)} · ${(log.bytes / 1048576).toFixed(1)} MiB`));
+    button.title = `${log.name} · ${(log.bytes / 1048576).toFixed(1)} MiB`;
+    button.append(node('span', 'run-clock', runClock(log).slice(0, 5)), node('strong', '', runLabel(log.name)));
+    if (state.newIds.has(log.id)) button.append(node('span', 'run-new', 'new'));
+    button.append(node('span', 'run-length', !log.scanned ? '…' : log.drivenSec !== null ? minutes(log.drivenSec) : 'init only'));
     button.onclick = () => openRun(log.id);
     row.append(button);
     if (log.id !== state.run?.id && state.run) {
@@ -144,7 +142,7 @@ async function openRun(id) {
     updateFieldView();
     $('field-turret-option').hidden = !run.playback['Turret/servoAngleDeg'].length && !run.playback['Turret/angleDeg']?.length;
     $('run-title').textContent = runLabel(run.name);
-    $('run-file').textContent = run.name;
+    $('run-title').title = run.name;
     $('run-status').textContent = run.report.truncated ? 'Partial log' : 'No readable samples';
     $('run-status').hidden = !run.report.truncated && !run.report.empty;
     $('run-status').classList.toggle('warning', run.report.truncated || run.report.empty);
@@ -497,6 +495,13 @@ $('scrub').oninput = () => { stop(); seek(Number($('scrub').value)); };
 $('event-filter').onchange = () => { renderEvents(); updateDetails(); };
 $('field-commands-toggle').onchange = () => { saveLayout(); if (state.run) updateDetails(); };
 $('field-turret-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
+$('gamepads-card').ontoggle = () => saveLayout();
+document.addEventListener('pointerdown', event => {
+  for (const menu of document.querySelectorAll('.menu[open]')) if (!menu.contains(event.target)) menu.open = false;
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') for (const menu of document.querySelectorAll('.menu[open]')) menu.open = false;
+});
 $('field-elements-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
 // The experimental 3D page lives in its own tab: it opens on this run and time, then follows
 // every seek through the 'maxscope' channel. Nothing else here knows it exists.
@@ -539,7 +544,7 @@ $('file').onchange = async event => {
   event.target.value = '';
 };
 document.addEventListener('keydown', event => {
-  if ($('channel-picker').open || ['INPUT', 'SELECT', 'BUTTON', 'TEXTAREA'].includes(event.target.tagName) || !state.run || $('workspace').hidden) return;
+  if ($('channel-picker').open || ['INPUT', 'SELECT', 'BUTTON', 'TEXTAREA', 'SUMMARY'].includes(event.target.tagName) || !state.run || $('workspace').hidden) return;
   if (event.code === 'Space') { event.preventDefault(); $('play').click(); }
   if (event.code === 'KeyF' && !event.metaKey && !event.ctrlKey) { event.preventDefault(); follow(); }
   if (event.code === 'BracketLeft' || event.code === 'BracketRight') { event.preventDefault(); stepProblem(event.code === 'BracketRight' ? 1 : -1); }
