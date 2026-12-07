@@ -84,18 +84,26 @@ class GoalLockTest {
     }
 
     @Test
-    fun itStaysOnItsCellWhileAnyOfItsTagsShow() {
-        val audience = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 20.0)
-        val far = Scene(yawDeg = 0.0, forward = 70.0, left = -15.0, up = 40.0)
-        lock.goal(listOf(audience.tag(38), audience.tag(39)), 0.0)
+    fun theHigherCellTakesOverAsSoonAsItShows() {
+        val lowered = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 23.0)
+        val raised = Scene(yawDeg = 0.0, forward = 70.0, left = -15.0, up = 38.0)
+        lock.goal(listOf(lowered.tag(38), lowered.tag(39)), 0.0)
         assertEquals(Cell.BLUE_AUDIENCE, lock.locked)
 
-        // The far CELL now shows higher in the image, but the audience CELL is still in view.
-        val g = lock.goal(listOf(audience.tag(41), far.tag(42), far.tag(43)), 0.0)!!
-        assertEquals(Cell.BLUE_AUDIENCE, lock.locked)
-        assertEquals(listOf(41), g.tagIds)
-
-        lock.goal(listOf(far.tag(42), far.tag(43)), 0.0)
+        val g = lock.goal(listOf(lowered.tag(38), lowered.tag(39), raised.tag(42)), 0.0)!!
         assertEquals(Cell.BLUE_FAR, lock.locked)
+        assertEquals(listOf(42), g.tagIds)
+        assertFalse("the lowered CELL's row must not be used for the raised one", g.centred)
+    }
+
+    @Test
+    fun theLowerCellCannotTakeTheAim() {
+        val lowered = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 23.0)
+        val raised = Scene(yawDeg = 0.0, forward = 70.0, left = -15.0, up = 38.0)
+        lock.goal(listOf(raised.tag(42), raised.tag(43)), 0.0)
+        val g = lock.goal(listOf(raised.tag(45), lowered.tag(38), lowered.tag(39), lowered.tag(40)), 0.0)!!
+        assertEquals(Cell.BLUE_FAR, lock.locked)
+        assertEquals(listOf(45), g.tagIds)
+        assertTrue(g.centred)
     }
 }

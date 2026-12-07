@@ -72,10 +72,10 @@ enum class Cell(val alliance: Alliance, val far: Boolean, val ids: IntRange) {
 /**
  * Where the turret aims. Each alliance has one HIVE with two CELLs; the HIVE
  * pivots so one CELL faces up, and that raised CELL is the goal. Each CELL has
- * four AprilTags in a row on its bottom face, which face away while it is lowered.
+ * four AprilTags in a row on its bottom face. The camera can see a lowered CELL's tags too.
  *
- *  - [goal]: our tags in view mean their CELL is raised. If both of our CELLs
- *    show, the higher one (larger `ty`) is raised. Only shoot at a goal.
+ *  - [goal]: our CELL in view. If both show, the higher one (larger `ty`) is
+ *    raised; one alone is taken as raised, even if it isn't. Only shoot at a goal.
  *  - [pivotBearingRad]: no goal in view: aim at our HIVE's pivot from the
  *    odometry pose. Both CELLs are within ~16 in. of it, so whichever is
  *    raised comes into view.
@@ -246,9 +246,8 @@ internal data class CellFit(val sighting: GoalSighting, val along: CameraPoint?)
 
 /**
  * Aims at one CELL's opening as its tags come and go, from any angle.
- *  - Locks onto a CELL (the higher of ours, as [GoalAim.goal] picks) and keeps
- *    it while any of its tags are in view, so the other CELL at the edge of
- *    the image can't steal the aim.
+ *  - Aims at the higher of our CELLs in view, picked again every frame: a
+ *    lowered CELL seen first loses the aim as soon as the raised one shows.
  *  - While two or more of its tags fit the row, it remembers the row's
  *    direction in the field's frame: turned by the camera's yaw (turret angle
  *    plus robot heading) when the image was taken. With one tag it turns that
@@ -281,13 +280,12 @@ class GoalLock(private val alliance: Alliance, private val clock: Clock = Clock.
             cell = null
             return null
         }
-        val fits = visible.mapValues { (_, seen) -> GoalAim.cellFit(seen) }
-        val current = cell?.takeIf { it in visible } ?: fits.maxBy { it.value.sighting.tyDeg }.key
+        val current = visible.maxBy { (_, seen) -> seen.map { it.tyDeg }.average() }.key
         if (current != cell) {
             cell = current
             rowInField = null
         }
-        val fit = fits.getValue(current)
+        val fit = GoalAim.cellFit(visible.getValue(current))
         val now = clock.nanos()
         if (fit.along != null) {
             if (cameraYawDeg.isFinite()) {

@@ -162,8 +162,8 @@ Download the pipeline file from the web interface after tuning and commit it.
    "higher CELL wins" rule depends on it; if it shrinks, flip the comparison
    in `GoalAim.goal`.
 2. **Lowered tags.** With a HIVE tipped, look at the lowered CELL from around
-   the field. If its tags ever appear, check that the goal line still names the
-   raised CELL whenever both are in view.
+   the field. Its tags do appear (logs, December 2026): check that the goal
+   line names the raised CELL whenever both are in view.
 3. **CELL middle.** With Full 3D on, Vision Test's goal line says `centred`
    and a range. Cover tags at one end of the row with a hand: the goal's tx
    should barely move (well under a degree). If it never says `centred`,

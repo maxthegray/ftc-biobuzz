@@ -399,10 +399,11 @@ The Limelight 3A rides on the turret. `subsystems/LimelightSubsystem.kt` is
 the device adapter: freshness and every AprilTag's `tx`/`ty`. `vision/GoalAim.kt`
 decides where to aim:
 
-- **Our tags in view** (RED 30–37, BLUE 38–45): their CELL is raised (a
-  lowered CELL's tags face away). `GoalLock` (one per op-mode, per alliance)
-  picks the higher CELL (larger `ty`) if both show, then **stays locked** on
-  it while any of its tags are visible.
+- **Our tags in view** (RED 30–37, BLUE 38–45): `GoalLock` (one per op-mode,
+  per alliance) aims at the higher CELL (larger `ty`), picked again **every
+  frame**. The camera does see lowered CELLs (logs, December 2026), so a lock
+  must never be kept on one once the raised CELL shows. A lowered CELL alone
+  in view is still aimed at: there is no height cutoff, on purpose.
 - **Aim at the centre of the CELL's opening.** A CELL's four tags sit in a
   row at known offsets (−6.5, −2.75, 2.75, 6.5 in, in ID order). With the
   pipeline's Full 3D on and two or more of its tags visible, `GoalAim` fits

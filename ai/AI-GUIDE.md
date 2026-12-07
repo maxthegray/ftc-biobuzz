@@ -387,9 +387,8 @@ implements the fault policy in lifecycle rule 5.
   Never write Xbox names (A/B/X/Y, Back/Start). Never bind Create or Options,
   alone or in a chord; Options+Cross/Circle are the Driver Station's re-bind chords.
 - **Vision aims at the raised CELL's opening.** Our alliance's tag IDs only;
-  a visible CELL is the raised one (lowered tags face away). `GoalLock` locks
-  onto one CELL (the higher if both show) and keeps it while any of its tags
-  are visible. With two or more of its tags located in 3D (Full 3D), the aim
+  lowered CELLs can be seen too, so `GoalLock` picks the higher CELL in view
+  every frame (one alone is aimed at, raised or not). With two or more of its tags located in 3D (Full 3D), the aim
   point is the centre of the CELL's opening (the SDK cluster's origin, 9 in
   above the tag row), from the tags' **positions**; the
   lock remembers the row's direction in the field's frame (turned by turret
