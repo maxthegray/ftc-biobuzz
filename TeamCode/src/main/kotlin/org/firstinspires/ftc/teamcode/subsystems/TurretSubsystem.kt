@@ -63,6 +63,8 @@ class TurretSubsystem(
     private var modelDeg = 0.0
     private var stillRawDeg = Double.NaN
     private var stillSinceNs = 0L
+    private var steadyTargetDeg = Double.NaN
+    private var steadySinceNs = 0L
     private var modelWhenEncoderMovedDeg = 0.0
     private var lastWriteNs: Long? = null
     private var writtenSoloServo = Int.MIN_VALUE // the first write enables every servo, even one a test left limp
@@ -177,7 +179,9 @@ class TurretSubsystem(
      * times per turret turn, so one reading fits every 122.7° of turret: the
      * measured angle follows on from the last one, and whenever the turret has
      * held still for [STILL_NS] it takes the fit nearest [targetDeg] (the servos
-     * hold within a few degrees of it), so it is right after power-up too.
+     * hold within about 12° of it), so it is right after power-up too. The
+     * target must not have jumped in that time: the servos start up to about
+     * 0.2 s late, and until then the turret is still at the old target.
      */
     override fun periodic() {
         val encoder = encoder ?: return
@@ -200,10 +204,16 @@ class TurretSubsystem(
             return
         }
 
+        if (steadyTargetDeg.isNaN() || abs(targetDeg - steadyTargetDeg) > TARGET_JUMP_DEG) {
+            steadyTargetDeg = targetDeg
+            steadySinceNs = now
+        }
+        val settled = stillNs >= STILL_NS && now - steadySinceNs >= STILL_NS
+
         val sign = if (TurretConfig.encoderReversed) -1.0 else 1.0
         val inWindow = wrap180(sign * (raw - TurretConfig.encoderForwardDeg)) / ratio
         val window = 360.0 / ratio
-        val near = if (stillNs >= STILL_NS || measuredDeg.isNaN()) targetDeg else measuredDeg
+        val near = if (settled || measuredDeg.isNaN()) targetDeg else measuredDeg
         measuredDeg = inWindow + ((near - inWindow) / window).roundToInt() * window
     }
 
@@ -514,6 +524,9 @@ class TurretSubsystem(
         /** The turret counts as still once it has stayed within [STILL_DEG] for [STILL_NS]. */
         const val STILL_DEG = 0.5
         const val STILL_NS = 250_000_000L
+
+        /** A target that moved more than this, degrees, has jumped. Well under half of one encoder turn (61° of turret). */
+        const val TARGET_JUMP_DEG = 15.0
 
         /** The trim ignores errors bigger than this, degrees: the turret is still on its way. */
         const val TRIM_WINDOW_DEG = 15.0

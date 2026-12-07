@@ -300,7 +300,8 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   the voltage into `measuredDeg` with `encoderForwardDeg` / `encoderReversed`
   (Turret Test). One reading fits every 122.7° of turret, so the angle
   follows on from the last one, and once the turret has held still 250 ms it
-  takes the fit nearest `targetDeg` (no homing; right after power-up too).
+  takes the fit nearest `targetDeg` (no homing; right after power-up too),
+  unless the target moved over 15° in that time: the turret hasn't started yet.
   `writeHardware()` adds `trimDeg` to the servo command: while still and
   within 15° of the target it grows by `trimGainPerS` × error per second, up
   to `maxTrimDeg`, so servo calibration and backlash can't leave it off. It

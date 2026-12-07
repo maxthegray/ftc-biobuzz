@@ -145,6 +145,21 @@ class TurretEncoderTest {
     }
 
     @Test
+    fun aBigStepFromStillNeverReadsAWholeEncoderTurnOff() {
+        Scheduler.schedule(turret.aim { 0.0 })
+        repeat(30) { tick(10.0) }
+        for (target in listOf(71.5, 0.0, 90.0, -90.0, 180.0, -180.0)) {
+            // The turret starts 120 ms after the step, turns at 300°/s and then holds still for 300 ms.
+            Scheduler.schedule(turret.aim { target })
+            repeat(12 + (abs(target - physicalDeg) / 3.0).toInt() + 30) { loop ->
+                if (loop >= 12) physicalDeg += (target - physicalDeg).coerceIn(-3.0, 3.0)
+                tick(10.0)
+                assertEquals("to $target, loop $loop", physicalDeg, turret.measuredDeg, 1e-6)
+            }
+        }
+    }
+
+    @Test
     fun aWorkingEncoderNeverFaults() {
         follow = true
         Scheduler.schedule(turret.aim { 0.0 })
