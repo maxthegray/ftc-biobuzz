@@ -14,7 +14,7 @@ import org.firstinspires.ftc.teamcode.core.GamepadEx
 import org.firstinspires.ftc.teamcode.core.LoopPhase
 import org.firstinspires.ftc.teamcode.core.Robot
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
-import org.firstinspires.ftc.teamcode.subsystems.DriveTelemetrySource
+import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
 
 /**
  * One WPILOG file per op-mode run, for MaxScope and AdvantageScope.
@@ -47,7 +47,7 @@ class FlightRecorder private constructor(
 
     // Resolved once and reused: record() runs every tick, so no per-tick
     // subsystem filtering or array allocation.
-    private var driveSource: DriveTelemetrySource? = null
+    private var driveSource: MecanumDriveSubsystem? = null
     private var driveResolved = false
     private val poseValues = DoubleArray(3)
     private val velocityValues = DoubleArray(3)
@@ -156,12 +156,7 @@ class FlightRecorder private constructor(
             sampleTimestampUs = ts
             if (!driveResolved) {
                 driveResolved = true
-                for (subsystem in robot.subsystems()) {
-                    if (subsystem is DriveTelemetrySource) {
-                        driveSource = subsystem
-                        break
-                    }
-                }
+                driveSource = robot.subsystems().firstNotNullOfOrNull { it as? MecanumDriveSubsystem }
             }
             val drive = driveSource
             if (drive != null) {

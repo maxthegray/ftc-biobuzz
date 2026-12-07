@@ -11,7 +11,7 @@ import com.qualcomm.robotcore.hardware.Servo
 import com.qualcomm.robotcore.util.RobotLog
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.logging.TelemetryBag
-import org.firstinspires.ftc.teamcode.subsystems.DriveTelemetrySource
+import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
 
 /**
  * Base for every op-mode in this codebase. A concrete op-mode fills in:
@@ -68,7 +68,7 @@ abstract class OpModeBase : LinearOpMode() {
 
     private var cachedVoltage = Double.NaN
     private val fieldView = FieldView()
-    private var fieldViewDrive: DriveTelemetrySource? = null
+    private var fieldViewDrive: MecanumDriveSubsystem? = null
     private var telemetryFailures = 0
 
     /** The phase breakdown is in the flight log; `tools/logs/analyze_wpilog.py` reports it. */
@@ -146,7 +146,7 @@ abstract class OpModeBase : LinearOpMode() {
             Preflight.check(hardwareMap, requiredDevices)
             configure()
             robot.init()
-            fieldViewDrive = robot.subsystems().firstOrNull { it is DriveTelemetrySource } as? DriveTelemetrySource
+            fieldViewDrive = robot.subsystems().firstNotNullOfOrNull { it as? MecanumDriveSubsystem }
 
             telemetry.addLine("Init complete — ${robot.subsystems().size} subsystems")
             telemetry.update()

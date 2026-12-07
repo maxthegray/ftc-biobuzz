@@ -1,14 +1,9 @@
 package org.firstinspires.ftc.teamcode.core.logging
 
 import com.pedropathing.math.Pose
-import com.pedropathing.math.Vector2D
-import com.pedropathing.math.Velocity
-import com.qualcomm.robotcore.hardware.HardwareMap
 import java.io.File
 import org.firstinspires.ftc.teamcode.core.Robot
-import org.firstinspires.ftc.teamcode.core.SubsystemBase
-import org.firstinspires.ftc.teamcode.core.sim.FakeClock
-import org.firstinspires.ftc.teamcode.subsystems.DriveTelemetrySource
+import org.firstinspires.ftc.teamcode.subsystems.PedroDriveFixture
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Test
@@ -22,21 +17,12 @@ import org.junit.Test
  */
 class FlightRecorderFieldPoseTest {
 
-    private class FakeDrive(override var pose: Pose) : SubsystemBase("Drive"), DriveTelemetrySource {
-        override val velocity: Velocity = Velocity.zero()
-        override val driveModeName: String = "TELEOP"
-        override val isPathing: Boolean = false
-        override val followTranslationalErrorInches: Double = Double.NaN
-        override val followHeadingErrorRad: Double = Double.NaN
-        override fun currentPathPoints(samples: Int): List<Vector2D> = emptyList()
-    }
-
     @Test
     fun fieldRobotChannelIsAStructTrackingTheDrivePose() = withLogDir { logDir ->
-        val clock = FakeClock()
-        val robot = Robot(HardwareMap(null, null), clock)
-        val drive = FakeDrive(Pose(8.0, 56.0, 0.0))
-        robot.register(drive)
+        val hardware = PedroDriveFixture()
+        val robot = Robot(hardware.hardwareMap, hardware.clock)
+        hardware.localizer.measuredPose = Pose(8.0, 56.0, 0.0)
+        robot.register(hardware.drive)
         robot.enableFlightRecorder(
             "FieldPoseTest",
             driver = { null },
@@ -47,8 +33,8 @@ class FlightRecorderFieldPoseTest {
 
         robot.start()
         robot.loop()
-        clock.advanceMs(20.0)
-        drive.pose = Pose(WpiStruct.FIELD_CENTRE_INCHES, WpiStruct.FIELD_CENTRE_INCHES, Math.PI / 2)
+        hardware.clock.advanceMs(20.0)
+        hardware.localizer.measuredPose = Pose(WpiStruct.FIELD_CENTRE_INCHES, WpiStruct.FIELD_CENTRE_INCHES, Math.PI / 2)
         robot.loop()
         robot.stop()
 
@@ -83,9 +69,9 @@ class FlightRecorderFieldPoseTest {
 
     @Test
     fun everyStructPayloadIsExactlyOnePose() = withLogDir { logDir ->
-        val clock = FakeClock()
-        val robot = Robot(HardwareMap(null, null), clock)
-        robot.register(FakeDrive(Pose(24.0, 24.0, 0.0)))
+        val hardware = PedroDriveFixture()
+        val robot = Robot(hardware.hardwareMap, hardware.clock)
+        robot.register(hardware.drive)
         robot.enableFlightRecorder(
             "FieldPoseSizeTest",
             driver = { null },
@@ -97,7 +83,7 @@ class FlightRecorderFieldPoseTest {
         robot.start()
         repeat(5) {
             robot.loop()
-            clock.advanceMs(20.0)
+            hardware.clock.advanceMs(20.0)
         }
         robot.stop()
 

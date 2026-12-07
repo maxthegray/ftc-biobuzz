@@ -46,7 +46,7 @@ import org.firstinspires.ftc.teamcode.pedro.VoltageCompensatedMecanum
 class MecanumDriveSubsystem(
     val follower: Follower,
     private val clock: Clock = Clock.SYSTEM,
-) : SubsystemBase("Drive"), DriveTelemetrySource {
+) : SubsystemBase("Drive") {
 
     data class TeleopInput(
         val forward: Double,
@@ -246,8 +246,11 @@ class MecanumDriveSubsystem(
         check(!odometryFallback) { "$action refused: localizer fault, robot-centric sticks only" }
     }
 
-    override val pose: Pose get() = follower.pose()
-    override val velocity: Velocity get() = follower.velocity()
+    /** Field pose: inches, radians, CCW-positive heading, Pedro field frame. */
+    val pose: Pose get() = follower.pose()
+
+    /** Field-frame velocity: inches/second and radians/second. */
+    val velocity: Velocity get() = follower.velocity()
 
     /** [velocity] (field frame, inches/s and radians/s), or null in [odometryFallback], where it stays frozen at the last reading. */
     val liveVelocity: Velocity? get() = velocity.takeUnless { odometryFallback }
@@ -275,9 +278,10 @@ class MecanumDriveSubsystem(
      */
     fun pathProgress(): Double = latchedPathProgress
 
-    // ------------------------------------------------- DriveTelemetrySource
+    // ------------------------ read by the flight recorder and the field view
 
-    override val driveModeName: String
+    /** "IDLE", "TELEOP", "FOLLOWING", "HOLDING" or "ROBOT_CENTRIC_FALLBACK". */
+    val driveModeName: String
         get() = when {
             odometryFallback -> "ROBOT_CENTRIC_FALLBACK"
             else -> when (follower.mode()) {
@@ -288,16 +292,20 @@ class MecanumDriveSubsystem(
             }
         }
 
-    override val isPathing: Boolean
+    /** True while following a path or holding a pose (follow errors are live). */
+    val isPathing: Boolean
         get() = !odometryFallback && (follower.following() || follower.holding())
 
-    override val followTranslationalErrorInches: Double
+    /** Distance from the closest path point (or hold target) in inches; NaN when unavailable. */
+    val followTranslationalErrorInches: Double
         get() = if (!isPathing) Double.NaN else (follower.algorithm() as? Foresight)?.translationalError() ?: Double.NaN
 
-    override val followHeadingErrorRad: Double
+    /** Signed heading error in radians; NaN when unavailable. */
+    val followHeadingErrorRad: Double
         get() = if (!isPathing) Double.NaN else (follower.algorithm() as? Foresight)?.headingError() ?: Double.NaN
 
-    override fun currentPathPoints(samples: Int): List<Vector2D> {
+    /** Points along the path being followed, for drawing; empty when not following. */
+    fun currentPathPoints(samples: Int): List<Vector2D> {
         if (!follower.following()) return emptyList()
         return try {
             val curve = follower.currentPath()?.curve ?: return emptyList()
@@ -445,34 +453,6 @@ class MecanumDriveSubsystem(
 
 /** Applies a signed power curve: preserves sign, scales magnitude by x^exponent. */
 internal fun Double.curve(exponent: Double): Double = Math.copySign(Math.pow(Math.abs(this), exponent), this)
-
-/**
- * The drive state the flight recorder and the Panels field view consume, so
- * observability code and its tests don't need a real follower. Members must
- * be cheap and exception-free: they run on the hot loop.
- */
-interface DriveTelemetrySource {
-    /** Field pose: inches, radians, CCW-positive heading, Pedro field frame. */
-    val pose: Pose
-
-    /** Field-frame velocity: inches/second and radians/second. */
-    val velocity: Velocity
-
-    /** "IDLE", "TELEOP", "FOLLOWING", "HOLDING" or "ROBOT_CENTRIC_FALLBACK". */
-    val driveModeName: String
-
-    /** True while following a path or holding a pose (follow errors are live). */
-    val isPathing: Boolean
-
-    /** Distance from the closest path point (or hold target) in inches; NaN when unavailable. */
-    val followTranslationalErrorInches: Double
-
-    /** Signed heading error in radians; NaN when unavailable. */
-    val followHeadingErrorRad: Double
-
-    /** Points along the path being followed, for drawing; empty when not following. */
-    fun currentPathPoints(samples: Int): List<Vector2D>
-}
 
 /**
  * Drive tuning, live-editable in Panels. Panels edits last until the app

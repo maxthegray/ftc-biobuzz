@@ -8,15 +8,14 @@ import com.pedropathing.math.Vector2D
 import com.qualcomm.robotcore.util.RobotLog
 import kotlin.math.cos
 import kotlin.math.sin
-import org.firstinspires.ftc.teamcode.subsystems.DriveTelemetrySource
+import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
 
 /**
  * Live field view on the Panels dashboard for *real* op-modes (the upstream
  * Pedro `Tuning` op-mode draws its own): robot pose + heading every redraw,
  * plus the active path while the drive is following. This is the primary
  * "where does the robot think it is" debugging surface during auton
- * development and matches. Consumes [DriveTelemetrySource], so it never
- * touches Pedro types directly.
+ * development and matches.
  *
  * Redraws are throttled to 10 Hz — pushing the field websocket
  * at loop rate is pure overhead. Drawing must never stop the robot: any
@@ -32,7 +31,7 @@ internal class FieldView {
     private val robotStyle = Style("", "#3F51B5", 0.75)
     private val pathStyle = Style("", "#4CAF50", 0.75)
 
-    fun draw(drive: DriveTelemetrySource?) {
+    fun draw(drive: MecanumDriveSubsystem?) {
         if (drive == null || failures >= MAX_FAILURES) return
         val now = System.nanoTime()
         if (lastDrawNs != Long.MIN_VALUE && now - lastDrawNs < REDRAW_INTERVAL_NS) return
