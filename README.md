@@ -119,7 +119,7 @@ operator.trigger { operator.r2 > 0.5 }.whileTrue(…)
 `TeleOpBase` already binds Triangle (reset heading: face away from your
 alliance wall first), Circle (field-centric toggle) and stick driving.
 Teleop starts at the pose auto ended at, or assumes the park pose and says so
-in Health. Controllers buzz at 1:00 and 0:20 left.
+in Health.
 
 ## Write an autonomous
 

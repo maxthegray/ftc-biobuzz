@@ -103,13 +103,7 @@ object RobotConfig {
         val TRAVEL_DEG: ClosedFloatingPointRange<Double> = -270.0..270.0
     }
 
-    /** BIOBUZZ period lengths and milestones measured from teleop start. MaxScope reads all four from this file. */
     object Match {
-        const val AUTO_NANOS = 30_000_000_000L
-        const val DRIVER_NANOS = 120_000_000_000L
-        const val FLOWER_UNLOCK_NANOS = 60_000_000_000L
-        const val FINAL_TWENTY_NANOS = 100_000_000_000L
-
         /**
          * Where every auto parks (LOADING ZONE), RED coordinates. Teleop
          * assumes `alliance.mirror(PARK_RED)` when auto hands over no pose.
