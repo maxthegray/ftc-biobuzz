@@ -276,8 +276,9 @@ The Diagnostics OpMode **Shot Calibration** drives normally on gamepad1, tracks 
 goal with the turret, and lets the operator (gamepad2) fire test shots. Start
 with the HIVE in view so `distance` reads. Operator controls: **dpad up/down**
 flywheel RPM +/-100, **R1/L1** +/-10; **dpad right/left** hood +/-0.005;
-**Cross** shoots; **Triangle** stops the shot; **Circle** logs `SHOT MADE`,
-**Square** `SHOT MISSED`.
+**Cross** shoots a burst of up to 4 balls; **Triangle** stops it; then
+**Circle** (made) or **Square** (missed) once per ball, in the order they
+fired. Presses before the first Cross or after the fourth ball are ignored.
 
 Cross opens the blocker and spins the flywheel up from rest. Once `atSpeed`,
 the feeder (at a velocity) and intake run for `feedMs`, without pausing
@@ -291,11 +292,11 @@ Every loop of a shot is logged. Plot `Shooter/rpm`, `Shooter/targetRpm`,
 each `SHOT FIRED`. The blocker position is the command, not a measurement.
 
 1. Pick 4-5 distances across the range you will shoot from.
-2. At each, try several RPM / hood pairs. Press Cross, then mark the result
-   with Circle or Square. Mark every shot.
-3. `make pull-logs`, then read the events: each `SHOT FIRED distance=<in>
+2. At each, try several RPM / hood pairs. Press Cross, then mark each ball
+   in order with Circle or Square. Mark a burst before the next Cross.
+3. `make pull-logs`, then read the events: each `SHOT FIRED burst=<n> distance=<in>
    rpm=<target> hood=<pos> feedTps=<t> openMs=<ms> feedMs=<ms> onTarget=<b>`
-   followed by `SHOT MADE` / `SHOT MISSED` gives a `(distance, rpm, hood, made)` row.
+   followed by a `SHOT MADE burst=<n> ball=<1-4>` or `SHOT MISSED …` per ball.
 4. Per distance, take the made shots that were `onTarget`. Fit
    RPM and hood against distance over the best ones and put the two functions
    in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`), with the distance

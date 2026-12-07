@@ -197,11 +197,12 @@ Square stops. Copy the values into `TurretConfig`.
 ### Shot functions (Shot Calibration)
 
 Operator: dpad up/down RPM ±100, R1/L1 ±10, dpad right/left hood ±0.005,
-Cross shoots, Triangle stops the shot, Circle = made, Square = missed. Cross
+Cross shoots a burst of up to 4, Triangle stops it. Then press Circle (made)
+or Square (missed) once per ball, in the order they fired. Cross
 opens the blocker, spins up the flywheel, then runs the feeder. How long the
 blocker stays open, how long the feeder runs and its speed are in Panels
 (`ShotCalibrationConfig`). Every loop of a shot is logged.
-At 4–5 distances, try RPM/hood pairs, mark every shot, then `make pull-logs`
+At 4–5 distances, try RPM/hood pairs, mark every ball, then `make pull-logs`
 and read the `SHOT FIRED … / SHOT MADE` events. Fit RPM and
 hood against distance over the best made shots and put the two functions in
 `shotRpm` and `shotHood` (`ShooterSubsystem.kt`).

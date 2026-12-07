@@ -32,11 +32,13 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * the turret tracks the goal in view. Operator (gamepad2):
  *  - **Dpad up / down**: flywheel RPM +/- 100. **R1 / L1**: +/- 10.
  *  - **Dpad right / left**: hood +/- 0.005.
- *  - **Cross**: one shot, [calibrationShot], with the times and feeder speed in [ShotCalibrationConfig].
- *  - **Triangle**: stop the shot.
- *  - **Circle**: log `SHOT MADE`. **Square**: log `SHOT MISSED`.
- * Every loop of a shot is logged: `Shooter/rpm`, `Transfer/velocityTps`,
- * `Transfer/blockerPosition` (commanded) and the rest. Each shot starts at a
+ *  - **Cross**: one burst, [calibrationShot], with the times and feeder speed in [ShotCalibrationConfig].
+ *  - **Triangle**: stop the burst.
+ *  - **Circle** / **Square**: the next ball was made / missed. Press once per
+ *    ball in the order they fired; logs `SHOT MADE` / `SHOT MISSED` with the
+ *    burst and ball number.
+ * Every loop of a burst is logged: `Shooter/rpm`, `Transfer/velocityTps`,
+ * `Transfer/blockerPosition` (commanded) and the rest. Each burst starts at a
  * `SHOT FIRED` event with its settings.
  */
 @TeleOp(name = "Shot Calibration", group = "Diagnostics")
@@ -51,9 +53,10 @@ class ShotCalibrationTeleOp : TeleOpBase() {
 
     private var testRpm = ShooterConfig.defaultRpm
     private var testHood = ShooterConfig.defaultHood
-    private var fired = 0
-    private var made = 0
-    private var missed = 0
+    private var burst = 0
+
+    /** This burst's marked balls in order: O made, X missed. */
+    private var results = ""
 
     override val diagnosticStartPose: Pose get() = Pose.zero()
 
@@ -83,8 +86,8 @@ class ShotCalibrationTeleOp : TeleOpBase() {
 
         shot = calibrationShot(robot.clock, shooter, transfer, intake) { Shot(testRpm, testHood) }
         operator.button(Button.CROSS).onTrue(instant { recordFired() }).onTrue(shot)
-        operator.button(Button.CIRCLE).onTrue(instant { made++; robot.recordEvent("SHOT MADE") })
-        operator.button(Button.SQUARE).onTrue(instant { missed++; robot.recordEvent("SHOT MISSED") })
+        operator.button(Button.CIRCLE).onTrue(instant { mark(made = true) })
+        operator.button(Button.SQUARE).onTrue(instant { mark(made = false) })
     }
 
     override fun onLoop() {
@@ -104,9 +107,8 @@ class ShotCalibrationTeleOp : TeleOpBase() {
             put("feeder target tps", transfer.targetTps)
             put("feeder actual tps", transfer.velocityTps)
             put("blocker open", transfer.blockerOpen)
-            put("fired", fired)
-            put("made", made)
-            put("missed", missed)
+            put("burst", burst)
+            put("results (O made, X missed)", results)
         }
     }
 
@@ -115,11 +117,13 @@ class ShotCalibrationTeleOp : TeleOpBase() {
     }
 
     private fun recordFired() {
-        fired++
+        burst++
+        results = ""
         robot.recordEvent(
             String.format(
                 Locale.US,
-                "SHOT FIRED distance=%.1f rpm=%.0f hood=%.3f feedTps=%.0f openMs=%.0f feedMs=%.0f onTarget=%b",
+                "SHOT FIRED burst=%d distance=%.1f rpm=%.0f hood=%.3f feedTps=%.0f openMs=%.0f feedMs=%.0f onTarget=%b",
+                burst,
                 turret.goalDistanceIn,
                 testRpm,
                 testHood,
@@ -131,7 +135,14 @@ class ShotCalibrationTeleOp : TeleOpBase() {
         )
     }
 
+    private fun mark(made: Boolean) {
+        if (burst == 0 || results.length == BALLS_PER_BURST) return
+        results += if (made) "O" else "X"
+        robot.recordEvent("SHOT ${if (made) "MADE" else "MISSED"} burst=$burst ball=${results.length}")
+    }
+
     private companion object {
+        const val BALLS_PER_BURST = 4
         const val HOOD_STEP = 0.005
     }
 }
