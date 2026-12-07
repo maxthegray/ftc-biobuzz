@@ -30,23 +30,21 @@ build: ## Compile + type-check, no install
 
 test: ## Run all host tests (TeamCode, log tools, MaxScope)
 	$(GRADLE) :TeamCode:testDebugUnitTest
-	python3 -m unittest tools/logs/test_analyze_wpilog.py tools/maxscope/test_log_viewer.py
+	python3 -m unittest tools/logs/test_analyze_wpilog.py tools/maxscope/test_log_viewer.py \
+		tools/maxscope/test_traction.py tools/maxscope/test_battery.py
 	@if command -v node >/dev/null 2>&1; then node --test tools/maxscope/viewer/core.test.mjs; \
 	else echo "node not found; skipping MaxScope JS tests"; fi
 
 ## --- Deploy --------------------------------------------------------------
 
 deploy: ## Deploy, picking full install or hot reload from what changed
-	@tools/deploy/deploy.sh $(GRADLE) $(HUB_IP) $(HUB_PORT)
+	@tools/deploy/deploy.sh auto $(GRADLE) $(HUB_IP) $(HUB_PORT)
 
 install: ## Force a full APK install
-	@$(HUB)
-	$(GRADLE) :TeamCode:installDebug
-	@git rev-parse HEAD > .last-deploy-sha
+	@tools/deploy/deploy.sh full $(GRADLE) $(HUB_IP) $(HUB_PORT)
 
 hot: ## Force a Sloth hot reload (~1s, teamcode only)
-	@$(HUB)
-	$(GRADLE) deploySloth
+	@tools/deploy/deploy.sh hot $(GRADLE) $(HUB_IP) $(HUB_PORT)
 
 ## --- Robot ---------------------------------------------------------------
 

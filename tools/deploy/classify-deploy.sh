@@ -27,33 +27,27 @@ MARKER=".last-deploy-sha"
 TEAMCODE_PREFIX="TeamCode/src/main/kotlin/org/firstinspires/ftc/teamcode/"
 TEAMCODE_PREFIX_JAVA="TeamCode/src/main/java/org/firstinspires/ftc/teamcode/"
 
-# --- collect the candidate changed-file set ------------------------------
-# tracked working-tree changes + untracked files + anything committed since
-# the recorded marker. Deduped.
-collect() {
-  git diff --name-only HEAD
-  git ls-files --others --exclude-standard
-  if [[ -f "$MARKER" ]]; then
-    local sha
-    sha="$(cat "$MARKER")"
-    if git cat-file -e "${sha}^{commit}" 2>/dev/null; then
-      git diff --name-only "$sha" HEAD
-    fi
-  fi
-}
+# --- collect the changed files --------------------------------------------
+# The marker is the tree that was deployed (snapshot.sh), uncommitted edits
+# included, so undoing a deployed edit counts as a change too.
+deployed=""
+if [[ -f "$MARKER" ]]; then
+  deployed="$(git rev-parse --verify --quiet "$(cat "$MARKER")^{tree}" || true)"
+fi
 
 files=()
-while IFS= read -r line; do
-  [[ -n "$line" ]] && files+=("$line")
-done < <(collect | sort -u)
+if [[ -n "$deployed" ]]; then
+  current="$(bash tools/deploy/snapshot.sh)"
+  while IFS= read -r line; do
+    [[ -n "$line" ]] && files+=("$line")
+  done < <(git diff --name-only --no-renames "$deployed" "$current")
+fi
 
-# No marker yet -> first deploy against this checkout. ai/AI-GUIDE.md: the first
-# deploy of a session is a full install. Honour that regardless of diff.
-if [[ ! -f "$MARKER" ]]; then
+# No usable marker -> first deploy from this checkout, or git has since cleaned
+# the recorded tree up. ai/AI-GUIDE.md: the first deploy is a full install.
+if [[ -z "$deployed" ]]; then
   echo "RECOMMENDATION: FULL"
-  echo "REASON: no deploy marker yet (treated as first deploy of the session) — full install."
-  echo "FILES:"
-  if [[ ${#files[@]} -eq 0 ]]; then echo "  (working tree clean)"; else printf '  %s\n' "${files[@]}"; fi
+  echo "REASON: no record of the last deploy — full install."
   exit 0
 fi
 

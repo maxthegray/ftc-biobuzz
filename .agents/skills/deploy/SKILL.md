@@ -34,9 +34,10 @@ running old code. Always classify before deploying.
    It runs `tools/deploy/classify-deploy.sh`, prints its
    `RECOMMENDATION: HOT|FULL`, `REASON` and deciding files, refuses to run
    if it can't reach a hub, deploys, and on success writes
-   `.last-deploy-sha` so the next run diffs from here. `make install` also
-   writes the marker; `make hot` does not, so a forced hot reload never hides
-   a pending full install.
+   `.last-deploy-sha`: the files as deployed, uncommitted edits included, so
+   the next run diffs from here and an undone edit counts as a change.
+   `make install` and `make hot` write it too. A forced hot reload that skips
+   a pending full install deletes it, so the next `make deploy` is a full one.
 
 2. **If it reports no Control Hub,** it already tried USB, the hub's Wi-Fi
    (`192.168.43.1:5555`) and an adb restart. Tell the user to plug in USB or
