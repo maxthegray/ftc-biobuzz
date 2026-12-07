@@ -28,9 +28,12 @@ Alongside arbitrary channels users select, built-in lookups depend on:
   `hubs/control/volts`; `pose`, `velocity`, `driveMode`, `battery`,
   `gamepad1/axes`, `gamepad1/buttons`, `gamepad2/axes`, `gamepad2/buttons`.
 - `follow/translationalErrorIn`, `follow/headingErrorRad`, `loop/totalNanos`,
-  `loop/windowMaxTotalNanos`, `loop/<phase>Nanos`, `loop/windowMax/<phase>Nanos`;
+  `loop/windowMaxTotalNanos`, `loop/windowMax/<phase>Nanos`;
   `events`, `commands/events`, `commands/active`, `commands/lost`.
-- Older logs: `commands/running`, `Hive/RED/state`, `Hive/BLUE/state`.
+- `Shooter/rpm`, `Shooter/targetRpm`, `Transfer/targetTps`, `Transfer/velocityTps`, `Transfer/blockerOpen`,
+  and the exact `SHOT FIRED burst=N key=value …` and `SHOT MADE|MISSED burst=N ball=K`
+  events: MaxScope's Shots table and Shooter preset.
+- Older logs: `loop/<phase>Nanos`, `commands/running`, `Hive/RED/state`, `Hive/BLUE/state`.
   `MaxScope/traction/*` and `MaxScope/battery/*` are
   derived by tools, rather than emitted by the robot.
 
@@ -57,7 +60,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `gamepad1/axes`, `gamepad2/axes` | `double[]` | `[lx, ly(+up), rx, ry(+up), L2, R2]` after deadband |
 | `gamepad1/buttons`, `gamepad2/buttons` | int64 | bits: Cross Circle Square Triangle L1 R1 up down left right Options Create L3 R3 Touchpad |
 | `battery` | double | volts: the Control Hub's input voltage from `Robot.hubPower` |
-| `loop/totalNanos`, `loop/<phase>Nanos`, `loop/windowMax…` | int64 | loop timing and per-window peaks |
+| `loop/totalNanos`, `loop/windowMaxTotalNanos`, `loop/windowMax/<phase>Nanos` | int64 | this loop's time, and the longest loop and longest run of each phase since the last sample. Phases are logged as peaks only |
 | `<Subsystem>/loop/periodicNanos`, `<Subsystem>/loop/writeHardwareNanos`, `loop/hubPowerNanos` | int64 | each subsystem's read and write time, and the hub current/voltage sample; a hub's bulk read is charged to the first subsystem that reads it that loop |
 | `<Subsystem>/…` | any | `SubsystemBase.logState` channels |
 | `Drive/motors/power`, `Drive/motors/velocityTps` | `double[]` | every tick, `[leftFront, rightFront, leftRear, rightRear]` (Pedro's mixer order): the power Pedro commanded (0 once the drivetrain stops) and the encoder velocity in ticks/s from the bulk read |

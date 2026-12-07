@@ -406,7 +406,7 @@ class Robot(
 
 /**
  * The named phases of [Robot.loop], in execution order. [label] is the
- * telemetry/WPILOG name stem (`loop/<label>Nanos`, `<label> ms`).
+ * telemetry/WPILOG name stem (`loop/windowMax/<label>Nanos`, `<label> ms`).
  */
 enum class LoopPhase(val label: String) {
     CLEAR_CACHES("clearCaches"),

@@ -34,8 +34,6 @@ class FlightRecorder private constructor(
     private var enabled = true
     private var lastFlushNs = startNs
     private var nextSampleNs = Long.MIN_VALUE
-    private var sampledThisLoop = false
-    private var sampleTimestampUs = 0L
     private var lastEventUs = Long.MIN_VALUE
     // 0: the initial empty active set and lost count are written at 0 µs.
     private var lastCommandEventUs = 0L
@@ -77,9 +75,6 @@ class FlightRecorder private constructor(
     private val gamepad2Axes = writer.startEntry("gamepad2/axes", "double[]")
     private val gamepad2Buttons = writer.startEntry("gamepad2/buttons", "int64")
     private val loopTotal = writer.startEntry("loop/totalNanos", "int64")
-    private val loopPhaseEntries = IntArray(LoopPhase.entries.size) { i ->
-        writer.startEntry("loop/${LoopPhase.entries[i].label}Nanos", "int64")
-    }
     private val loopWindowMaxTotal = writer.startEntry("loop/windowMaxTotalNanos", "int64")
     private val loopHubPower = writer.startEntry("loop/hubPowerNanos", "int64")
     private val loopWindowMaxPhaseEntries = IntArray(LoopPhase.entries.size) { i ->
@@ -143,7 +138,6 @@ class FlightRecorder private constructor(
     fun record(robot: Robot) {
         if (!enabled) return
         guard {
-            sampledThisLoop = false
             writeCommandHistory()
             val now = clock.nanos()
             val ts = timestampUs(now)
@@ -151,8 +145,6 @@ class FlightRecorder private constructor(
             maybeFlush(now)
             if (!continuousSampleDue(now) && !robot.logEveryLoop) return@guard
 
-            sampledThisLoop = true
-            sampleTimestampUs = ts
             if (!driveResolved) {
                 driveResolved = true
                 driveSource = robot.subsystems().firstNotNullOfOrNull { it as? MecanumDriveSubsystem }
@@ -191,12 +183,6 @@ class FlightRecorder private constructor(
             writeGamepad(gamepad2(), gamepad2Axes, gamepad2Buttons, ts)
             val p = robot.profile
             writer.appendInt64(loopTotal, p.totalNanos, ts)
-            for (phase in LoopPhase.entries) {
-                // RECORD is written by recordRecorderNanos after this call —
-                // the recorder can't time its own final write.
-                if (phase == LoopPhase.RECORD) continue
-                writer.appendInt64(loopPhaseEntries[phase.ordinal], p[phase], ts)
-            }
             writer.appendInt64(loopWindowMaxTotal, windowMaxTotalNanos, ts)
             for (phase in LoopPhase.entries) {
                 writer.appendInt64(
@@ -243,16 +229,10 @@ class FlightRecorder private constructor(
         }
     }
 
+    /** The recorder can't time its own write, so a sample's time shows up in the next sample's peak. */
     fun recordRecorderNanos(recordNanos: Long) {
-        if (!enabled) return
-        guard {
-            val index = LoopPhase.RECORD.ordinal
-            windowMaxPhaseNanos[index] = max(windowMaxPhaseNanos[index], recordNanos)
-            if (sampledThisLoop) {
-                writer.appendInt64(loopPhaseEntries[index], recordNanos, sampleTimestampUs)
-            }
-            sampledThisLoop = false
-        }
+        val index = LoopPhase.RECORD.ordinal
+        windowMaxPhaseNanos[index] = max(windowMaxPhaseNanos[index], recordNanos)
     }
 
     fun event(message: String) {

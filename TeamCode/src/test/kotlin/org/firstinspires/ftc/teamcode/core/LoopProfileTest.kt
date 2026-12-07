@@ -18,7 +18,7 @@ class LoopProfileTest {
 
     @Test
     fun everyPhaseHasAStableLabel() {
-        // WPILOG channel names (loop/<label>Nanos) and the analyzer depend on
+        // WPILOG channel names (loop/windowMax/<label>Nanos) and the analyzer depend on
         // these exact stems — renaming one breaks post-match tooling.
         assertEquals(
             listOf(

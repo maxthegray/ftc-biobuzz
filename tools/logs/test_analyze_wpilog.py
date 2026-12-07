@@ -101,6 +101,11 @@ class AnalyzeWpiLogTest(unittest.TestCase):
 
         self.assertEqual(200, report["loop"]["maxNs"])
         self.assertEqual(40, report["loop"]["phases"][0]["maxNs"])
+        self.assertEqual(3.5, report["loop"]["phases"][0]["meanNs"])
+
+        del records["loop/controlNanos"]  # newer logs have only the peaks
+        phase = analyze_wpilog.build_report(records, {}, "test.wpilog")["loop"]["phases"][0]
+        self.assertEqual(("control", 40, 35), (phase["label"], phase["maxNs"], phase["meanNs"]))
 
     def test_subsystem_timing_is_reported_costliest_first(self):
         records = {

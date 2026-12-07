@@ -127,7 +127,7 @@ class FlightRecorderDriveIntegrationTest {
             "pose", "velocity", "driveMode", "battery",
             "follow/translationalErrorIn", "follow/headingErrorRad",
             "gamepad1/axes", "gamepad1/buttons",
-            "loop/totalNanos", "loop/windowMaxTotalNanos",
+            "loop/totalNanos", "loop/windowMaxTotalNanos", "loop/windowMax/recordNanos",
             "commands/events", "commands/active", "commands/lost", "events",
         )
         for (channel in channels) {

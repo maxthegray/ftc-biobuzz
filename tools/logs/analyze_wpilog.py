@@ -243,13 +243,12 @@ def build_report(records, channel_types, path, truncated=False):
         window_total_maxima = [v for _, v in records.get("loop/windowMaxTotalNanos", [])]
         phases = []
         for label, key in PHASES:
-            series = [v for _, v in records.get(key, [])]
+            window_maxima = [v for _, v in records.get(f"loop/windowMax/{label}Nanos", [])]
+            # Newer logs have only the peaks, so the mean there is of each window's longest run.
+            series = [v for _, v in records.get(key, [])] or window_maxima
             if series:
-                window_maxima = [
-                    v for _, v in records.get(f"loop/windowMax/{label}Nanos", [])
-                ]
                 phases.append({"label": label,
-                               "maxNs": max(window_maxima) if window_maxima else max(series),
+                               "maxNs": max(window_maxima or series),
                                "meanNs": statistics.mean(series)})
         report["loop"] = {"p50Ns": p50, "p90Ns": p90, "p99Ns": p99,
                           "maxNs": max(window_total_maxima) if window_total_maxima else totals[-1],
