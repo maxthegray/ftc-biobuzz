@@ -180,11 +180,10 @@ Pass the start pose to the localizer in `configure()`:
 Pinpoint at INIT, so place the robot before pressing INIT; nudging it into
 place during init is fine, the pose snaps back to the start pose. Pass
 `onStatusFault = {}` so a Pinpoint status problem is only logged and the auto
-keeps driving; only a lost pose (`onFault`) cancels it. In `onStart`: refuse to
-run if `!Constants.FORESIGHT_TUNED`. Then, from `onLoop`, start the routine once
+keeps driving; only a lost pose (`onFault`) cancels it. `AutoRoutine`
+does the rest: from `onLoop` it starts the routine once
 `localizer.ready`, or after one second anyway unless `localizer.fault` is set
-(START pressed right after INIT): `Scheduler.schedule(...)` and check
-`Scheduler.isScheduled(...)`. Stop the op-mode once the routine is no longer
+(START pressed right after INIT), and stops the op-mode once the routine is no longer
 scheduled.
 
 - **Waits:** Ivy's `waitMs(ms)`.

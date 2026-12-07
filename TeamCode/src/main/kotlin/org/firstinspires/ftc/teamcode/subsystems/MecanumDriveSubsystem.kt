@@ -240,9 +240,6 @@ class MecanumDriveSubsystem(
     }
 
     private fun requirePathControl(action: String) {
-        check(follower.algorithm() != null) {
-            "$action needs Foresight: tune it with AutoTune and set Constants.FORESIGHT_TUNED"
-        }
         check(!odometryFallback) { "$action refused: localizer fault, robot-centric sticks only" }
     }
 

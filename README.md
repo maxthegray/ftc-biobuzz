@@ -170,8 +170,7 @@ R1 or L1 during R2 cancels the shot; press R2 again.
 4. **Driving (slow, on carpet).** Check stick signs and field-centric in
    Drive Only.
 5. **Foresight Tuner** (clear carpet, full battery). Paste the Java tab into
-   `foresightConfig` and set `FORESIGHT_TUNED = true`. Until then paths
-   refuse to run. Then run AutoTune's **Tests** (Line before Curve).
+   `foresightConfig`. Until then paths run on the last chassis's tuning. Then run AutoTune's **Tests** (Line before Curve).
 6. **Mechanisms.** If a motor runs backwards, change its `direction` in its
    subsystem's `init`. Tune powers in Panels.
 
@@ -222,7 +221,7 @@ Every op-mode records a `.wpilog` on the hub automatically (30 kept).
 | Auto did the wrong thing | `commands/events` and `commands/active` at that moment |
 | Path stopped short | `follow/translationalErrorIn`; add a `holdCommand` |
 | Wrong only on BLUE | a pose or heading not going through `alliance` |
-| Paths refuse to start | `FORESIGHT_TUNED` false, or a localizer fault |
+| Paths refuse to start | A localizer fault |
 | Drifted | small `follow/translationalErrorIn` = odometry, large = following |
 | Driving robot-centric unexpectedly | `LOCALIZER FAULT` event |
 | Field-centric wrong | `Localizer/poseSource` ASSUMED_PARK: square up and press Triangle |

@@ -29,7 +29,7 @@ class LocalizerSubsystemTest {
     private class WatchdogHarness(
         following: Boolean = true,
     ) {
-        val follower = PedroDriveFixture(tuned = false).follower
+        val follower = PedroDriveFixture().follower
         var faults = 0
         val events = mutableListOf<String>()
         init { Events.sink = events::add }

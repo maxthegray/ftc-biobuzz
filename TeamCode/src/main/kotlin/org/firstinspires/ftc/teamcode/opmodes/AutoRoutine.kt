@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.opmodes
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.Scheduler
 import org.firstinspires.ftc.teamcode.core.Robot
-import org.firstinspires.ftc.teamcode.pedro.Constants
 import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem
 
 /**
@@ -11,9 +10,8 @@ import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem
  * calls [start] from `onStart`, [update] from every `onLoop` and [cancel] when
  * the pose is lost.
  *
- * It refuses to start without Foresight tuning or with a lost pose. START may
- * come right after INIT, so it gives the localizer up to [LOCALIZER_WAIT_MS]
- * to be ready, then goes anyway.
+ * It refuses to start with a lost pose. START may come right after INIT, so it
+ * gives the localizer up to [LOCALIZER_WAIT_MS] to be ready, then goes anyway.
  */
 class AutoRoutine(
     private val robot: Robot,
@@ -29,10 +27,6 @@ class AutoRoutine(
     val running: Boolean get() = routine?.let(Scheduler::isScheduled) ?: false
 
     fun start() {
-        if (!Constants.FORESIGHT_TUNED) {
-            abort("Foresight is not tuned")
-            return
-        }
         startedNs = robot.clock.nanos()
         waitingToStart = true
     }

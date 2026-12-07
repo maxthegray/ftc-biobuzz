@@ -52,13 +52,6 @@ public final class Constants {
     private Constants() {}
 
     /**
-     * True once {@link #foresightConfig} holds AutoTune output. While false the
-     * follower has no path algorithm: manual driving works, and path, hold and turn
-     * commands refuse to start.
-     */
-    public static final boolean FORESIGHT_TUNED = true;
-
-    /**
      * The battery voltage {@link #foresightConfig} is expressed at: every follower power
      * is scaled by NOMINAL_VOLTS / battery volts. AutoTune drives through the same
      * compensation, so change it only together with a re-tune.
@@ -122,8 +115,8 @@ public final class Constants {
     });
 
     /**
-     * Builds the follower: Pinpoint localizer, mecanum drivetrain, and Foresight
-     * once tuned. Call once per op-mode.
+     * Builds the follower: Pinpoint localizer, mecanum drivetrain and Foresight.
+     * Call once per op-mode.
      *
      * <p>The Pinpoint is read synchronously inside {@code Follower.update()}.
      * Moving that I2C read to a background thread was tried and reverted: the
@@ -136,7 +129,7 @@ public final class Constants {
         return new Follower(
                 new PinpointLocalizer(hardwareMap, localizerConfig),
                 drivetrain(hardwareMap, batteryVolts),
-                FORESIGHT_TUNED ? new Foresight(foresightConfig) : null
+                new Foresight(foresightConfig)
         );
     }
 

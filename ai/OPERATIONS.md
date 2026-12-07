@@ -11,10 +11,9 @@ Run this after a fresh clone, a hardware rebuild, or a framework change. Do the
 steps in order, **robot on blocks until step 4.**
 
 `pedro/Constants.java` carries measured Pinpoint offsets and directions, the
-existing motor names and directions, and the **sensorbot's** Foresight tuning
-(`FORESIGHT_TUNED = true`). On a new chassis, re-run the Foresight Tuner before
-any path; with `FORESIGHT_TUNED = false`, manual driving works and every path,
-hold and turn command refuses to start.
+existing motor names and directions, and the **sensorbot's** Foresight tuning.
+On a new chassis, re-run the Foresight Tuner before any path: nothing in the
+code stops a path from running on another chassis's tuning.
 
 ## 1. Configuration names
 
@@ -71,8 +70,7 @@ With the robot connected, open **http://192.168.43.1:10158**. Procedures
 2. **Pinpoint Tuner** — pod type, directions, offsets → `localizerConfig`.
 3. **Foresight Tuner** — max velocities, natural deceleration, braking and
    heading coefficients, translational/coast/brake gains. Needs room to drive
-   forward and left. Paste the **Java** tab into `foresightConfig`, then set
-   `FORESIGHT_TUNED = true`.
+   forward and left. Paste the **Java** tab into `foresightConfig`.
 4. **Tests** — Hold, Line, Curve and Interpolation tests against the tuned
    follower. Line before Curve.
 
@@ -316,7 +314,7 @@ Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
 - [ ] Mecanum Tuner confirms the four motor directions.
 - [ ] Pinpoint Tuner offsets/directions match `localizerConfig`
       (xPodOffset 12 mm, yPodOffset 0, X REVERSED, Y FORWARD).
-- [ ] Foresight Tuner completes; output pasted; `FORESIGHT_TUNED = true`.
+- [ ] Foresight Tuner completes; output pasted into `foresightConfig`.
       No path, hold or turn is run on the robot before this.
 - [ ] Tests → Hold resists pushing; Line and Curve repeat without drift.
 - [ ] A `Paths.line(a, b).linear(a, b)` path (Example Auto's

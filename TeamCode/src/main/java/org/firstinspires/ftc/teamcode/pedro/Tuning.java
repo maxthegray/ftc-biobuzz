@@ -45,7 +45,7 @@ public final class Tuning {
         return new Tests(
                 Tuning::drivetrain,
                 hardwareMap -> new PinpointLocalizer(hardwareMap, Constants.localizerConfig),
-                Constants.FORESIGHT_TUNED ? () -> new Foresight(Constants.foresightConfig) : null
+                () -> new Foresight(Constants.foresightConfig)
         );
     }
 

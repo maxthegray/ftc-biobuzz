@@ -225,10 +225,8 @@ turns; not manual driving) is scaled by `Constants.NOMINAL_VOLTS` / the smoothed
 the scale is logged as `Drive/voltageScale`. AutoTune's Foresight and Tests
 procedures use it too, so `NOMINAL_VOLTS` is part of the tuning: change it
 only together with a re-tune.
-`foresightConfig` holds the sensorbot's AutoTune output (`FORESIGHT_TUNED`
-true); re-tune on the competition chassis. With `FORESIGHT_TUNED` false the
-follower has no algorithm, manual driving works, and path, hold and turn
-commands throw at start. AutoTune procedures in `pedro/procedures/` are
+`foresightConfig` holds the sensorbot's AutoTune output; re-tune on the
+competition chassis. AutoTune procedures in `pedro/procedures/` are
 copied unmodified from Pedro-Pathing/Quickstart b4312385; `pedro/Tuning.java`
 registers the Mecanum, Pinpoint, Foresight and Tests procedures.
 
@@ -440,7 +438,7 @@ sensor reads by default.
 Copy `opmodes/skeletons/ExampleAuto.kt` (routine and meaningful steps `logged`,
 drive steps named): RED poses through `alliance.poses()`,
 paths from `Paths`, the routine as Ivy groups of drive commands, `race`
-timeouts, `deadline` markers, start gates (`FORESIGHT_TUNED`; up to 1 s for
+timeouts, `deadline` markers, start gates (up to 1 s for
 `localizer.ready`, then run anyway unless the pose is lost; schedule
 accepted), `onStatusFault = {}`, `handoffAlliance = alliance`, park at
 `RobotConfig.Match.PARK_RED`, stop when the routine is no longer

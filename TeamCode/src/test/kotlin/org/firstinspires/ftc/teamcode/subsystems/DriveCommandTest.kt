@@ -22,8 +22,8 @@ import org.junit.Test
 /** Path, hold and turn commands against the real Pedro 3 follower, Foresight and Ivy. */
 class DriveCommandTest {
 
-    private class Harness(tuned: Boolean = true) {
-        val hardware = PedroDriveFixture(tuned)
+    private class Harness {
+        val hardware = PedroDriveFixture()
         val drive = hardware.drive
         val robot = Robot(hardware.hardwareMap, hardware.clock)
         val start = Pose(0.0, 0.0, 0.0)
@@ -158,17 +158,6 @@ class DriveCommandTest {
         assertTrue(Scheduler.isScheduled(follow))
         assertEquals("FOLLOWING", h.drive.driveModeName)
         assertTrue(h.hardware.powers().any { it != 0.0 })
-    }
-
-    @Test
-    fun pathCommandsRefuseToStartWithoutForesightAndTheRobotHaltsWithAReason() {
-        val h = Harness(tuned = false)
-        val hold = h.drive.holdCommand(h.end)
-        h.robot.loop(input = { Scheduler.schedule(hold) })
-        assertEquals(1, h.robot.commandFaultCount)
-        assertTrue(h.robot.lastCommandFault!!.message!!.contains("Foresight"))
-        assertFalse(Scheduler.isScheduled(hold))
-        assertArrayEquals(DoubleArray(4), h.hardware.powers(), 1e-9)
     }
 
     @Test

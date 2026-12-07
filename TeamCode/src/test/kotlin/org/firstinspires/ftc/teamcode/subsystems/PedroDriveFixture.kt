@@ -23,7 +23,6 @@ import org.firstinspires.ftc.teamcode.pedro.Constants
  * write, and [OdometryProbe] reports whatever pose the test places.
  */
 internal class PedroDriveFixture(
-    tuned: Boolean = true,
     /** Pass the previous run's probe to model the same Pinpoint across op-modes. */
     val localizer: OdometryProbe = OdometryProbe(),
 ) {
@@ -45,7 +44,7 @@ internal class PedroDriveFixture(
         follower = Follower(
             localizer,
             Mecanum(hardwareMap, Constants.drivetrainConfig),
-            if (tuned) Foresight(testForesightConfig()) else null,
+            Foresight(testForesightConfig()),
         )
         drive = MecanumDriveSubsystem(follower, clock)
         drive.init(hardwareMap)

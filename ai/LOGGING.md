@@ -331,7 +331,7 @@ Three separate levels; passing one says nothing about the next.
 | Auto did the wrong step / stopped early | `commands/events` and `commands/active` around the moment (only `logged` steps appear); FINISH of a hold may be its timeout |
 | Path "finished" short of the target | `follow/translationalErrorIn` at the end; follow ends at the parametric end, add `holdCommand` |
 | Auton wrong only on BLUE | Headings not through `Alliance.mirror`, or `PoseFactory.mirrorX` used (it reflects; this season rotates) |
-| Paths refuse to start | `FORESIGHT_TUNED` false, or `ROBOT_CENTRIC_FALLBACK` after a localizer fault |
+| Paths refuse to start | `ROBOT_CENTRIC_FALLBACK` after a localizer fault |
 | Auton drifted | `follow/translationalErrorIn`: small error means localization; large means following |
 | Sudden pose jump | `pose` and `velocity` around the jump; `Localizer/faulted`, `Localizer/fault` and `LOCALIZER FAULT` events |
 | Field-centric wrong | `TELEOP POSE` event and `Localizer/poseSource`: ASSUMED_PARK means auto handed nothing over; square up facing away from the wall and press Triangle |
