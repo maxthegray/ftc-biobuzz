@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes
 
+import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.math.Pose
 import com.pedropathing.ivy.commands.Commands.instant
@@ -11,12 +12,15 @@ import org.firstinspires.ftc.teamcode.core.OpModeBase
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.pedro.Constants
 import org.firstinspires.ftc.teamcode.subsystems.DriveConfig
+import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem.TeleopInput
 import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem.PoseSource
 import org.firstinspires.ftc.teamcode.subsystems.PoseHandoff
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
+import org.firstinspires.ftc.teamcode.vision.GoalSighting
+import org.firstinspires.ftc.teamcode.vision.TagSighting
 
 /**
  * Base for teleop op-modes. Registers the drive + localizer subsystems,
@@ -117,6 +121,22 @@ abstract class TeleOpBase : OpModeBase() {
         robot.recordEvent("TELEOP POSE: assumed park (${handoff.note})")
         return alliance.mirror(RobotConfig.Match.PARK_RED) to PoseSource.ASSUMED_PARK
     }
+
+    /** [TurretSubsystem.track] fed by this op-mode's [limelight] and drive. [goal] picks the goal from the tags in view. */
+    protected fun trackGoal(
+        turret: TurretSubsystem,
+        limelight: LimelightSubsystem,
+        goal: (List<TagSighting>, Double) -> GoalSighting?,
+        manual: () -> Double = { 0.0 },
+        override: () -> Boolean = { false },
+    ): Command = turret.track(
+        goal = { yaw -> goal(limelight.tags, yaw) },
+        captureNanos = { limelight.captureNanos },
+        robotHeading = { drive.pose.heading() },
+        robotVelocity = { drive.liveVelocity },
+        manual = manual,
+        override = override,
+    )
 
     /** Register additional subsystems and wire trigger bindings here. */
     protected open fun configureTeleop() {}

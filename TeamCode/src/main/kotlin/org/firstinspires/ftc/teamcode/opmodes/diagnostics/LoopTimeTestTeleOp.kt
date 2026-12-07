@@ -56,11 +56,10 @@ class LoopTimeTestTeleOp : MatchTeleOp() {
     override fun configureTeleop() {
         super.configureTeleop()
         val goalLock = GoalLock(alliance, robot.clock)
-        turret.defaultCommand = turret.track(
-            goal = { yaw -> goalLock.goal(limelight.tags, yaw) },
-            captureNanos = { limelight.captureNanos },
-            robotHeading = { drive.pose.heading() },
-            robotVelocity = { drive.liveVelocity },
+        turret.defaultCommand = trackGoal(
+            turret,
+            limelight,
+            goalLock::goal,
             manual = { sign * (TurretConfig.manualDeadband + 0.1) },
         )
         drive.defaultCommand = drive.teleopCommand("Loop test drive") { driveInput() }

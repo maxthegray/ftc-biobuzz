@@ -8,10 +8,7 @@ import com.pedropathing.ivy.groups.Groups.loop
 import com.pedropathing.ivy.groups.Groups.parallel
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
-import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
-import com.qualcomm.robotcore.hardware.DcMotorEx
-import com.qualcomm.robotcore.hardware.Servo
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
@@ -58,14 +55,7 @@ open class MatchTeleOp : TeleOpBase() {
     private var preSpin: Command? = null
 
     override val requiredDevices: List<Preflight.Requirement>
-        get() = Preflight.standard +
-            Preflight.Requirement(RobotConfig.Vision.LIMELIGHT, Limelight3A::class.java) +
-            RobotConfig.Turret.SERVOS.map { Preflight.Requirement(it, Servo::class.java) } +
-            RobotConfig.Shooter.MOTORS.map { Preflight.Requirement(it, DcMotorEx::class.java) } +
-            Preflight.Requirement(RobotConfig.Shooter.HOOD_SERVO, Servo::class.java) +
-            RobotConfig.Transfer.MOTORS.map { Preflight.Requirement(it, DcMotorEx::class.java) } +
-            Preflight.Requirement(RobotConfig.Transfer.BLOCKER_SERVO, Servo::class.java) +
-            RobotConfig.Intake.MOTORS.map { Preflight.Requirement(it, DcMotorEx::class.java) }
+        get() = Preflight.standard + Preflight.mechanisms
 
     override fun configureTeleop() {
         limelight = robot.register(LimelightSubsystem())
@@ -75,11 +65,10 @@ open class MatchTeleOp : TeleOpBase() {
         intake = robot.register(IntakeSubsystem())
         val goalLock = GoalLock(alliance, robot.clock)
 
-        turret.defaultCommand = turret.track(
-            goal = { yaw -> goalLock.goal(limelight.tags, yaw) },
-            captureNanos = { limelight.captureNanos },
-            robotHeading = { drive.pose.heading() },
-            robotVelocity = { drive.liveVelocity },
+        turret.defaultCommand = trackGoal(
+            turret,
+            limelight,
+            goalLock::goal,
             manual = { -operator.rightStickX },
             override = { operator.held(Button.R3) },
         )

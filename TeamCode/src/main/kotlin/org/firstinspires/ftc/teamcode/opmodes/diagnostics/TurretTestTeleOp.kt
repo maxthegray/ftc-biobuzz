@@ -6,10 +6,8 @@ import com.pedropathing.ivy.commands.Commands.waitMs
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.pedropathing.math.Pose
-import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.AnalogInput
-import com.qualcomm.robotcore.hardware.Servo
 import kotlin.math.abs
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
@@ -61,9 +59,7 @@ class TurretTestTeleOp : TeleOpBase() {
         get() = Pose(RobotConfig.Field.LENGTH_INCHES / 2.0, RobotConfig.Field.LENGTH_INCHES / 2.0, 0.0)
 
     override val requiredDevices: List<Preflight.Requirement>
-        get() = Preflight.standard +
-            Preflight.Requirement(RobotConfig.Vision.LIMELIGHT, Limelight3A::class.java) +
-            RobotConfig.Turret.SERVOS.map { Preflight.Requirement(it, Servo::class.java) } +
+        get() = Preflight.standard + Preflight.turret +
             Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
 
     override fun configureTeleop() {
@@ -72,11 +68,10 @@ class TurretTestTeleOp : TeleOpBase() {
         val goalLock = GoalLock(Alliance.BLUE, robot.clock)
         turret.defaultCommand = turret.aim { aimDeg }
         operator.button(Button.CROSS).onTrue(
-            turret.track(
-                goal = { yaw -> goalLock.goal(limelight.tags, yaw) },
-                captureNanos = { limelight.captureNanos },
-                robotHeading = { drive.pose.heading() },
-                robotVelocity = { drive.liveVelocity },
+            trackGoal(
+                turret,
+                limelight,
+                goalLock::goal,
                 manual = { -operator.rightStickX },
                 override = { operator.held(Button.R3) },
             ),

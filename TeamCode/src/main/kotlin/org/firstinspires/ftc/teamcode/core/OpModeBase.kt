@@ -2,10 +2,12 @@ package org.firstinspires.ftc.teamcode.core
 
 import com.bylazar.telemetry.PanelsTelemetry
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver
+import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
 import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.HardwareDevice
 import com.qualcomm.robotcore.hardware.HardwareMap
+import com.qualcomm.robotcore.hardware.Servo
 import com.qualcomm.robotcore.util.RobotLog
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.logging.TelemetryBag
@@ -218,7 +220,7 @@ abstract class OpModeBase : LinearOpMode() {
  * Validates that every device the op-mode needs exists in the active
  * configuration *before* anything tries to resolve it. The worst bring-up
  * experience is a wiring typo surfacing as an opaque crash inside Pedro's
- * FollowerBuilder; this converts it into one message listing every missing
+ * follower; this converts it into one message listing every missing
  * device at once.
  *
  * [OpModeBase] runs the check before `configure()`. Op-modes that need more
@@ -228,7 +230,7 @@ object Preflight {
 
     data class Requirement(val name: String, val type: Class<out HardwareDevice>)
 
-    /** The devices every op-mode in this template needs: drive + localizer. */
+    /** The devices every op-mode that drives needs: drive + localizer. */
     val standard: List<Requirement> = listOf(
         Requirement(RobotConfig.Drive.FRONT_LEFT_MOTOR, DcMotorEx::class.java),
         Requirement(RobotConfig.Drive.FRONT_RIGHT_MOTOR, DcMotorEx::class.java),
@@ -236,6 +238,18 @@ object Preflight {
         Requirement(RobotConfig.Drive.BACK_RIGHT_MOTOR, DcMotorEx::class.java),
         Requirement(RobotConfig.Localization.PINPOINT, GoBildaPinpointDriver::class.java),
     )
+
+    /** The turret's servos and the Limelight that aims it. The encoder is optional in a match. */
+    val turret: List<Requirement> =
+        RobotConfig.Turret.SERVOS.map { Requirement(it, Servo::class.java) } +
+            Requirement(RobotConfig.Vision.LIMELIGHT, Limelight3A::class.java)
+
+    /** Every mechanism on the robot: turret, shooter, transfer and intake. */
+    val mechanisms: List<Requirement> = turret +
+        (RobotConfig.Shooter.MOTORS + RobotConfig.Transfer.MOTORS + RobotConfig.Intake.MOTORS)
+            .map { Requirement(it, DcMotorEx::class.java) } +
+        Requirement(RobotConfig.Shooter.HOOD_SERVO, Servo::class.java) +
+        Requirement(RobotConfig.Transfer.BLOCKER_SERVO, Servo::class.java)
 
     /** Throws [HardwareConfigError] listing every missing requirement. */
     fun check(hardwareMap: HardwareMap, requirements: List<Requirement>) {
