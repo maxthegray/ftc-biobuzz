@@ -3,13 +3,21 @@ import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, refreshColor
 import {createOverlays, shownOverlays, MAX_OVERLAYS} from './overlays.js';
 import {createCharts} from './charts.js';
 import {createLayout} from './layout.js';
+import {createShots} from './shots.js';
 import {drawField, fieldInches} from './field.js';
 
 // Whole words, so "schedule default Drive" isn't a FAULT. Matches the server's problem rule.
 const faultPattern = /\b(?:FAULT|CRASH|FAIL(?:ED|URE)?|LOST|INCOMPLETE|DISABLED|OVERRUN)\b/i;
 const themeKey = 'maxscope.theme';
-const {closePicker, renderCharts, loadCharts, applyPreset, preparePlots, drawCharts, syncWindow, follow, updateWindowControls} = createCharts({seek, saveLayout: () => saveLayout(), onWindow: () => drawField()});
-const {initializeLayout, saveLayout, setProblemsView} = createLayout({seek, preparePlots, redraw});
+const {closePicker, renderCharts, loadCharts, applyPreset, preparePlots, drawCharts, syncWindow, follow, updateWindowControls, showShooter} = createCharts({seek, saveLayout: () => saveLayout(), onWindow: () => drawField()});
+const {initializeLayout, saveLayout, selectTab} = createLayout({seek, preparePlots, onTab: name => { if (name === 'shots') shots.load(); }});
+const shots = createShots({openBurst: async row => {
+  stop();
+  if (row.runId !== state.run?.id) await openRun(row.runId);
+  if (row.runId !== state.run?.id) return;
+  seek(row.feedSec ?? row.firedSec);
+  await showShooter(row.firedSec - 0.5, row.firedSec + (row.openMs ?? 4000) / 1000 + 0.5);
+}});
 // Everything that shows overlays redraws when one is added, removed, hidden, shifted or realigned;
 // `reload` also fetches their samples for the graphs.
 const overlays = createOverlays({downsample: poses => downsample(poses), onChange: (reload = true) => {
@@ -21,8 +29,6 @@ const overlays = createOverlays({downsample: poses => downsample(poses), onChang
   if (reload) loadCharts(); else { preparePlots(); drawCharts(); }
   seek(state.time);
 }});
-
-function redraw() { drawField(); drawCharts(); }
 
 // Runs that never left init, or stopped within seconds of start, are hidden unless asked for or open.
 const listed = log => state.showShort || !log.short || log.id === state.run?.id;
@@ -83,7 +89,7 @@ async function refresh() {
     if (state.knownIds) for (const log of logs) if (!state.knownIds.has(log.id)) state.newIds.add(log.id);
     state.knownIds = new Set([...(state.knownIds || []), ...logs.map(log => log.id)]);
     state.logs = [...state.logs.filter(log => log.uploaded), ...logs];
-    if (changed) renderLibrary();
+    if (changed) { renderLibrary(); if (state.activeTab === 'shots') shots.load(); }
     const newest = newestRun();
     if (newest && !state.openedOnce) openRun(newest.id);
     else if (newest && state.following && newest.id !== state.run?.id) { await openRun(newest.id); notice(`Opened the newest run, ${runLabel(newest.name)} · ${runDate(newest)}.`); }
@@ -159,6 +165,7 @@ async function openRun(id) {
     renderGamepads();
     renderCharts();
     renderLibrary();
+    shots.render();
     // Op-mode start, or the first pose after it: the start event lands a loop before any sample.
     seek(Math.max(state.match?.start ?? 0, run.loggedPose[0]?.[0] ?? 0));
     const warnings = [];
@@ -248,7 +255,7 @@ async function setProblems(on) {
   state.problemFilter = null;
   state.problemsScanning = false;
   if (!state.run) return;
-  setProblemsView(on);
+  selectTab(state.activeTab);
   renderProblems();
   seek(state.time);
   if (on) await loadProblems();
@@ -556,8 +563,6 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
 });
 applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 initializeLayout();
-// Closing the Problems view turns detection off, rather than leaving its marks with no list.
-document.querySelector('.problems-card .hide-view').addEventListener('click', () => setProblems(false));
 const redrawOnResize = new ResizeObserver(() => { if (state.run && !$('workspace').hidden) { preparePlots(); drawField(); drawCharts(); } });
 redrawOnResize.observe($('workspace'));
 redrawOnResize.observe(document.querySelector('.field-wrap'));

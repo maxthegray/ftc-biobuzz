@@ -287,18 +287,18 @@ if the flywheel never gets to speed, nothing is fed. In Panels,
 `ShotCalibrationConfig` has `openMs`, `feedMs` and `feedTps` (feeder encoder ticks/s;
 the feeder motor's encoder cable must be plugged in).
 
-Every loop of a shot is logged. Plot `Shooter/rpm`, `Shooter/targetRpm`,
-`Transfer/velocityTps`, `Transfer/targetTps`, `Transfer/blockerPosition` from
-each `SHOT FIRED`. The blocker position is the command, not a measurement.
+Every loop of a shot is logged. MaxScope's Shots tab graphs a burst when you
+click it. The blocker strip is the command, not a measurement.
 
 1. Pick 4-5 distances across the range you will shoot from.
 2. At each, try several RPM / hood pairs. Press Cross, then mark each ball
    in order with Circle or Square. Mark a burst before the next Cross.
-3. `make pull-logs`, then read the events: each `SHOT FIRED burst=<n> distance=<in>
+3. `make pull-logs`, `make viewer`, **Shots** tab. It comes from the events: each `SHOT FIRED burst=<n> distance=<in>
    rpm=<target> hood=<pos> feedTps=<t> openMs=<ms> feedMs=<ms> onTarget=<b>`
    followed by a `SHOT MADE burst=<n> ball=<1-4>` or `SHOT MISSED …` per ball.
-4. Per distance, take the made shots that were `onTarget`. Fit
-   RPM and hood against distance over the best ones and put the two functions
+4. **Copy for Desmos** copies distance, RPM and hood of the highlighted bursts:
+   `onTarget`, with a distance and enough balls made. Fit RPM and hood against
+   distance and put the two functions
    in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`), with the distance
    clamped to the range you measured.
 

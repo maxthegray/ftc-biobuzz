@@ -22,7 +22,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
     const title = node('h4', 'graph-title');
     const actions = node('div', 'graph-actions');
     const preset = node('select', 'graph-preset');
-    preset.append(new Option('Preset…', ''), ...['Overview', 'Drive', 'Timing', 'Turret', 'Vision'].map(name => new Option(name, name)));
+    preset.append(new Option('Preset…', ''), ...['Overview', 'Drive', 'Timing', 'Shooter', 'Turret', 'Vision'].map(name => new Option(name, name)));
     const focus = node('button', 'text-button graph-focus', 'Expand');
     const remove = node('button', 'text-button graph-remove', '×');
     const legend = node('div', 'chart-legend');
@@ -99,6 +99,20 @@ export function createCharts({seek, saveLayout, onWindow}) {
     state.window = [begin, begin + length];
     state.windowLength = length;
     saveWindowLength();
+    preparePlots(); updateWindowControls(); drawCharts(); onWindow();
+  }
+
+  // The shooter graph over one stretch of the run: the first graph already showing the flywheel, else a new one.
+  async function showShooter(start, end) {
+    let chart = state.charts.find(chart => chart.keys.some(key => key.startsWith('Shooter/rpm')));
+    if (!chart) {
+      chart = state.charts.length < 8 ? createChart() : state.charts[0];
+      updateChartControls();
+      await applyPreset(chart, 'Shooter');
+    }
+    if (state.focusedChart !== chart && state.charts.length > 1) { state.focusedChart = chart; updateChartControls(); }
+    state.follow = false;
+    state.window = [Math.max(0, start), Math.min(state.run.endSec, end)];
     preparePlots(); updateWindowControls(); drawCharts(); onWindow();
   }
 
@@ -466,11 +480,14 @@ export function createCharts({seek, saveLayout, onWindow}) {
     const candidates = {
       Overview: ['battery', 'loop/totalNanos'],
       Drive: ['velocity::0', 'velocity::1', 'velocity::2'],
-      Timing: ['loop/totalNanos', 'loop/windowMaxTotalNanos', 'loop/recordNanos'],
+      Timing: ['loop/totalNanos', 'loop/windowMaxTotalNanos', 'loop/windowMax/recordNanos'],
+      Shooter: ['Shooter/rpm', 'Shooter/targetRpm', 'Transfer/velocityTps', 'Transfer/targetTps'],
       Turret: ['Turret/angleDeg', 'Turret/targetDeg', 'Turret/goalAngleDeg', 'Turret/aimErrorDeg', 'Turret/goalTxDeg'],
       Vision: ['Limelight/frameAgeMs', 'Limelight/frameIntervalMs'],
     }[preset];
     chart.keys = [];
+    // The blocker is only open or closed: a strip under the graph, not a line lost beside the RPM.
+    if (preset === 'Shooter' && !chart.discreteKeys.includes('Transfer/blockerOpen')) chart.discreteKeys.unshift('Transfer/blockerOpen');
     for (const key of candidates) {
       const option = state.options.find(option => option.key === key || option.name === key)
         || (preset === 'Vision' ? state.options.find(option => option.name.endsWith(key.slice(key.indexOf('/')))) : null);
@@ -746,5 +763,5 @@ export function createCharts({seek, saveLayout, onWindow}) {
     preparePlots(); drawCharts();
   });
 
-  return {closePicker, renderCharts, loadCharts, applyPreset, preparePlots, drawCharts, syncWindow, follow, updateWindowControls};
+  return {closePicker, renderCharts, loadCharts, applyPreset, preparePlots, drawCharts, syncWindow, follow, updateWindowControls, showShooter};
 }

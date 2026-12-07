@@ -31,7 +31,7 @@ build: ## Compile + type-check, no install
 test: ## Run all host tests (TeamCode, log tools, MaxScope)
 	$(GRADLE) :TeamCode:testDebugUnitTest
 	python3 -m unittest tools/logs/test_analyze_wpilog.py tools/maxscope/test_log_viewer.py \
-		tools/maxscope/test_traction.py tools/maxscope/test_battery.py
+		tools/maxscope/test_traction.py tools/maxscope/test_battery.py tools/maxscope/test_shots.py
 	@if command -v node >/dev/null 2>&1; then node --test tools/maxscope/viewer/core.test.mjs; \
 	else echo "node not found; skipping MaxScope JS tests"; fi
 

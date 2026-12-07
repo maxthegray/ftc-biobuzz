@@ -1154,17 +1154,11 @@ canvas {
 }
 
 /* The field is square to its column's width and its card wraps it with no slack; the column is
-   as tall as the field and nothing more. Sharing the column with other views makes it smaller.
-   It never grows past the window, so the readouts under it stay in view. */
+   as tall as the field and nothing more. It never grows past the window, so the readouts under it stay in view. */
 .view-panel .field-wrap {
   height: auto;
   aspect-ratio: 1;
   max-height: max(320px, calc(100dvh - 340px));
-}
-
-.view-column:has(> .card ~ .card) .field-wrap {
-  aspect-ratio: auto;
-  height: clamp(240px, calc(100dvh - 560px), 430px);
 }
 
 .view-panel .chart > canvas {
@@ -1195,34 +1189,7 @@ canvas {
   gap: 10px;
 }
 
-.graph-remove, .hide-view {
-  font-size: 19px;
-  color: var(--muted);
-  padding: 2px 7px;
-}
-
-.hide-view {
-  margin-left: auto;
-}
-
-.drag-handle {
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1;
-  padding: 2px 2px 2px 0;
-  cursor: grab;
-  touch-action: none;
-}
-
-.card.dragging {
-  opacity: .55;
-  outline: 2px dashed var(--green);
-  outline-offset: -2px;
-}
-
-#add-graph::after {
+.graph-remove, #add-graph::after {
   content: none;
 }
 
@@ -1605,12 +1572,6 @@ canvas {
   background: transparent;
 }
 
-.tab-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
 #field {
   cursor: crosshair;
 }
@@ -1671,11 +1632,6 @@ canvas {
   gap: 14px;
 }
 
-/* While dragging, every column grows to the tallest so its free space is a visible drop target. */
-.view-columns.dragging {
-  align-items: stretch;
-}
-
 .view-column {
   display: flex;
   flex-direction: column;
@@ -1683,15 +1639,6 @@ canvas {
   border-radius: 0;
   min-height: 0;
   gap: 14px;
-}
-
-.view-columns.dragging .view-column {
-  outline: 1px dashed var(--line);
-  outline-offset: 6px;
-}
-
-.view-columns.dragging .view-column.drop-column {
-  outline-color: var(--green);
 }
 
 .view-panel .metrics {
@@ -1824,9 +1771,8 @@ canvas {
 }
 
 @media (min-width: 1100px) {
-  /* Set per tab by layoutColumns: the field's column is wider, empty columns are left out. */
-  .view-columns {
-    grid-template-columns: var(--template, minmax(0, 1fr));
+  .view-columns.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2238,9 +2184,85 @@ canvas {
   color: var(--primary-ink);
 }
 
-.view-column + .view-column {
-}
-
 .card-heading .muted, .field-command-toggle {
   font-size: 11px;
+}
+
+.shots-option {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.shots-scroll {
+  max-height: max(220px, 42dvh);
+  overflow: auto;
+}
+
+.shots {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.shots th, .shots td {
+  padding: 7px 16px;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--soft-line);
+}
+
+.shots thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.shots .shots-run th {
+  text-align: left;
+  background: var(--soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.shot {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.shot.fit {
+  color: var(--ink);
+}
+
+.shot:hover, .shot.current {
+  background: var(--highlight);
+}
+
+.shot-balls span {
+  display: inline-block;
+  width: 1.3em;
+  text-align: center;
+  font-weight: 700;
+}
+
+.shot-balls .made {
+  color: var(--green);
+}
+
+.shot-balls .missed {
+  color: var(--red);
+}
+
+.off-target {
+  margin-left: 6px;
+  color: var(--amber);
+}
+
+/* Short enough that the table, the graph and its blocker strip fit together. */
+#panel-shots #charts.single-graph .chart > canvas {
+  height: 240px;
 }

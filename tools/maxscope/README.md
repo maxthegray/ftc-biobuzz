@@ -70,21 +70,11 @@ reduced trail; the coordinate readout always uses the full pose series.
 
 ## Controls
 
-- Three tabs: **Field**, **Signals**, and **Events**. Field starts with the
-  field on the left, Gamepads on the right and the run summary at the
-  bottom; Events contains Commands and the event list.
-- **+ View** adds a view to the current tab without removing it from other
-  tabs, into the column with fewer views (away from the field on a tie). ×
-  in a view heading hides it from that tab. Field and Events lay views out
-  in two columns, Signals in one; the columns stack on narrow windows. The
-  field's column is the wider one and an empty column gives its width to
-  the rest. The field is drawn square to its column's width and its card
-  wraps it exactly, so the column is only as tall as the field; it is
-  smaller when other views share its column. Drag a view by the ⠿ handle in its
-  heading: it moves as you drag, into any column or the free space under
-  one, and lands where you see it. With the handle focused, Alt+↑/↓ moves it
-  within its column and Alt+←/→ across. The layout is saved per tab. Tab contents and graph
-  selections are saved in this browser; all views share playback time.
+- Four tabs with fixed layouts: **Field** (field, graphs, gamepads, run
+  summary), **Signals**, **Shots** (see **Shots**) and **Events** (commands and
+  the event list). All share playback time and the same graphs. The field is
+  drawn square to its column's width; columns stack on narrow windows. Graph
+  selections and the field's checkboxes are saved in this browser.
 - Signals starts with one large graph. **+ Graph** adds another (up to eight);
   × beside a graph removes it. With several graphs, **Expand** temporarily
   fills the Signals view with one; **Show all graphs** restores the others.
@@ -105,7 +95,7 @@ reduced trail; the coordinate readout always uses the full pose series.
   next pass.
 - Play at 0.25–4×. Space toggles playback when focus is outside a control.
 - Left/right arrow steps 20 ms; Shift+arrow steps one second.
-- Each graph has Overview, Drive, Timing, and Vision presets for its own
+- Each graph has Overview, Drive, Timing, Shooter, Turret and Vision presets for its own
   signal layers. Applying a preset replaces that graph’s selection. Click a
   graph's **+ Add signal** button to browse expandable folders (for example,
   `Drive → motors → leftFront → power`) or search full channel paths.
@@ -173,9 +163,9 @@ reduced trail; the coordinate readout always uses the full pose series.
   is only the time actually past the threshold, with how many dips merged.
   While on, they
   show as marks under the slider, faint bands on every graph and ✕ marks on
-  the field where the robot was, and the Problems view opens in the current
-  tab; its chips filter by kind. It stays on as you switch runs. Click the
-  button again, or close the Problems view, to turn it off. `[` and `]`
+  the field where the robot was, and the Problems list joins every tab; its
+  chips filter by kind. It stays on as you switch runs. Click the
+  button again to turn it off. `[` and `]`
   step to the previous and next problem, turning it on first if needed.
   Rules live in `problems()` in `log_viewer.py`; a log without a channel
   just has no problems of that kind.
@@ -218,6 +208,22 @@ reduced trail; the coordinate readout always uses the full pose series.
   more RAM than their on-disk size. Playback channels and selected graphs
   are transferred in full; this is not a streaming large-log database.
 - Run dates come from the filename's hub clock, which may be wrong.
+
+## Shots
+
+One row per Shot Calibration burst, from every `ShotCalibration…` log in the
+library; `shots.py` builds it. Filter to the open run or its day.
+
+- **Set RPM**, hood and distance are from the `SHOT FIRED` event, when Cross was
+  pressed. **RPM at feed** is the measured flywheel speed when the feeder
+  started; **Lowest RPM** is the dip while the feeder ran.
+- **Balls** are the Circle/Square marks in firing order. They say which ball,
+  not when it left, so RPM is per burst.
+- Click a row to open its run and graph that burst with the Shooter preset:
+  flywheel and feeder as lines, the blocker as an open/closed strip.
+- **Copy for Desmos** copies the highlighted rows as three columns (distance,
+  RPM, hood): on target, with a known distance and at least the chosen number
+  of balls made. **CSV** downloads every row shown, with all columns.
 
 ## Battery
 
@@ -310,7 +316,7 @@ only to `127.0.0.1`, exposes an allowlist of assets, and accepts same-origin
 local requests. No cloud hosting or build step is needed.
 
 ```sh
-python3 -m unittest tools/logs/test_analyze_wpilog.py tools/maxscope/test_log_viewer.py tools/maxscope/test_traction.py tools/maxscope/test_battery.py
+python3 -m unittest tools/logs/test_analyze_wpilog.py tools/maxscope/test_log_viewer.py tools/maxscope/test_traction.py tools/maxscope/test_battery.py tools/maxscope/test_shots.py
 node --test tools/maxscope/viewer/core.test.mjs
 ```
 

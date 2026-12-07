@@ -203,8 +203,9 @@ opens the blocker, spins up the flywheel, then runs the feeder. How long the
 blocker stays open, how long the feeder runs and its speed are in Panels
 (`ShotCalibrationConfig`). Every loop of a shot is logged.
 At 4–5 distances, try RPM/hood pairs, mark every ball, then `make pull-logs`
-and read the `SHOT FIRED … / SHOT MADE` events. Fit RPM and
-hood against distance over the best made shots and put the two functions in
+and open the **Shots** tab in `make viewer`: one row per burst, click one for its
+graph. **Copy for Desmos** gives distance, RPM and hood of the good bursts;
+fit both against distance and put the two functions in
 `shotRpm` and `shotHood` (`ShooterSubsystem.kt`).
 
 ## Logs
@@ -214,7 +215,7 @@ Every op-mode records a `.wpilog` on the hub automatically (30 kept).
 - `make pull-logs 2` downloads the newest two (usually auto + teleop) into
   `robot-logs/`.
 - `make viewer` opens MaxScope at `http://127.0.0.1:8008`: field playback,
-  graphs, commands and events on one timeline.
+  graphs, commands and events on one timeline, and a table of shots.
 - AdvantageScope also works: put `Field/Robot` on a 2D FTC field (not `pose`,
   whose inches it reads as metres).
 
@@ -229,7 +230,7 @@ Every op-mode records a `.wpilog` on the hub automatically (30 kept).
 | Drifted | small `follow/translationalErrorIn` = odometry, large = following |
 | Driving robot-centric unexpectedly | `LOCALIZER FAULT` event |
 | Field-centric wrong | `Localizer/poseSource` ASSUMED_PARK: square up and press Triangle |
-| Slow loop | `loop/` phase maxima |
+| Slow loop | `loop/windowMax/` phase peaks |
 
 Swap batteries below 12.0 V resting.
 

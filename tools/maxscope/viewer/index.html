@@ -32,12 +32,16 @@
       <nav class="view-tabs" role="tablist" aria-label="Log views">
         <button id="tab-field" role="tab" aria-controls="panel-field" aria-selected="true" tabindex="0" data-view="field">Field</button>
         <button id="tab-signals" role="tab" aria-controls="panel-signals" aria-selected="false" tabindex="-1" data-view="signals">Signals</button>
+        <button id="tab-shots" role="tab" aria-controls="panel-shots" aria-selected="false" tabindex="-1" data-view="shots">Shots</button>
         <button id="tab-events" role="tab" aria-controls="panel-events" aria-selected="false" tabindex="-1" data-view="events">Events</button>
       </nav>
-      <div class="tab-actions"><select id="add-view" aria-label="Add view to current tab"><option value="">+ View</option><option value="field">Field</option><option value="signals">Signals</option><option value="commands">Commands</option><option value="events">Events</option><option value="gamepads">Gamepads</option></select></div>
       </div>
-      <section id="panel-field" class="view-panel" role="tabpanel" aria-labelledby="tab-field">
-        <section class="card field-card"><div class="card-heading"><h3 title="Pedro coordinates, inches. Origin at the audience-left corner, +X right, +Y away from the audience. Click the field to jump to when the robot was there.">Field</h3><a id="field-3d" class="text-button field-3d-link" href="/3d" target="maxscope-3d" title="Experimental: this run on a 3D field, in its own tab">3D ↗</a><label class="field-command-toggle" title="BIOBUZZ field elements: HIVES, FLOWERS, LOADING ZONES, GARDENS and tile names (2026-27 manual, ±1 in.)"><input id="field-elements-toggle" type="checkbox" checked aria-label="Show BIOBUZZ field elements">BIOBUZZ</label><label class="field-command-toggle"><input id="field-commands-toggle" type="checkbox" checked aria-label="Show active commands on field">Commands</label><label id="field-turret-option" class="field-command-toggle" hidden title="Turret camera direction (the servo model's angle) and, while it sees the goal, where the goal is"><input id="field-turret-toggle" type="checkbox" checked aria-label="Show turret camera and goal on field">Turret</label></div>
+      <section id="panel-field" class="view-panel" role="tabpanel" aria-labelledby="tab-field"><div class="view-columns two"><div class="view-column"></div><div class="view-column"></div></div><section id="metrics" class="metrics" aria-label="Run summary"></section></section>
+      <section id="panel-signals" class="view-panel" role="tabpanel" aria-labelledby="tab-signals" hidden><div class="view-columns"><div class="view-column"></div></div></section>
+      <section id="panel-shots" class="view-panel" role="tabpanel" aria-labelledby="tab-shots" hidden><div class="view-columns"><div class="view-column"></div></div></section>
+      <section id="panel-events" class="view-panel" role="tabpanel" aria-labelledby="tab-events" hidden><div class="view-columns two"><div class="view-column"></div><div class="view-column"></div></div></section>
+      <section id="view-storage" hidden>
+        <section data-panel="field" class="card field-card"><div class="card-heading"><h3 title="Pedro coordinates, inches. Origin at the audience-left corner, +X right, +Y away from the audience. Click the field to jump to when the robot was there.">Field</h3><a id="field-3d" class="text-button field-3d-link" href="/3d" target="maxscope-3d" title="Experimental: this run on a 3D field, in its own tab">3D ↗</a><label class="field-command-toggle" title="BIOBUZZ field elements: HIVES, FLOWERS, LOADING ZONES, GARDENS and tile names (2026-27 manual, ±1 in.)"><input id="field-elements-toggle" type="checkbox" checked aria-label="Show BIOBUZZ field elements">BIOBUZZ</label><label class="field-command-toggle"><input id="field-commands-toggle" type="checkbox" checked aria-label="Show active commands on field">Commands</label><label id="field-turret-option" class="field-command-toggle" hidden title="Turret camera direction (the servo model's angle) and, while it sees the goal, where the goal is"><input id="field-turret-toggle" type="checkbox" checked aria-label="Show turret camera and goal on field">Turret</label></div>
           <div id="field-activity" class="field-activity"><span class="field-activity-heading">Running</span><div id="field-active-commands" aria-label="Active commands on field"></div></div>
           <div class="field-wrap"><canvas id="field" aria-label="Robot field playback in native Pedro coordinates"></canvas><span id="pose-status" class="field-status"></span><span id="field-hint" class="field-status field-hint" role="status" hidden></span><span id="field-zoom" class="field-status field-zoom" hidden><span id="field-zoom-label"></span><button id="field-zoom-reset" class="text-button">Follow playback</button></span><span id="turret-status" class="field-status turret-status" hidden></span></div>
           <div class="pose-readouts"><div>X <strong id="pose-x">—</strong><small>in</small></div><div>Y <strong id="pose-y">—</strong><small>in</small></div><div>Heading <strong id="pose-h">—</strong><small>°</small></div></div>
@@ -49,24 +53,21 @@
           <div id="overlay-poses" class="overlay-poses" hidden></div>
           <div class="field-caption"><span id="field-size"></span></div>
         </section>
-        <section id="metrics" class="metrics" aria-label="Run summary"></section>
-      </section>
-      <section id="panel-signals" class="view-panel" role="tabpanel" aria-labelledby="tab-signals" hidden>
-        <section class="card signals-card"><div class="card-heading"><h3 title="Click to seek · Scroll to zoom · Drag to pan · F follows playback">Signals</h3><button id="add-graph" class="channel-select">+ Graph</button>
+        <section data-panel="signals" class="card signals-card"><div class="card-heading"><h3 title="Click to seek · Scroll to zoom · Drag to pan · F follows playback">Signals</h3><button id="add-graph" class="channel-select">+ Graph</button>
           <span class="window-controls" role="group" aria-label="Graph window"><button data-window="5" aria-pressed="false">5 s</button><button data-window="10" aria-pressed="true">10 s</button><button data-window="30" aria-pressed="false">30 s</button><button data-window="all" aria-pressed="false">All</button></span><button id="follow" class="button follow" title="Put the graphs back on the playback cursor (F)" hidden>Follow playback</button></div>
           <div id="charts"></div>
         </section>
-      </section>
-      <section id="view-storage" hidden>
-        <section class="card"><div class="card-heading"><h3>Commands</h3><span id="coverage" class="pill"></span></div><p id="coverage-note" class="section-note"></p><div id="active" class="active-commands"></div><div id="commands" class="commands"></div></section>
-      </section>
-      <section id="panel-events" class="view-panel" role="tabpanel" aria-labelledby="tab-events" hidden>
-        <section class="card"><div class="card-heading"><h3>Events</h3><select id="event-filter" aria-label="Event filter"><option value="all">All events</option><option value="faults">Faults & warnings</option></select></div><div id="events" class="events"></div></section>
-      </section>
-      <section hidden>
-      <section class="card problems-card"><div class="card-heading"><h3 title="Flagged from logged channels: battery under 9.5 V, loops over 50 ms, disconnects, localizer faults, pose jumps over 3 in, fault events and failed commands. [ and ] step between them.">Problems</h3><span id="problem-count" class="pill"></span><span class="problem-nav"><button id="problem-prev" class="text-button" title="Previous problem ( [ )">‹ Prev</button><button id="problem-next" class="text-button" title="Next problem ( ] )">Next ›</button></span></div>
+        <section data-panel="shots" class="card"><div class="card-heading"><h3 title="One row per Shot Calibration burst. RPM at feed is the flywheel when the feeder started; lowest is the dip while feeding. Click a row for its graph.">Shots</h3>
+          <select id="shots-scope" aria-label="Runs to show"><option value="all">All runs</option><option value="day">This day</option><option value="run">This run</option></select>
+          <label class="shots-option">Fit bursts with at least <select id="shots-made" aria-label="Balls made"><option>1</option><option>2</option><option selected>3</option><option>4</option></select> made</label>
+          <button id="shots-copy" class="button primary" title="Distance, RPM and hood of the highlighted bursts"></button><button id="shots-csv" class="button">CSV</button></div>
+          <div class="shots-scroll"><table id="shots-table" class="shots"><thead><tr><th>Burst</th><th>Distance in</th><th>Set RPM</th><th>RPM at feed</th><th>Lowest RPM</th><th>Hood</th><th>Balls</th><th>Made</th></tr></thead><tbody id="shots-body"></tbody></table></div>
+          <p id="shots-empty" class="empty" hidden></p></section>
+        <section data-panel="commands" class="card"><div class="card-heading"><h3>Commands</h3><span id="coverage" class="pill"></span></div><p id="coverage-note" class="section-note"></p><div id="active" class="active-commands"></div><div id="commands" class="commands"></div></section>
+        <section data-panel="events" class="card"><div class="card-heading"><h3>Events</h3><select id="event-filter" aria-label="Event filter"><option value="all">All events</option><option value="faults">Faults & warnings</option></select></div><div id="events" class="events"></div></section>
+        <section data-panel="problems" class="card problems-card"><div class="card-heading"><h3 title="Flagged from logged channels: battery under 9.5 V, loops over 50 ms, disconnects, localizer faults, pose jumps over 3 in, fault events and failed commands. [ and ] step between them.">Problems</h3><span id="problem-count" class="pill"></span><span class="problem-nav"><button id="problem-prev" class="text-button" title="Previous problem ( [ )">‹ Prev</button><button id="problem-next" class="text-button" title="Next problem ( ] )">Next ›</button></span></div>
         <div id="problem-kinds" class="problem-kinds"></div><div id="problems" class="problems"></div></section>
-      <section class="card inputs-card"><div class="card-heading"><h3 title="Stick values after deadband">Gamepads</h3></div><div id="gamepads" class="gamepads"></div></section>
+        <section data-panel="gamepads" class="card inputs-card"><div class="card-heading"><h3 title="Stick values after deadband">Gamepads</h3></div><div id="gamepads" class="gamepads"></div></section>
       </section>
     </div>
   </main>

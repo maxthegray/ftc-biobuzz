@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "logs"))
 import analyze_wpilog  # noqa: E402
 import battery  # noqa: E402
+import shots  # noqa: E402
 import traction  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -253,6 +254,7 @@ class LogLibrary:
         self.names = {}
         self.cache = OrderedDict()
         self.found = {}
+        self.shot_rows = {}
         self.lock = threading.RLock()
         # Run lengths for the library, scanned in the background and keyed by file identity.
         self.summaries = {}
@@ -373,6 +375,25 @@ class LogLibrary:
                 self.found[ident] = {"problems": found, "counts": counts}
             return self.found[ident]
 
+    def shots(self):
+        """Every burst of every Shot Calibration run, newest run first. Each run is parsed once, and
+        outside the cache of open runs, so building the table doesn't evict them."""
+        with self.lock:
+            # A log pulled again has a new id; the latest one per file counts.
+            latest = {path: ident for ident, path in self.paths.items()}
+            runs = [(ident, path, self.names[ident]) for path, ident in latest.items()
+                    if self.names[ident].startswith("ShotCalibration") and path.is_file()]
+        runs.sort(key=lambda run: analyze_wpilog.run_timestamp_from_filename(run[2]) or "", reverse=True)
+        rows = []
+        for ident, path, name in runs:
+            if ident not in self.shot_rows:
+                try:
+                    self.shot_rows[ident] = shots.bursts(analyze_wpilog.parse_wpilog(path)[0])
+                except (ValueError, OSError):
+                    self.shot_rows[ident] = []
+            rows += [{"runId": ident, "run": name, **row} for row in self.shot_rows[ident]]
+        return rows
+
 
 def handler_for(library):
     class Handler(BaseHTTPRequestHandler):
@@ -417,6 +438,8 @@ def handler_for(library):
                     self.send_json(library.overview(query.get("id", [""])[0]))
                 elif url.path == "/api/problems":
                     self.send_json(library.problems(query.get("id", [""])[0]))
+                elif url.path == "/api/shots":
+                    self.send_json(library.shots())
                 elif url.path == "/api/series":
                     self.send_json(library.series(query.get("id", [""])[0], query.get("channel", [])))
                 else:
@@ -425,6 +448,7 @@ def handler_for(library):
                              "/ui.js": ("ui.js", "text/javascript"),
                              "/layout.js": ("layout.js", "text/javascript"),
                              "/charts.js": ("charts.js", "text/javascript"),
+                             "/shots.js": ("shots.js", "text/javascript"),
                              "/field.js": ("field.js", "text/javascript"),
                              "/overlays.js": ("overlays.js", "text/javascript"),
                              "/field-elements.js": ("field-elements.js", "text/javascript"),
