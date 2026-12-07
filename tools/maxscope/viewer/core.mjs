@@ -349,24 +349,6 @@ export function discreteIntervals(series, end) {
   });
 }
 
-// BIOBUZZ milestones on the log clock, from the op-mode start event.
-// Null when the op-mode never started.
-export function matchPhases(match) {
-  const start = match?.startSec;
-  if (!finite(start)) return null;
-  const phases = match.kind === 'auto'
-    ? [['INIT', 0, start], ['AUTO', start, start + match.autoSec], ['AFTER AUTO', start + match.autoSec, Infinity]]
-    : [['INIT', 0, start], ['TELEOP', start, start + match.flowerUnlockSec],
-      ['FLOWER OWNERSHIP UNLOCKED', start + match.flowerUnlockSec, start + match.finalTwentySec],
-      ['FINAL 20 SECONDS', start + match.finalTwentySec, start + match.driverSec],
-      ['AFTER MATCH', start + match.driverSec, Infinity]];
-  const end = start + (match.kind === 'auto' ? match.autoSec : match.driverSec);
-  return {start, end, phases: phases.map(([name, from, to]) => ({name, from, to})),
-    marks: match.kind === 'auto' ? [{tSec: start, label: 'start'}, {tSec: end, label: '0:30'}]
-      : [{tSec: start, label: 'start'}, {tSec: start + match.flowerUnlockSec, label: 'FLOWER ownership unlocked'},
-        {tSec: start + match.finalTwentySec, label: 'Final 20 seconds'}, {tSec: end, label: '2:00'}]};
-}
-
 // Timeline ticks: labelled ones on round times from `origin` (the op-mode start), at least 64 px apart,
 // with four unlabelled ones between.
 export function timelineTicks(length, origin, width) {
@@ -379,16 +361,6 @@ export function timelineTicks(length, origin, width) {
 }
 
 export const minutes = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-
-// The phase at `time` and what the driver station clock would read: time left in the period, or
-// time past its end.
-export function phaseAt(match, time) {
-  const phase = match?.phases.find(item => time >= item.from && time < item.to);
-  if (!phase) return null;
-  if (phase.name === 'INIT') return {name: phase.name, clock: ''};
-  if (phase.to === Infinity) return {name: phase.name, clock: `+${minutes(time - match.end)}`};
-  return {name: phase.name, clock: `${minutes(Math.ceil(match.end - time - 1e-9))} left`};
-}
 
 // Each time the robot passed within `radiusIn` of `point`, as {startSec, endSec, atSec}, where
 // atSec is that pass's closest sample.

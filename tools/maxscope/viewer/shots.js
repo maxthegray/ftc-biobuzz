@@ -46,7 +46,7 @@ export function createShots({openBurst}) {
       line.classList.toggle('struck', row.struck);
       line.tabIndex = 0;
       const balls = node('td', 'shot-balls');
-      for (const ball of row.balls) balls.append(node('span', ball === 'O' ? 'ball made' : 'ball'));
+      for (const ball of row.balls) balls.append(node('span', ball === 'O' ? 'ball made' : 'ball', ball));
       if (row.balls) {
         balls.title = [...row.balls].map(ball => ball === 'O' ? 'made' : 'missed').join(', ');
         balls.setAttribute('aria-label', balls.title);

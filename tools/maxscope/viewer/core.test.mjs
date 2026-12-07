@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, timelineTicks, posePasses, nextPass, followWindow, desmosRows, shotsCsv} from './core.mjs';
+import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass, followWindow, desmosRows, shotsCsv} from './core.mjs';
 
 test('Pedro field corners retain their axes with only screen Y inverted', () => {
   const view = {minX: 0, minY: 0, span: 141.5};
@@ -288,34 +288,6 @@ test('problem stepping and the problems under the cursor', () => {
   assert.deepEqual(problemsAt(problems, 3), [problems[0]]);
   assert.deepEqual(problemsAt(problems, 6.05), [problems[1]]);
   assert.deepEqual(problemsAt(problems, 5), []);
-});
-
-test('match clock follows BIOBUZZ milestones and counts down to the end of teleop', () => {
-  const teleop = matchPhases({kind: 'teleop', startSec: 2, autoSec: 30, driverSec: 120, flowerUnlockSec: 60, finalTwentySec: 100});
-  assert.deepEqual(teleop.marks.map(mark => [mark.tSec, mark.label]),
-    [[2, 'start'], [62, 'FLOWER ownership unlocked'], [102, 'Final 20 seconds'], [122, '2:00']]);
-  assert.deepEqual(phaseAt(teleop, 1), {name: 'INIT', clock: ''});
-  assert.deepEqual(phaseAt(teleop, 2), {name: 'TELEOP', clock: '2:00 left'});
-  assert.deepEqual(phaseAt(teleop, 2.5), {name: 'TELEOP', clock: '2:00 left'});
-  assert.deepEqual(phaseAt(teleop, 61.999), {name: 'TELEOP', clock: '1:01 left'});
-  assert.deepEqual(phaseAt(teleop, 62), {name: 'FLOWER OWNERSHIP UNLOCKED', clock: '1:00 left'});
-  assert.deepEqual(phaseAt(teleop, 92), {name: 'FLOWER OWNERSHIP UNLOCKED', clock: '0:30 left'});
-  assert.deepEqual(phaseAt(teleop, 101.999), {name: 'FLOWER OWNERSHIP UNLOCKED', clock: '0:21 left'});
-  assert.deepEqual(phaseAt(teleop, 102), {name: 'FINAL 20 SECONDS', clock: '0:20 left'});
-  assert.deepEqual(phaseAt(teleop, 121.999), {name: 'FINAL 20 SECONDS', clock: '0:01 left'});
-  assert.deepEqual(phaseAt(teleop, 122), {name: 'AFTER MATCH', clock: '+0:00'});
-  assert.deepEqual(phaseAt(teleop, 135), {name: 'AFTER MATCH', clock: '+0:13'});
-});
-
-test('autonomous and unstarted runs have no teleop milestones', () => {
-  const auto = matchPhases({kind: 'auto', startSec: 1, autoSec: 30, driverSec: 120, flowerUnlockSec: 60, finalTwentySec: 100});
-  assert.deepEqual(auto.marks.map(mark => [mark.tSec, mark.label]), [[1, 'start'], [31, '0:30']]);
-  assert.deepEqual(phaseAt(auto, 1), {name: 'AUTO', clock: '0:30 left'});
-  assert.deepEqual(phaseAt(auto, 20), {name: 'AUTO', clock: '0:11 left'});
-  assert.deepEqual(phaseAt(auto, 31), {name: 'AFTER AUTO', clock: '+0:00'});
-  assert.deepEqual(phaseAt(auto, 40), {name: 'AFTER AUTO', clock: '+0:09'});
-  assert.equal(matchPhases({kind: 'teleop', startSec: null}), null);
-  assert.equal(matchPhases(null), null);
 });
 
 test('clicking the field finds every pass near the point and cycles through them', () => {

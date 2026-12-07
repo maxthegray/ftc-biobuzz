@@ -616,13 +616,6 @@ export function createCharts({seek, saveLayout, onWindow}) {
         ctx.fillStyle = colors.warning; ctx.fillRect(a - 1, top - 3, Math.max(2, b - a), bottom - top + 6);
       }
       ctx.globalAlpha = 1;
-      ctx.font = colors.mono; ctx.textAlign = 'left';
-      for (const mark of state.match?.marks || []) {
-        if (mark.tSec < start || mark.tSec > end) continue;
-        ctx.strokeStyle = colors['chart-label']; ctx.globalAlpha = 0.6; ctx.setLineDash([2, 4]);
-        ctx.beginPath(); ctx.moveTo(x(mark.tSec), top - 3); ctx.lineTo(x(mark.tSec), bottom + 3); ctx.stroke(); ctx.setLineDash([]);
-        ctx.globalAlpha = 1; ctx.fillStyle = colors['chart-label']; ctx.fillText(mark.label, x(mark.tSec) + 4, top + 8);
-      }
       const stroke = (points, y) => {
         ctx.beginPath();
         let connected = false, previousValue = null;

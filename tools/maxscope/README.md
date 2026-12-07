@@ -84,12 +84,7 @@ reduced trail; the coordinate readout always uses the full pose series.
   in this browser; until you pick one, the viewer follows the system setting.
 - Every time shown counts from the op-mode `start` event, like the driver
   station; init time is negative and hovering the clock shows the log time.
-  Under the clock, BIOBUZZ's TELEOP / FLOWER OWNERSHIP UNLOCKED / FINAL 20
-  SECONDS and time left in the 2:00 driver period (AUTO and 0:30 for op-modes
-  named `…Auto`), then time past the end. Start, FLOWER ownership unlocked
-  at 1:00 left, the final 20 seconds, and the end of the period are marked
-  under the timeline and on every graph. Timing comes from `RobotConfig.Match`,
-  with BIOBUZZ defaults if its source is unavailable. A run is opened at its start.
+  A run is opened at its start.
 - Drag the playhead on the timeline, click a graph, event, or command bar to seek.
 - Click the field to jump to when the robot was there. If it passed that spot
   more than once, the note says how many times and each click goes to the
@@ -218,8 +213,7 @@ library; `shots.py` builds it. Filter to the open run or its day.
 - **Set RPM**, hood and distance are from the `SHOT FIRED` event, when Cross was
   pressed. **RPM at feed** is the measured flywheel speed when the feeder
   started; **Lowest RPM** is the dip while the feeder ran.
-- **Balls** are the Circle/Square marks in firing order: a filled green dot is made, a hollow red ring is
-  missed. They say which ball,
+- **Balls** are the Circle/Square marks in firing order: O is made, X is missed. They say which ball,
   not when it left, so RPM is per burst.
 - Click a row to open its run and graph that burst with the Shooter preset:
   flywheel and feeder as lines, the blocker as an open/closed strip.

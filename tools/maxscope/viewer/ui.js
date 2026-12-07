@@ -3,7 +3,7 @@ import {finite} from './core.mjs';
 export const $ = id => document.getElementById(id);
 export const state = {logs: [], run: null, time: 0, playing: false, generation: 0, charts: [], options: [],
   series: new Map(), window: [0, 1], events: [], eventNodes: [], commandCursors: [], graphGeneration: 0, frame: null,
-  match: null, follow: true, windowLength: 10, hoverTime: null, hoverChart: null, showShort: false, knownIds: null, newIds: new Set(), openedOnce: false, problems: [], problemCounts: {}, problemsOn: false, problemGeneration: 0, problemFilter: null, problemNodes: [], overlays: [], activeTab: 'field', pickerChart: null, layout: null, focusedChart: null};
+  follow: true, windowLength: 10, hoverTime: null, hoverChart: null, showShort: false, knownIds: null, newIds: new Set(), openedOnce: false, problems: [], problemCounts: {}, problemsOn: false, problemGeneration: 0, problemFilter: null, problemNodes: [], overlays: [], activeTab: 'field', pickerChart: null, layout: null, focusedChart: null};
 export const fmt = (n, digits = 2) => finite(n) ? n.toFixed(digits) : '—';
 export const node = (tag, className, text) => {
   const element = document.createElement(tag);
@@ -34,7 +34,7 @@ export function iconButton(name, label, className = '') {
 
 // Times shown to people count from the op-mode start, like the driver station; init is negative.
 // `start` is another run's start when labelling an overlay run's own clock.
-export function fmtTime(time, digits = 2, start = state.run?.match?.startSec ?? 0) {
+export function fmtTime(time, digits = 2, start = state.run?.startSec ?? 0) {
   const value = time - (start ?? 0);
   return finite(value) ? `${value < -0.5 * 10 ** -digits ? '−' : ''}${Math.abs(value).toFixed(digits)} s` : '—';
 }

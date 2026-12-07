@@ -5,12 +5,12 @@
 // +Y away from the audience, inches.
 import * as THREE from './vendor/three/three.module.js';
 import {OrbitControls} from './vendor/three/OrbitControls.js';
-import {finite, sampleAt, indexAt, matchPhases, phaseAt, ROBOT_HALF_IN} from './core.mjs';
+import {finite, sampleAt, indexAt, ROBOT_HALF_IN} from './core.mjs';
 import {BIOBUZZ, flowerPoints, hiveStates} from './field-elements.js';
 import {runLabel, runDate, icon} from './ui.js';
 
 const $ = id => document.getElementById(id);
-const page = {run: null, match: null, time: 0, playing: false, frame: null, view: 'audience', poses: [], generation: 0};
+const page = {run: null, time: 0, playing: false, frame: null, view: 'audience', poses: [], generation: 0};
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
 const WALL_HEIGHT = 12, ROBOT_HEIGHT = 12, TRAIL_POINTS = 4000;
 
@@ -201,9 +201,8 @@ function updateScene() {
     camera.position.lerp(new THREE.Vector3(pose[0], pose[1], 0).addScaledVector(back, -70).add(new THREE.Vector3(0, 0, 45)), 0.15);
     controls.target.lerp(new THREE.Vector3(pose[0], pose[1], 6).addScaledVector(back, 30), 0.2);
   }
-  const start = page.run.match?.startSec ?? 0, t = page.time - start;
-  const phase = phaseAt(page.match, page.time);
-  $('time').textContent = `${t < 0 ? '−' : ''}${Math.abs(t).toFixed(2)} s${phase ? ` · ${phase.name}${phase.clock ? ' ' + phase.clock : ''}` : ''}`;
+  const start = page.run.startSec ?? 0, t = page.time - start;
+  $('time').textContent = `${t < 0 ? '−' : ''}${Math.abs(t).toFixed(2)} s`;
   $('pose').textContent = valid ? `X ${pose[0].toFixed(1)} · Y ${pose[1].toFixed(1)} in · ${(pose[2] * 180 / Math.PI).toFixed(0)}°` : 'No pose';
   $('scrub').value = page.time;
 }
@@ -222,7 +221,7 @@ async function load(id, time = null) {
     const run = await response.json();
     if (!response.ok) throw new Error(run.error || 'Could not read this log');
     if (generation !== page.generation) return;
-    page.run = run; page.match = matchPhases(run.match); page.poses = run.playback.pose || [];
+    page.run = run; page.poses = run.playback.pose || [];
     buildScene(run.fieldLengthIn); buildTrail();
     world.elements.visible = $('elements').checked;
     $('run').value = id;
@@ -230,7 +229,7 @@ async function load(id, time = null) {
     $('field3d-note').hidden = Boolean(page.poses.length);
     $('field3d-note').textContent = page.poses.length ? '' : 'This run has no pose channel.';
     if (!camera.userData.placed) { setView(page.view); camera.userData.placed = true; }
-    setTime(time ?? Math.max(run.match?.startSec ?? 0, page.poses[0]?.[0] ?? 0));
+    setTime(time ?? Math.max(run.startSec ?? 0, page.poses[0]?.[0] ?? 0));
   } catch (error) {
     if (generation === page.generation) $('field3d-note').textContent = error.message;
   }

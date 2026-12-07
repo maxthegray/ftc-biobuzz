@@ -1,4 +1,4 @@
-import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, channelTree, discreteOptions, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, timelineTicks, minutes, posePasses, nextPass} from './core.mjs';
+import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, channelTree, discreteOptions, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, minutes, posePasses, nextPass} from './core.mjs';
 import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, refreshColors, runLabel, runDay, runClock, runDate, setIcon, iconButton} from './ui.js';
 import {createOverlays, shownOverlays, MAX_OVERLAYS} from './overlays.js';
 import {createCharts} from './charts.js';
@@ -124,7 +124,6 @@ async function openRun(id) {
     state.series = new Map(Object.entries(run.playback));
     state.window = [0, Math.max(run.endSec, 0.001)];
     state.follow = true;
-    state.match = matchPhases(run.match);
     state.hoverTime = null;
     state.options = channelOptions(run.channels);
     state.channelTree = channelTree(state.options);
@@ -168,7 +167,7 @@ async function openRun(id) {
     renderLibrary();
     shots.render();
     // Op-mode start, or the first pose after it: the start event lands a loop before any sample.
-    seek(Math.max(state.match?.start ?? 0, run.loggedPose[0]?.[0] ?? 0));
+    seek(Math.max(state.run.startSec ?? 0, run.loggedPose[0]?.[0] ?? 0));
     const warnings = [];
     if (run.report.truncated) warnings.push('The log ends mid-record. Everything before that is shown.');
     if (run.report.empty) warnings.push('The log has no readable samples.');
@@ -305,32 +304,17 @@ function renderMarkers() {
   }));
 }
 
-// The timeline's ticks, counted from the op-mode start, and the match milestones hanging from it.
+// The timeline's ticks, counted from the op-mode start.
 function renderTimeline() {
   const length = Math.max(state.run.endSec, 0.001), width = $('ticks').clientWidth;
   if (!width) return;
-  $('ticks').replaceChildren(...timelineTicks(length, state.match?.start ?? 0, width).map(({tSec, label}) => {
+  $('ticks').replaceChildren(...timelineTicks(length, state.run.startSec ?? 0, width).map(({tSec, label}) => {
     const tick = node('span', label === null ? 'tick' : 'tick major');
     tick.style.setProperty('--at', String(tSec / length));
     if (label !== null) tick.append(node('span', '', label));
     tick.classList.toggle('flip', (1 - tSec / length) * width < 30);
     return tick;
   }));
-  $('phase-marks').replaceChildren(...(state.match?.marks || []).filter(mark => mark.tSec <= state.run.endSec).map(mark => {
-    const tick = node('span', 'phase-mark');
-    tick.append(node('span', '', mark.label));
-    tick.title = `${mark.label} · ${fmtTime(mark.tSec)}`;
-    tick.style.setProperty('--at', String(mark.tSec / length));
-    return tick;
-  }));
-  // A label that would run off the end hangs left of its tick; one that would cover the last is dropped.
-  let last = -Infinity;
-  for (const tick of $('phase-marks').children) {
-    const label = tick.firstChild, edge = $('phase-marks').getBoundingClientRect().right;
-    tick.classList.toggle('flip', label.getBoundingClientRect().right > edge);
-    const box = label.getBoundingClientRect();
-    if (box.left < last + 6) label.hidden = true; else last = box.right;
-  }
 }
 
 async function stepProblem(direction) {
@@ -486,9 +470,6 @@ function seek(time) {
   if (syncWindow()) updateWindowControls();
   $('time').textContent = fmtTime(state.time);
   $('time').title = `Log time ${fmt(state.time, 3)} s`;
-  const phase = phaseAt(state.match, state.time);
-  $('phase').hidden = !phase;
-  if (phase) { $('phase').textContent = phase.clock ? `${phase.name} · ${phase.clock}` : phase.name; $('phase').dataset.phase = phase.name; }
   drawField(); drawCharts(); updateDetails();
 }
 

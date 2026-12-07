@@ -138,7 +138,7 @@ export function createOverlays({onChange, downsample}) {
       line.style.setProperty('--run', `var(--overlay-${overlay.slot})`);
       line.append(node('span', 'overlay-swatch', overlay.letter));
       line.append(node('span', '', state.time < (poses[0]?.[0] ?? Infinity) || !Array.isArray(pose) ? 'not started yet'
-        : `X ${fmt(pose[0])} · Y ${fmt(pose[1])} in · ${fmt(pose[2] * 180 / Math.PI, 1)}° · at ${fmtTime(state.time - overlay.offset, 2, overlay.run.match?.startSec)}`));
+        : `X ${fmt(pose[0])} · Y ${fmt(pose[1])} in · ${fmt(pose[2] * 180 / Math.PI, 1)}° · at ${fmtTime(state.time - overlay.offset, 2, overlay.run.startSec)}`));
       return line;
     });
     $('overlay-poses').hidden = !lines.length;

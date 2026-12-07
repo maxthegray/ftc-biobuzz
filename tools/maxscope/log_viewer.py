@@ -161,31 +161,7 @@ def problems(records, report):
     return kept, counts
 
 
-# BIOBUZZ timing comes from the robot code so the viewer and controller cues agree.
 SHORT_RUN_SEC = 5
-
-
-def match_timing():
-    config = ROOT / "TeamCode/src/main/kotlin/org/firstinspires/ftc/teamcode/RobotConfig.kt"
-    try:
-        source = config.read_text()
-    except OSError:
-        source = ""
-    timing = {}
-    for key, constant, fallback in (
-        ("autoSec", "AUTO_NANOS", 30.0),
-        ("driverSec", "DRIVER_NANOS", 120.0),
-        ("flowerUnlockSec", "FLOWER_UNLOCK_NANOS", 60.0),
-        ("finalTwentySec", "FINAL_TWENTY_NANOS", 100.0),
-    ):
-        match = re.search(rf"\bconst val {constant}\s*=\s*([\d_]+)L\b", source)
-        timing[key] = int(match[1].replace("_", "")) / 1e9 if match else fallback
-    return timing
-
-
-def match_info(name, start):
-    kind = "auto" if re.search(r"auto", Path(name).stem.split("-")[0], re.I) else "teleop"
-    return {"kind": kind, "startSec": start, **match_timing()}
 
 
 def scan_run(path):
@@ -352,7 +328,7 @@ class LogLibrary:
                 channels.append({"name": name, "type": types.get(name), "count": len(series),
                                  "components": length})
             return {"id": ident, "name": self.names[ident], "report": report,
-                    "match": match_info(self.names[ident], raw.get("opModeStartSec")),
+                    "startSec": raw.get("opModeStartSec"),
                     "endSec": max(timestamps, default=0) / 1e6,
                     "fieldLengthIn": field_length(), "channels": channels,
                     "playback": series_seconds(records, PLAYBACK_CHANNELS),

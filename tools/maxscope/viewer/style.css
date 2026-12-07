@@ -53,8 +53,8 @@
   --selected: #d3e9eb;
 
   /* Made and missed */
-  --success: #187a35;
-  --failure: #c42b2b;
+  --success: #15722f;
+  --failure: #bd2626;
   /* Faults and warnings */
   --warning: #a34a00;
   --neutral: #a9b1b7;
@@ -131,7 +131,7 @@
   --selected: #143338;
 
   --success: #46b866;
-  --failure: #f0625d;
+  --failure: #f47671;
   --warning: #f0994a;
   --neutral: #59626a;
 
@@ -467,19 +467,16 @@ header {
 
 .play { width: 36px; padding: 0 !important; }
 .play .icon { fill: currentColor; }
-.clock { min-width: 124px; }
-.time { display: block; font-size: var(--text-xl); line-height: 1.2; white-space: nowrap; }
-.phase { display: block; color: var(--muted); font-size: var(--text-xs); line-height: 1.3; white-space: nowrap; }
-.phase[data-phase="FINAL 20 SECONDS"] { color: var(--warning); }
+.time { min-width: 108px; font-size: var(--text-xl); line-height: 1.2; white-space: nowrap; }
 .duration { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
 
 /* The playhead is the range thumb, 11px wide, so its stem sits half a thumb in from either end of
-   the track. Ticks, faults and marks are inset by the same amount to line up with it. */
+   the track. Ticks and faults are inset by the same amount to line up with it. */
 .scrub-wrap {
   position: relative;
   flex: 1;
   min-width: 40px;
-  height: 52px;
+  height: 38px;
   border-radius: var(--radius-control);
 }
 
@@ -518,7 +515,7 @@ header {
   clip-path: polygon(0 0, 100% 0, 100% 6px, 6.5px 11px, 6.5px 100%, 4.5px 100%, 4.5px 11px, 0 6px);
 }
 
-.ticks, .scrub-markers, .phase-marks { position: absolute; right: 5.5px; left: 5.5px; }
+.ticks, .scrub-markers { position: absolute; right: 5.5px; left: 5.5px; }
 .ticks { top: 0; height: 36px; border-bottom: 1px solid var(--neutral); }
 .tick { position: absolute; bottom: 0; left: calc(var(--at) * 100%); width: 1px; height: 5px; background: var(--neutral); }
 .tick.major { height: 20px; background: var(--muted); }
@@ -541,11 +538,6 @@ header {
 
 .scrub-marker.fault { background: var(--warning); }
 .scrub-marker:hover { outline: 1px solid var(--ink); }
-
-.phase-marks { top: 36px; height: 16px; }
-.phase-mark { position: absolute; top: 0; left: calc(var(--at) * 100%); height: 12px; border-left: 1px solid var(--ink); }
-.phase-mark span { position: absolute; top: 2px; left: 4px; font-size: var(--text-xs); line-height: 14px; white-space: nowrap; }
-.phase-mark.flip span { right: 4px; left: auto; }
 
 /* Tabs and panels */
 .tab-row { margin: 0 0 var(--space-2); }
@@ -696,8 +688,8 @@ header {
 .shot.current td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 .shot:focus-visible { outline-offset: -2px; }
 .shot .none { color: var(--muted); font-family: var(--font-ui); font-style: italic; }
-.ball { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border: 2px solid var(--failure); border-radius: 50%; vertical-align: -1px; }
-.ball.made { border-color: var(--success); background: var(--success); }
+.ball { display: inline-block; width: 13px; color: var(--failure); font-weight: var(--strong); }
+.ball.made { color: var(--success); }
 .shot.struck td:not(.shot-action, .shot-balls, .shot-flags) { text-decoration: line-through; }
 .shot.struck .ball { opacity: .5; }
 .shot-flags span { display: inline-flex; align-items: center; gap: 3px; margin-right: var(--space-3); vertical-align: middle; }
