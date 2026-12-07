@@ -194,13 +194,14 @@ robot's front; Triangle/Circle nudge `secondServoTrim` to the lowest `control am
 `encoderReversed`. Touchpad also zeroes the encoder. Cross tracks a tag,
 Square stops. Copy the values into `TurretConfig`.
 
-### Shot table (Shot Test)
+### Shot functions (Shot Test)
 
 Operator: Triangle flywheel, dpad up/down RPM ±100, R1/L1 ±10, dpad
 right/left hood ±0.005, Cross fires one ball, Circle = made, Square = missed.
 At 4–5 distances, try RPM/hood pairs, mark every shot, then `make pull-logs`
-and read the `SHOT FIRED … / SHOT MADE` events. Add the best made shot per
-distance to `ShotModel.table` as `ShotPoint(distance, rpm, hood)`, nearest first.
+and read the `SHOT FIRED … / SHOT MADE` events. Fit RPM and
+hood against distance over the best made shots and put the two functions in
+`shotRpm` and `shotHood` (`ShooterSubsystem.kt`).
 
 ## Logs
 

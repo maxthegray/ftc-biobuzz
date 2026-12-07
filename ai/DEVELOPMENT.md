@@ -271,20 +271,19 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 `TransferSubsystem`, `ShooterSubsystem` and `TurretSubsystem`.
 
 **Intake and Transfer:**
-- Names are in `RobotConfig.Intake` / `RobotConfig.Transfer`. The motor names
-  are lists, so a second motor is one more name.
+- Names are in `RobotConfig.Intake` / `RobotConfig.Transfer`.
 - Powers, blocker positions and the blocker travel time are in
   `IntakeConfig` / `TransferConfig`: not tuned yet (use Panels), except
   the blocker's closed 0.25 / open 0.63 (measured in Blocker Test).
 - Intake: `collect()` / `eject()`.
-- Transfer owns the middle motors and the blocker servo together, so motors
-  never push into a closed blocker:
-  - `hold()` is the default (blocker closed, motors off);
+- Transfer owns the feeder motor and the blocker servo together, so the motor
+  never pushes into a closed blocker:
+  - `hold()` is the default (blocker closed, motor off);
   - `stage()` pushes balls up against the closed blocker;
   - `feed(ready)` is one mag dump: the blocker opens the first time `ready`
-    is true and stays open until it ends; the motors run while `ready`,
+    is true and stays open until it ends; the motor runs while `ready`,
     after `blockerTravelMs`;
-  - `reverse()` runs the motors backwards with the blocker closed.
+  - `reverse()` runs the motor backwards with the blocker closed.
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
 - Match RED / Match BLUE and Shot Test register them; `init` fails on a missing device.
 
@@ -351,7 +350,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 
 **Shooter: flywheel and hood** (`ShooterSubsystem.kt`):
 - Hardware names are in `RobotConfig.Shooter`: flywheel `shooterMotor`
-  (a list, so a second motor is one more name; goBILDA 6000 rpm, 28 ticks
+  (goBILDA 6000 rpm, 28 ticks
   per revolution, gear ratio 1.0: not confirmed on the robot) and the hood servo `hoodServo`
   (position `HOOD_MIN` 0.0 to `HOOD_MAX` 0.3).
 - `spin { shot }` takes a `Shot(rpm, hood)` every tick and runs until
@@ -363,13 +362,12 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   falls back to uncompensated. `atSpeed` is true once the measured RPM has
   stayed within `atSpeedRpm` of the target for `atSpeedMs`: wait for it before
   feeding. `kV`, `kS`, `kP` are not tuned yet (use Panels).
-- `ShotModel.shotFor(distanceIn)` interpolates linearly over
-  `ShotModel.table` (`ShotPoint(distanceIn, rpm, hood)`, nearest first). The input
-  is `GoalSighting.distanceIn`. The table is empty until shots at measured
-  distances are recorded; outside it, or with no distance, the answer is null,
-  so `spin` keeps the last valid shot.
-- `forDistance { distanceIn }` is `spin` at `ShotModel.shotFor` of the goal
-  distance (logged as "Shooter for distance"). `readyToFire(shooter, turret)`
+- `shotRpm(distanceIn)` and `shotHood(distanceIn)` are plain functions fitted
+  to measured shots. The input is `GoalSighting.distanceIn`. They are
+  placeholders returning `defaultRpm` / `defaultHood` until then. Clamp the
+  distance to the fitted range inside them.
+- `forDistance { distanceIn }` is `spin` at those two for the goal distance
+  (logged as "Shooter for distance"); a NaN distance keeps the last shot. `readyToFire(shooter, turret)`
   is `atSpeed && turret.onTarget && turret.goalCentred`: the gate for feeding a
   shot. Centring needs the Limelight pipeline's Full 3D and two tags of the CELL
   within the last 3 s; without it R2 never feeds.

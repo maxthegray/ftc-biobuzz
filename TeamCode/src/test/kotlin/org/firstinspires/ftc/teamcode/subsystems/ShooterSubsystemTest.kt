@@ -30,7 +30,6 @@ class ShooterSubsystemTest {
     @Before
     fun setUp() {
         Scheduler.reset()
-        ShotModel.table.clear()
         val hardwareMap = FakeHardwareMap()
         hardwareMap.put(RobotConfig.Shooter.MOTOR, motor.device)
         hardwareMap.put(RobotConfig.Shooter.HOOD_SERVO, hoodServo.device)
@@ -42,7 +41,6 @@ class ShooterSubsystemTest {
     @After
     fun tearDown() {
         Scheduler.reset()
-        ShotModel.table.clear()
         savedConfig.restore()
     }
 
@@ -215,25 +213,18 @@ class ShooterSubsystemTest {
     private fun forDistance(distanceIn: () -> Double) = Scheduler.schedule(shooter.forDistance(distanceIn))
 
     @Test
-    fun forDistanceFollowsTheTable() {
-        ShotModel.table += ShotPoint(40.0, 2800.0, 0.10)
-        ShotModel.table += ShotPoint(80.0, 3600.0, 0.20)
-        forDistance { 60.0 }
-        tick()
-        assertEquals(3200.0, shooter.targetRpm, 1e-9)
-        assertEquals(0.15, hoodServo.position, 1e-9)
-    }
-
-    @Test
-    fun forDistanceHoldsTheLastShotWhenTheGoalIsNotCentred() {
-        ShotModel.table += ShotPoint(40.0, 2800.0, 0.10)
-        ShotModel.table += ShotPoint(80.0, 3600.0, 0.20)
+    fun forDistanceUsesTheShotFunctionsAndHoldsTheLastShotWithoutADistance() {
         var distance = 60.0
         forDistance { distance }
         tick()
+        val hood = shotHood(60.0).coerceIn(RobotConfig.Shooter.HOOD_MIN, RobotConfig.Shooter.HOOD_MAX)
+        assertEquals(shotRpm(60.0), shooter.targetRpm, 1e-9)
+        assertEquals(hood, hoodServo.position, 1e-9)
+
         distance = Double.NaN
         tick()
-        assertEquals(3200.0, shooter.targetRpm, 1e-9)
+        assertEquals(shotRpm(60.0), shooter.targetRpm, 1e-9)
+        assertEquals(hood, hoodServo.position, 1e-9)
     }
 
     @Test

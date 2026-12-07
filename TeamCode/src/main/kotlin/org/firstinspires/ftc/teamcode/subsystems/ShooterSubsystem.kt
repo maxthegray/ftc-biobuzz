@@ -99,10 +99,10 @@ class ShooterSubsystem(
 
     /**
      * [spin] at the shot for [distanceIn] (inches to the goal, NaN when not
-     * centred), from [ShotModel.shotFor]. A NaN distance keeps the last shot.
+     * centred), from [shotRpm] and [shotHood]. A NaN distance keeps the last shot.
      */
     fun forDistance(distanceIn: () -> Double): Command =
-        spinning("Shooter for distance") { ShotModel.shotFor(distanceIn()) }
+        spinning("Shooter for distance") { distanceIn().takeIf { it.isFinite() }?.let { Shot(shotRpm(it), shotHood(it)) } }
 
     private fun spinning(logName: String, shot: () -> Shot?): Command = logged(
         logName,
@@ -181,30 +181,13 @@ object ShooterConfig {
     @JvmField var defaultHood = 0.15
 }
 
-/** A measured shot: at [distanceIn] from the goal, spin to [rpm] with the hood at [hood]. */
-data class ShotPoint(val distanceIn: Double, val rpm: Double, val hood: Double)
-
 /**
- * Shot for a distance to the HIVE goal, by linear interpolation over [table].
- * The input is `GoalSighting.distanceIn`: horizontal distance from the turret
- * axis to the centre of the raised CELL's opening, inches.
- *
- * [table] is empty until shots at measured distances are recorded; add a
- * [ShotPoint] per measured distance, nearest first. Outside the table, or with
- * no distance, there is no shot: callers keep the last valid one.
+ * Flywheel RPM for a shot from [distanceIn]: horizontal inches from the turret
+ * axis to the centre of the raised CELL's opening (`GoalSighting.distanceIn`).
+ * Placeholder: put the fitted function here, with [distanceIn] held to the
+ * distances it was fitted over (`distanceIn.coerceIn(nearest, farthest)`).
  */
-object ShotModel {
-    val table: MutableList<ShotPoint> = mutableListOf()
+fun shotRpm(distanceIn: Double): Double = ShooterConfig.defaultRpm
 
-    fun shotFor(distanceIn: Double): Shot? {
-        if (!distanceIn.isFinite()) return null
-        val first = table.firstOrNull() ?: return null
-        if (distanceIn < first.distanceIn || distanceIn > table.last().distanceIn) return null
-        val upperIndex = table.indexOfFirst { it.distanceIn >= distanceIn }
-        val upper = table[upperIndex]
-        val lower = table.getOrElse(upperIndex - 1) { upper }
-        val span = upper.distanceIn - lower.distanceIn
-        val t = if (span > 0.0) (distanceIn - lower.distanceIn) / span else 0.0
-        return Shot(lower.rpm + t * (upper.rpm - lower.rpm), lower.hood + t * (upper.hood - lower.hood))
-    }
-}
+/** Hood servo position for a shot from [distanceIn], as in [shotRpm]. [ShooterSubsystem] clamps it to the hood's travel. */
+fun shotHood(distanceIn: Double): Double = ShooterConfig.defaultHood

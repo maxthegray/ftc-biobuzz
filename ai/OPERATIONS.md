@@ -286,8 +286,10 @@ right/left** test hood +/-0.005; **Cross** feeds one ball (feed time
 3. `make pull-logs`, then read the events: each `SHOT FIRED distance=<in>
    rpm=<target> actual=<rpm> hood=<pos> onTarget=<b> atSpeed=<b>` followed by
    `SHOT MADE` / `SHOT MISSED` gives a `(distance, rpm, hood, made)` row.
-4. Per distance, take the made shots that were `atSpeed` and `onTarget`, and
-   add the best `ShotPoint(distance, rpm, hood)` to `ShotModel.table`, nearest first.
+4. Per distance, take the made shots that were `atSpeed` and `onTarget`. Fit
+   RPM and hood against distance over the best ones and put the two functions
+   in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`), with the distance
+   clamped to the range you measured.
 
 ## Logging
 

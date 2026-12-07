@@ -25,7 +25,7 @@ import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
- * Collects shot data to fill `ShotModel.table`. The driver drives on gamepad1;
+ * Collects shot data to fit `shotRpm` and `shotHood`. The driver drives on gamepad1;
  * the turret tracks the goal in view. Operator (gamepad2):
  *  - **Triangle**: flywheel on / off at the test RPM and hood.
  *  - **Dpad up / down**: test RPM +/- 100. **R1 / L1**: +/- 10.
