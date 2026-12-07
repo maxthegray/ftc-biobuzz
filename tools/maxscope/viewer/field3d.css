@@ -5,11 +5,11 @@ body.field3d { display: flex; flex-direction: column; height: 100dvh; overflow: 
 .field3d-header .brand { margin: 0; }
 .field3d-header #run { max-width: 320px; }
 .field3d-views { margin-left: auto; }
-.field3d-main { display: flex; flex: 1; flex-direction: column; min-height: 0; margin: 0; padding: 0 var(--space-3); }
-.field3d-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: var(--radius-panel) var(--radius-panel) 0 0; background: var(--surface); }
+.field3d-main { display: flex; flex: 1; flex-direction: column; min-height: 0; margin: 0; }
+.field3d-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; border-top: 1px solid var(--hairline); background: var(--surface); }
 .field3d-stage canvas { position: absolute; inset: 0; }
 .field3d-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); }
 .field3d-transport { position: static; }
 .field3d-transport #scrub { flex: 1; width: auto; min-width: 40px; }
-.field3d-pose { color: var(--muted); font: var(--text-sm) var(--font); white-space: nowrap; }
-.field3d-hint { margin: 0; padding: var(--space-2) 0; color: var(--muted); font-size: var(--text-sm); }
+.field3d-pose { color: var(--muted); font: var(--text-sm) var(--font-mono); white-space: nowrap; }
+.field3d-hint { margin: 0; padding: var(--space-2) var(--space-3); color: var(--muted); font-size: var(--text-sm); }

@@ -438,10 +438,7 @@ def handler_for(library):
                              "/core.mjs": ("core.mjs", "text/javascript"),
                              "/theme.js": ("theme.js", "text/javascript"),
                              "/style.css": ("style.css", "text/css"),
-                             "/icons.svg": ("icons.svg", "image/svg+xml"),
-                             # See vendor/fonts/README.md.
-                             "/vendor/fonts/Roboto-Regular.ttf": ("vendor/fonts/Roboto-Regular.ttf", "font/ttf"),
-                             "/vendor/fonts/Roboto-Medium.ttf": ("vendor/fonts/Roboto-Medium.ttf", "font/ttf")}
+                             "/icons.svg": ("icons.svg", "image/svg+xml")}
                     if url.path not in files:
                         self.send_json({"error": "Not found"}, 404)
                         return

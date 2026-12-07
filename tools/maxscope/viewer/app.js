@@ -564,6 +564,4 @@ initializeLayout();
 const redrawOnResize = new ResizeObserver(() => { if (state.run && !$('workspace').hidden) { renderTimeline(); preparePlots(); drawField(); drawCharts(); } });
 redrawOnResize.observe($('workspace'));
 redrawOnResize.observe(document.querySelector('.field-wrap'));
-// Canvas text is drawn once, so draw it again when the fonts arrive.
-document.fonts.addEventListener('loadingdone', () => { if (state.run && !$('workspace').hidden) { renderTimeline(); drawField(); drawCharts(); } });
 await poll(true);

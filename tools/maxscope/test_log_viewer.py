@@ -128,7 +128,7 @@ class ViewerTest(unittest.TestCase):
             self.assertEqual(200, response.status)
             self.assertEqual("Imported.wpilog", self.library.overview(imported["id"])["name"])
             for path in ("/3d", "/field3d.js", "/vendor/three/three.module.js", "/vendor/three/OrbitControls.js",
-                         "/icons.svg", "/vendor/fonts/Roboto-Regular.ttf", "/vendor/fonts/Roboto-Medium.ttf"):
+                         "/icons.svg"):
                 connection.request("GET", path)
                 response = connection.getresponse()
                 response.read()

@@ -293,7 +293,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
         ctx.fillStyle = colors.overlays[strip.overlay.slot]; ctx.fillRect(left, top, 2, STRIP_HEIGHT);
       });
       if (state.time >= start && state.time <= end) {
-        ctx.strokeStyle = colors.accent; ctx.beginPath();
+        ctx.strokeStyle = colors.ink; ctx.beginPath();
         ctx.moveTo(x(state.time), 0); ctx.lineTo(x(state.time), height); ctx.stroke();
       }
       if (state.hoverTime !== null && state.hoverTime >= start && state.hoverTime <= end) {
@@ -658,7 +658,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       }
       ctx.globalAlpha = 1;
       if (state.time >= start && state.time <= end) {
-        ctx.strokeStyle = colors.accent; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x(state.time), top); ctx.lineTo(x(state.time), bottom); ctx.stroke();
+        ctx.strokeStyle = colors.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x(state.time), top); ctx.lineTo(x(state.time), bottom); ctx.stroke();
       }
       if (state.hoverTime !== null && state.hoverTime >= start && state.hoverTime <= end) {
         ctx.strokeStyle = colors.muted; ctx.lineWidth = 1; ctx.beginPath();
