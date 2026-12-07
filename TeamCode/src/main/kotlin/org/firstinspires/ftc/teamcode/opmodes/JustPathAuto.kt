@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.opmodes
 import com.pedropathing.api.Paths.curve
 import com.pedropathing.api.Paths.line
 import com.pedropathing.ivy.Command
-import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitMs
 import com.pedropathing.ivy.groups.Groups.race
@@ -20,7 +19,8 @@ import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
 
 /**
- * Drives the two-tip course with no mechanisms: a pathing test. RED only.
+ * Drives to the GARDEN, the far FLOWER and the LOADING ZONE with no
+ * mechanisms: a pathing test. RED only.
  *
  * Every path turns along its length (`.linear`). The robot settles in the
  * LOADING ZONE with a hold, then the op-mode stops.
@@ -32,9 +32,7 @@ class JustPathAutoRed : OpModeBase() {
     private lateinit var localizer: LocalizerSubsystem
     // Picked on dpad left/right during init.
     private var startDelaySec = 0
-    private var routine: Command? = null
-    private var waitingToStart = false
-    private var startedNs = 0L
+    private lateinit var auto: AutoRoutine
 
     override val initialAlliance: Alliance get() = Alliance.RED
 
@@ -43,7 +41,7 @@ class JustPathAutoRed : OpModeBase() {
     private val start get() = poses.of(48.0, 9.0, 180.0)
     private val gardenSweep get() = poses.of(10.0, 10.0, 180.0)
     private val crossToFarSide get() = poses.of(48.0, 124.0, 90.0)
-    // Not 129: the FLOWER stops the sensorbot at y ≈ 128.8, short of where Pedro ends the path.
+    // Not 129: the FLOWER stopped the old test chassis at y ≈ 128.8, short of where Pedro ends the path.
     private val intoFarFlower get() = poses.of(48.0, 128.0, 90.0)
     private val parkInLoadingZone get() = alliance.mirror(RobotConfig.Match.PARK_RED)
 
@@ -54,12 +52,13 @@ class JustPathAutoRed : OpModeBase() {
             LocalizerSubsystem(
                 follower,
                 isFollowing = drive::isFollowing,
-                onFault = { routine?.let(Scheduler::cancel) },
+                onFault = { auto.cancel() },
                 onStatusFault = {},
                 startingPose = start,
                 handoffAlliance = alliance,
             ),
         )
+        auto = AutoRoutine(robot, localizer, ::requestOpModeStop, ::buildRoutine)
     }
 
     private fun gardenSweepPath(): Path = line(start, gardenSweep).linear(start, gardenSweep)
@@ -101,50 +100,15 @@ class JustPathAutoRed : OpModeBase() {
         telemetryBag.section("Auto") { put("start delay s", startDelaySec) }
     }
 
-    override fun onStart() {
-        if (!Constants.FORESIGHT_TUNED) {
-            abortAuto("Foresight is not tuned")
-            return
-        }
-        startedNs = robot.clock.nanos()
-        waitingToStart = true
-    }
-
-    /** START pressed right after INIT: give the localizer up to a second, then go anyway unless the pose is lost. */
-    private fun startRoutineWhenReady() {
-        localizer.fault?.let {
-            waitingToStart = false
-            abortAuto("pose lost before start: $it")
-            return
-        }
-        val waitedMs = (robot.clock.nanos() - startedNs) / 1e6
-        if (!localizer.ready && waitedMs < 1_000.0) return
-        if (!localizer.ready) robot.recordEvent("AUTO: starting without a ready localizer: ${localizer.health()}")
-        waitingToStart = false
-        val selected = buildRoutine()
-        routine = selected
-        Scheduler.schedule(selected)
-        if (!Scheduler.isScheduled(selected)) abortAuto("routine schedule rejected")
-    }
+    override fun onStart() = auto.start()
 
     override fun onLoop() {
-        if (waitingToStart) startRoutineWhenReady()
-        val scheduled = routine?.let(Scheduler::isScheduled) ?: false
+        auto.update()
         telemetryBag.section("Auto") {
             put("alliance", alliance.name)
             put("pose", drive.pose)
             put("mode", drive.driveModeName)
-            put("routine running", scheduled)
+            put("routine running", auto.running)
         }
-        if (routine != null && !scheduled) {
-            routine = null
-            robot.recordEvent("AUTO: routine no longer scheduled; stopping")
-            requestOpModeStop()
-        }
-    }
-
-    private fun abortAuto(reason: String) {
-        robot.recordEvent("AUTO ABORTED: $reason")
-        requestOpModeStop()
     }
 }

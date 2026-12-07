@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.opmodes.skeletons
 
 import com.pedropathing.api.Paths.line
 import com.pedropathing.ivy.Command
-import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitMs
 import com.pedropathing.ivy.commands.Commands.waitUntil
@@ -16,6 +15,7 @@ import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
 import org.firstinspires.ftc.teamcode.core.OpModeBase
 import org.firstinspires.ftc.teamcode.core.logging.logged
+import org.firstinspires.ftc.teamcode.opmodes.AutoRoutine
 import org.firstinspires.ftc.teamcode.pedro.Constants
 import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
@@ -36,11 +36,9 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
  *  - One op-mode per alliance and routine: copy this file and override
  *    [initialAlliance] for BLUE. Only the start delay is picked at init.
  *  - Lifecycle: the start pose is written to the Pinpoint at INIT (place the
- *    robot first); refuse to start without Foresight tuning; wait up to
- *    [LOCALIZER_WAIT_MS] for a ready localizer, then run anyway; only a lost
- *    pose cancels the routine, Pinpoint status problems are just logged;
- *    require scheduling to succeed; stop
- *    when the routine is no longer scheduled. Teleop starts again at (0, 0, 0).
+ *    robot first); [AutoRoutine] starts the routine and stops the op-mode when
+ *    it is over; only a lost pose cancels it, Pinpoint status problems are just
+ *    logged. Teleop starts at the pose this auto ends at.
  *
  * Disabled: it needs Foresight tuning and real poses before it means anything.
  */
@@ -52,9 +50,7 @@ class ExampleAuto : OpModeBase() {
     private lateinit var localizer: LocalizerSubsystem
     // Picked on dpad left/right during init, agreed with the alliance partner before the match.
     private var startDelaySec = 0
-    private var routine: Command? = null
-    private var waitingToStart = false
-    private var startedNs = 0L
+    private lateinit var auto: AutoRoutine
 
     /** The BLUE copy of this file overrides this and changes nothing else. */
     override val initialAlliance: Alliance get() = Alliance.RED
@@ -73,7 +69,7 @@ class ExampleAuto : OpModeBase() {
                 isFollowing = drive::isFollowing,
                 // Driving blind is worse than parking: cancel the routine (its
                 // drive command stops the follower) and stay put.
-                onFault = { routine?.let(Scheduler::cancel) },
+                onFault = { auto.cancel() },
                 // The pose is still live: keep driving, the event is in the log.
                 onStatusFault = {},
                 // Written to the Pinpoint at INIT, after the reset. Place the robot before INIT.
@@ -83,6 +79,7 @@ class ExampleAuto : OpModeBase() {
                 handoffAlliance = alliance,
             ),
         )
+        auto = AutoRoutine(robot, localizer, ::requestOpModeStop, ::buildRoutine)
     }
 
     private fun outPath(): Path = line(start, out).constant(start)
@@ -123,54 +120,15 @@ class ExampleAuto : OpModeBase() {
         telemetryBag.section("Auto") { put("start delay s", startDelaySec) }
     }
 
-    override fun onStart() {
-        if (!Constants.FORESIGHT_TUNED) {
-            abortAuto("Foresight is not tuned")
-            return
-        }
-        startedNs = robot.clock.nanos()
-        waitingToStart = true
-    }
-
-    /** START pressed right after INIT: give the localizer a moment, then go anyway. */
-    private fun startRoutineWhenReady() {
-        localizer.fault?.let {
-            waitingToStart = false
-            abortAuto("pose lost before start: $it")
-            return
-        }
-        val waitedMs = (robot.clock.nanos() - startedNs) / 1e6
-        if (!localizer.ready && waitedMs < LOCALIZER_WAIT_MS) return
-        if (!localizer.ready) robot.recordEvent("AUTO: starting without a ready localizer: ${localizer.health()}")
-        waitingToStart = false
-        val selected = buildRoutine()
-        routine = selected
-        Scheduler.schedule(selected)
-        if (!Scheduler.isScheduled(selected)) abortAuto("routine schedule rejected")
-    }
+    override fun onStart() = auto.start()
 
     override fun onLoop() {
-        if (waitingToStart) startRoutineWhenReady()
-        val scheduled = routine?.let(Scheduler::isScheduled) ?: false
+        auto.update()
         telemetryBag.section("Auto") {
             put("alliance", alliance.name)
             put("pose", drive.pose)
             put("mode", drive.driveModeName)
-            put("routine running", scheduled)
+            put("routine running", auto.running)
         }
-        if (routine != null && !scheduled) {
-            routine = null
-            robot.recordEvent("AUTO: routine no longer scheduled; stopping")
-            requestOpModeStop()
-        }
-    }
-
-    private fun abortAuto(reason: String) {
-        robot.recordEvent("AUTO ABORTED: $reason")
-        requestOpModeStop()
-    }
-
-    private companion object {
-        const val LOCALIZER_WAIT_MS = 1_000.0
     }
 }
