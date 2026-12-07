@@ -40,7 +40,6 @@ class TurretEncoderTest {
         Scheduler.reset()
         TurretConfig.forwardPosition = 0.5
         TurretConfig.degPerPosition = 589.0
-        TurretConfig.secondServoTrim = 0.0
         TurretConfig.encoderForwardDeg = 123.0
         TurretConfig.encoderReversed = true
         TurretConfig.trimDeadbandDeg = 1.0
@@ -303,16 +302,13 @@ class TurretEncoderTest {
     @Test
     fun centringHoldsBothServosAtHalfWhateverTheCalibration() {
         TurretConfig.forwardPosition = 0.3992
-        TurretConfig.secondServoTrim = 0.01
         physicalDeg = 5.0 // off its target, so the trim would move the servos
         Scheduler.schedule(turret.aim { 0.0 })
         repeat(30) { tick() }
         val trim = turret.trimDeg
-        turret.soloServo = 0
         Scheduler.schedule(turret.centreServos())
         repeat(100) { tick() }
         servos.forEach { assertEquals(0.5, it.position, 0.0) }
-        assertEquals(-1, turret.soloServo)
         assertEquals(trim, turret.trimDeg, 0.0)
 
         Scheduler.schedule(turret.aim { 0.0 })

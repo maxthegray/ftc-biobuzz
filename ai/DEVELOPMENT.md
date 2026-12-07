@@ -292,9 +292,8 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   `RobotConfig.Turret.SERVOS`), geared 2.75:1, both commanded to one angle:
   `targetDeg` (the aim plus the lead, below), degrees CCW from the robot's front, clamped to
   `RobotConfig.Turret.TRAVEL_DEG`. The servos hold it themselves. Servo
-  position = `forwardPosition` + `targetDeg` / `degPerPosition`, plus
-  `secondServoTrim` on the second servo so the two agree instead of fighting
-  (calibrate all three in Turret Test).
+  position = `forwardPosition` + `targetDeg` / `degPerPosition`
+  (calibrate both in Turret Test).
 - **Encoder** (`RobotConfig.Turret.ENCODER`, an ELC Encoder V2 on an analog
   port, its 60-tooth gear on the turret's 176-tooth gear): `periodic()` turns
   the voltage into `measuredDeg` with `encoderForwardDeg` / `encoderReversed`
@@ -316,9 +315,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   an unplugged encoder or a wrong `encoderForwardDeg`), `encoderFault` is set:
   trim off, aiming by the model, a `FAULT` in Health. `measuredDeg` keeps its
   value through it, and the fault clears once the encoder moves 5° of turret. Match runs without the encoder configured (Health says
-  so); Turret Test requires it. `soloServo` (Turret Test's fighting sweep)
-  powers one servo and turns the others' PWM off; every op-mode's first
-  write powers them all again.
+  so); Turret Test requires it.
 - `track(goal, captureNanos, robotHeading, robotVelocity, manual, override)` aims it
   (`aimMode`). The camera wins. `MANUAL`: the operator's stick (past
   `manualDeadband`) moves the target at up to `manualDegPerS`, only with no

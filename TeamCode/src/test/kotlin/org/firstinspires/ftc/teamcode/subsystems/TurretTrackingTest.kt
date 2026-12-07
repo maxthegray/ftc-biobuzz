@@ -35,7 +35,6 @@ class TurretTrackingTest {
         Scheduler.reset()
         TurretConfig.forwardPosition = 0.5
         TurretConfig.degPerPosition = 500.0
-        TurretConfig.secondServoTrim = 0.01
         TurretConfig.maxTurretDegPerS = 400.0
         TurretConfig.servoLagMs = 100.0
         TurretConfig.cameraSmoothingMs = 0.0
@@ -92,7 +91,7 @@ class TurretTrackingTest {
         assertEquals(AimMode.CAMERA, turret.aimMode)
         assertEquals(-10.0, turret.targetDeg, 1e-9)
         assertEquals(0.5 - 10.0 / 500.0, servos[0].position, 1e-9)
-        assertEquals(0.5 + 0.01 - 10.0 / 500.0, servos[1].position, 1e-9)
+        assertEquals(0.5 - 10.0 / 500.0, servos[1].position, 1e-9)
     }
 
     @Test

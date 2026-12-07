@@ -36,15 +36,10 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    robot's front first, not while tracking): sets
  *    [TurretConfig.forwardPosition] and [TurretConfig.encoderForwardDeg].
  *    **L1 / R1**: nudge [TurretConfig.forwardPosition] finer.
- *  - **Triangle / Circle**: nudge [TurretConfig.secondServoTrim] to where the Control
- *    Hub's current is lowest while the turret holds still: then the two servos
- *    agree instead of fighting.
  *  - **L3**: step test: steps of 10, 30, 90 and 180° each way from 0°, then
- *    sweeps across ±180° at 50, 150 and 300°/s (about a minute). **L2**:
- *    fighting sweep: end to end of the reachable travel at 30°/s with both
- *    servos, then each alone (about 2 minutes). Keep the robot still; Square stops either. Each step and
- *    sweep is a named command in the log, next to `Turret/targetDeg` and
- *    `Turret/measuredDeg`.
+ *    sweeps across ±180° at 50, 150 and 300°/s (about a minute). Keep the robot
+ *    still; Square stops it. Each step and sweep is a named command in the log,
+ *    next to `Turret/targetDeg` and `Turret/measuredDeg`.
  *  - **R2**: hold both servos at position 0.5, ignoring the calibration, to
  *    mesh them with the turret facing front. Disengage them first: a meshed
  *    turret swings. **Square** goes back to aiming.
@@ -85,13 +80,9 @@ class TurretTestTeleOp : TeleOpBase() {
             ),
         )
         operator.button(Button.SQUARE).onTrue(
-            instant {
-                aimDeg = turret.targetDeg
-                turret.soloServo = -1
-            }.requiring(turret),
+            instant { aimDeg = turret.targetDeg }.requiring(turret),
         )
         operator.button(Button.L3).onTrue(stepTest())
-        operator.trigger { operator.l2 > 0.5 }.onTrue(fightingSweep())
         centreServos = turret.centreServos()
         operator.trigger { operator.r2 > 0.5 }.onTrue(centreServos)
         operator.button(Button.DPAD_UP).onTrue(instant { aimDeg = 0.0 })
@@ -106,8 +97,6 @@ class TurretTestTeleOp : TeleOpBase() {
         )
         operator.button(Button.L1).onTrue(instant { TurretConfig.forwardPosition -= POSITION_STEP })
         operator.button(Button.R1).onTrue(instant { TurretConfig.forwardPosition += POSITION_STEP })
-        operator.button(Button.TRIANGLE).onTrue(instant { TurretConfig.secondServoTrim -= TRIM_STEP })
-        operator.button(Button.CIRCLE).onTrue(instant { TurretConfig.secondServoTrim += TRIM_STEP })
     }
 
     override fun onLoop() {
@@ -127,8 +116,6 @@ class TurretTestTeleOp : TeleOpBase() {
             if (turret.aimMode == AimMode.NONE) {
                 put("encoder raw deg", turret.encoderRawDeg, decimals = 1)
                 put("forwardPosition", TurretConfig.forwardPosition, decimals = 4)
-                put("secondServoTrim", TurretConfig.secondServoTrim, decimals = 4)
-                robot.hubPower.readings.firstOrNull()?.let { put("${it.label} amps", it.amps, decimals = 2) }
             } else {
                 put("error deg", turret.aimErrorDeg, decimals = 1)
                 put("lead deg", turret.leadDeg, decimals = 1)
@@ -140,20 +127,6 @@ class TurretTestTeleOp : TeleOpBase() {
         val steps = listOf(10.0, 30.0, 90.0, 180.0).flatMap { listOf(hold(0.0), hold(it), hold(0.0), hold(-it)) }
         val sweeps = listOf(50.0, 150.0, 300.0).flatMap { listOf(hold(-180.0), sweep(-180.0, 180.0, it), sweep(180.0, -180.0, it)) }
         return logged("Turret step test", sequential(*(steps + sweeps + hold(0.0)).toTypedArray()))
-    }
-
-    private fun fightingSweep(): Command {
-        val right = turret.reachDeg().start
-        val left = turret.reachDeg().endInclusive
-        val runs = listOf(-1, 0, 1).flatMap { servo ->
-            listOf(
-                instant { turret.soloServo = servo },
-                hold(right),
-                sweep(right, left, FIGHT_DEG_PER_S),
-                sweep(left, right, FIGHT_DEG_PER_S),
-            )
-        }
-        return logged("Turret fighting sweep", sequential(*(runs + instant { turret.soloServo = -1 } + hold(0.0)).toTypedArray()))
     }
 
     private fun hold(deg: Double): Command =
@@ -176,9 +149,7 @@ class TurretTestTeleOp : TeleOpBase() {
 
     private companion object {
         const val STEP_HOLD_MS = 1500.0
-        const val FIGHT_DEG_PER_S = 30.0
         const val TURN_DEG_PER_S = 60.0
         const val POSITION_STEP = 0.002
-        const val TRIM_STEP = 0.001
     }
 }

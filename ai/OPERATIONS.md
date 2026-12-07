@@ -189,24 +189,21 @@ tracking; the rest is in the log (`Turret/`, `Limelight/`).
 Turret Test and press **R2**: both hold position 0.5 (no calibration or
 encoder correction) and the screen says so. Stop, power off, and mesh them
 with the turret facing front, without turning them. Set `forwardPosition` to
-0.5 in the code and deploy before running the turret again, then do steps 0–3.
+0.5 in the code and deploy before running the turret again, then do steps 0–2.
 
 0. **Encoder:** hold **dpad left** through more than 115° of turret (one
    encoder turn): `encoder raw deg` must sweep 0–360 smoothly and wrap
    without a gap. A range that stops short means the ELC's analog
    span differs from `ENCODER_FULL_SCALE_VOLTS`.
 1. **Forward:** turn the turret (stick or dpad) until it faces the robot's front and press **Touchpad**: that becomes 0° for the servos (`forwardPosition`) and the encoder (`encoderForwardDeg`). Fine-tune `forwardPosition` with **L1/R1**.
-2. **Fighting:** with it holding still, nudge `secondServoTrim` with **Triangle/Circle**
-   and watch `control amps`: the lowest current is where the two servos
-   agree. A buzzing or warm servo means they don't.
-3. **Scale and direction:** press **dpad down** (90°): it must face 90° to the
+2. **Scale and direction:** press **dpad down** (90°): it must face 90° to the
    left (counterclockwise seen from above). Too far or short: scale
    `degPerPosition` (with the encoder: until `trim deg` stays near 0 at 90°
    and at 0°); the wrong way: make it negative. `measured deg` must read
    about +90; if it reads −90, flip `encoderReversed`. Hold **dpad left/right**
    to check the limits (`RobotConfig.Turret.TRAVEL_DEG`); `measured deg` must
    follow all the way, and `trim deg` must never sit at ±`maxTrimDeg`.
-4. **Response:** the camera is read against the measured angle, so the
+3. **Response:** the camera is read against the measured angle, so the
    servo model only matters without the encoder (unplug it to tune it: the
    servos start `servoLagMs` late, then turn at `maxTurretDegPerS`). Overshoots
    and swings back and forth: raise `servoLagMs` (by 20) or
@@ -214,7 +211,7 @@ with the turret facing front, without turning them. Set `forwardPosition` to
    then `servoLagMs` (below 60 ms smoothing it oscillates unless `servoLagMs`
    matches the real delay closely). Small jitter on target: raise
    `cameraDeadbandDeg` (it only applies while the goal is still).
-5. **Tracking:** press **Cross** facing a tag (a real HIVE or a printed one:
+4. **Tracking:** press **Cross** facing a tag (a real HIVE or a printed one:
    36h11, ID 38–45: Turret Test tracks BLUE only). `error deg` should settle under `onTargetDeg`. Then turn
    the robot slowly, then faster: the turret should stay on the goal.
    **Square** stops.
@@ -231,17 +228,14 @@ with the turret facing front, without turning them. Set `forwardPosition` to
    the turret keeps its field direction, with a swing whenever it runs out.
    Last, do it slowly with a tag in view: it should swing and find the tag again.
 
-6. **Step test** (after 0–3, robot still, battery charged): press **L3**.
+5. **Step test** (after 0–2, robot still, battery charged): press **L3**.
    It steps 10, 30, 90 and 180° each way from 0° (1.5 s each), then sweeps
-   ±180° at 50, 150 and 300°/s, about a minute. Then **L2**: the fighting
-   sweep, end to end of the reachable travel (about -235° to +270°) at 30°/s with both servos, then `turretLeft` alone, then
-   `turretRight` alone (the other one limp, PWM off), about 2 minutes.
-   Square stops either. `make pull-logs`: each step is a named command
+   ±180° at 50, 150 and 300°/s, about a minute.
+   Square stops it. `make pull-logs`: each step is a named command
    (`Turret step to 90`, `Turret sweep -180 to 180 at 150`) next to
    `Turret/targetDeg` and `Turret/measuredDeg`. From the steps read the dead
    time, top speed and where it starts slowing, and set `servoLagMs` /
-   `maxTurretDegPerS`; from the fighting sweep, both servos together must
-   measure within about 1° of each alone, with no extra current.
+   `maxTurretDegPerS`.
 
 ### What is known so far
 

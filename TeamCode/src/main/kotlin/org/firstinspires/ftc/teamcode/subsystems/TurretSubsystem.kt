@@ -7,7 +7,6 @@ import com.pedropathing.math.Velocity
 import com.qualcomm.robotcore.hardware.AnalogInput
 import com.qualcomm.robotcore.hardware.HardwareMap
 import com.qualcomm.robotcore.hardware.Servo
-import com.qualcomm.robotcore.hardware.ServoImplEx
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -71,7 +70,6 @@ class TurretSubsystem(
     private var steadyCommandDeg = Double.NaN
     private var steadyCommandSinceNs = 0L
     private var centring = false
-    private var writtenSoloServo = Int.MIN_VALUE // the first write enables every servo, even one a test left limp
 
     /** Where the aim is, without the lead: the camera and the robot's turn move this, never [targetDeg]. */
     private var aimDeg = 0.0
@@ -116,17 +114,11 @@ class TurretSubsystem(
     var trimDeg: Double = 0.0
         private set
 
-    /**
-     * For Turret Test's fighting sweep: only this servo (index into
-     * [RobotConfig.Turret.SERVOS]) is powered, the others go limp. -1 powers all.
-     */
-    var soloServo: Int = -1
-
     /** The turret isn't getting to its target and the encoder is still (jammed, unplugged, or the encoder zero is wrong): aiming by the servo model until the encoder moves. */
     var encoderFault: Boolean = false
         private set
 
-    /** The first servo's commanded position (0..1), for calibration. */
+    /** The servos' commanded position (0..1), for calibration. */
     var servoPosition: Double = Double.NaN
         private set
 
@@ -229,19 +221,8 @@ class TurretSubsystem(
     override fun writeHardware() {
         updateTrim()
         val commandDeg = targetDeg + trimDeg
-        if (soloServo != writtenSoloServo) {
-            writtenSoloServo = soloServo
-            servos.forEachIndexed { i, servo ->
-                val powered = soloServo == -1 || soloServo == i
-                (servo as? ServoImplEx)?.let { if (powered) it.setPwmEnable() else it.setPwmDisable() }
-            }
-        }
-        servos.forEachIndexed { i, servo ->
-            val trim = if (i == 0) 0.0 else TurretConfig.secondServoTrim
-            val position = if (centring) 0.5 else (TurretConfig.forwardPosition + trim + commandDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
-            if (i == 0) servoPosition = position
-            servo.position = position
-        }
+        servoPosition = if (centring) 0.5 else (TurretConfig.forwardPosition + commandDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
+        servos.forEach { it.position = servoPosition }
     }
 
     /**
@@ -366,10 +347,7 @@ class TurretSubsystem(
     fun centreServos(): Command =
         logged(
             "Turret servos to 0.5",
-            infinite {
-                centring = true
-                soloServo = -1
-            }.requiring(this).setEnd { makeSafe() },
+            infinite { centring = true }.requiring(this).setEnd { makeSafe() },
         )
 
     /**
@@ -532,7 +510,6 @@ class TurretSubsystem(
         AutomaticStateLog.record(this, log)
         log.put("config/forwardPosition", TurretConfig.forwardPosition)
         log.put("config/degPerPosition", TurretConfig.degPerPosition)
-        log.put("config/secondServoTrim", TurretConfig.secondServoTrim)
         log.put("config/maxTurretDegPerS", TurretConfig.maxTurretDegPerS)
         log.put("config/servoLagMs", TurretConfig.servoLagMs)
         log.put("config/cameraSmoothingMs", TurretConfig.cameraSmoothingMs)
@@ -547,12 +524,10 @@ class TurretSubsystem(
     }
 
     override fun onCommandFault() {
-        soloServo = -1
         makeSafe()
     }
 
     override fun stop() {
-        soloServo = -1
         makeSafe()
     }
 
@@ -644,9 +619,6 @@ object TurretConfig {
      * (checked: 90° commanded is 90°).
      */
     @JvmField var degPerPosition = 589.0
-
-    /** Added to every servo but the first, so they agree on an angle instead of fighting. */
-    @JvmField var secondServoTrim = 0.0
 
     /** How fast the turret really turns, degrees/second, for [TurretSubsystem.angleDeg]'s model. */
     @JvmField var maxTurretDegPerS = 450.0
