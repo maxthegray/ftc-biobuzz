@@ -127,19 +127,6 @@ reduced trail; the coordinate readout always uses the full pose series.
 - Field shows active commands above the replay. Its **Commands** checkbox
   toggles this display. Multiple active commands and suspended states are
   shown as recorded; this is only the command coverage available in the log.
-- **Ball** (shown when the log has ball-tracking channels) draws where the
-  robot thinks the tracked ball is: `BallAssist/tx`/`ty` (older logs), or the USB camera's
-  `BallCamera/target/horizontalDeg`/`verticalDeg` (positive below the axis,
-  flipped here). When the assist's ty isn't logged (aim only), the Limelight's
-  own ty is used if it sees a target whose tx matches. The camera ray is
-  projected onto the plane of a pollen's centre (2.8 in diameter) using the
-  camera mount: `BallCamera/mount/…` from the log when `measured` is true,
-  otherwise the Limelight's measured mount in `core.mjs` (lens 110.75 mm high,
-  pitched 10° down, offset unknown). Within 48 in the ray is solid and ends at
-  a ball dot, with the distance in the corner readout; accepted detections
-  from every camera with a logged mount are outlined in range. Farther, or with no ty or mount, the ray
-  is dashed and direction-only: past that range, one degree of ty moves the
-  estimate by feet. Angles more than 250 ms old are hidden.
 - **Turret** (shown when the log has turret channels) draws the turret on the
   robot and a solid ray from its axis (26 mm ahead of the robot's centre)
   where the camera points. The angle comes from what the servos were told:
@@ -159,15 +146,6 @@ reduced trail; the coordinate readout always uses the full pose series.
   the field's centre facing +X), type the real start X, Y and heading: the
   whole path, the turret and the tags move rigidly with it. Reset puts back
   the logged pose. Only the open run moves; nothing is saved.
-- **Camera** is a view of the camera frame itself: every candidate blob the
-  detector published, at its pixel position and radius. The selected blob is
-  filled and labelled with its angles, accepted blobs are outlined, and
-  rejected ones are faded and labelled with the filter they failed. Add it
-  once per camera from **+ View**; each card chooses which camera it shows,
-  and the picker is hidden when a log has only one. Cameras are found by
-  channel prefix (`<Subsystem>/candidates/…` or `<Subsystem>/target/…`), so a
-  second camera subsystem appears without any viewer change. Logs recorded
-  before a camera logged its candidates show nothing.
 - The Commands view (Events tab) has a bar for each execution and the
   playback cursor; click a bar to seek. Instrumented logs use the recorded
   executions; older logs fall back to spans derived from the sampled active

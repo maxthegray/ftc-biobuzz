@@ -32,10 +32,8 @@ Alongside arbitrary channels users select, built-in lookups depend on:
 - `follow/translationalErrorIn`, `follow/headingErrorRad`, `loop/totalNanos`,
   `loop/windowMaxTotalNanos`, `loop/<phase>Nanos`, `loop/windowMax/<phase>Nanos`;
   `events`, `commands/events`, `commands/active`, `commands/lost`.
-- Older logs: `commands/running`, `BallAssist/tx`, `BallAssist/ty`,
-  `BallAssist/targetTy`, `Hive/RED/state`, `Hive/BLUE/state`, and the
-  `BallCamera/` camera channels (`candidates/…`, `frame/…`, `target/…`,
-  `mount/…`), written before the vision rewrite (git tag `vision-full`). `MaxScope/traction/*` and `MaxScope/battery/*` are
+- Older logs: `commands/running`, `Hive/RED/state`, `Hive/BLUE/state`.
+  `MaxScope/traction/*` and `MaxScope/battery/*` are
   derived by tools, rather than emitted by the robot.
 
 The analyzer and viewer anchor on the exact `start` event, and the viewer on

@@ -31,27 +31,12 @@ CACHE_RUNS = 6
 CACHE_BYTES = 64 * 1024 * 1024
 PLAYBACK_CHANNELS = ("pose", "driveMode", "gamepad1/axes", "gamepad1/buttons",
                      "gamepad2/axes", "gamepad2/buttons", "commands/active", "commands/running",
-                     "BallAssist/tx", "BallAssist/ty", "BallAssist/targetTy",
-                     "Limelight/target/visible", "Limelight/target/txDegrees", "Limelight/target/tyDegrees",
                      "Hive/RED/state", "Hive/BLUE/state",
                      "Turret/angleDeg", "Turret/targetDeg", "Turret/goalAngleDeg", "Turret/goalDistanceIn",
                      "Turret/servoPosition", "Turret/config/forwardPosition", "Turret/config/degPerPosition",
                      "Turret/config/servoLagMs", "Turret/config/maxTurretDegPerS",
                      "Limelight/frameAgeMs", "Limelight/tags/id", "Limelight/tags/txDegrees",
                      "Limelight/tags/xInches", "Limelight/tags/yInches", "Limelight/tags/zInches")
-
-# Any camera subsystem's detections, whatever it is called: <Subsystem>/<one of these>.
-CAMERA_CHANNEL_SUFFIXES = tuple(
-    f"candidates/{name}" for name in ("xPx", "yPx", "radiusPx", "horizontalDeg", "verticalDeg", "rejections", "selectedIndex")
-) + tuple(f"frame/{name}" for name in ("widthPx", "heightPx", "status")) + (
-    "target/horizontalDeg", "target/verticalDeg",
-) + tuple(f"mount/{name}" for name in ("measured", "heightIn", "pitchDownDeg", "forwardIn", "leftIn", "yawDeg"))
-
-
-def camera_channels(records):
-    return tuple(name for name in records
-                 if name.partition("/")[0] and name.partition("/")[2] in CAMERA_CHANNEL_SUFFIXES)
-
 
 # Problem thresholds. The robot's own LOOP OVERRUN event fires at 100 ms; 50 ms is already a
 # missed control update. 9.5 V matches analyze_wpilog's sag warning; under 8 V risks a brownout.
@@ -368,7 +353,7 @@ class LogLibrary:
                     "match": match_info(self.names[ident], raw.get("opModeStartSec")),
                     "endSec": max(timestamps, default=0) / 1e6,
                     "fieldLengthIn": field_length(), "channels": channels,
-                    "playback": series_seconds(records, PLAYBACK_CHANNELS + camera_channels(records)),
+                    "playback": series_seconds(records, PLAYBACK_CHANNELS),
                     "commandEvents": [{"tSec": ts / 1e6, "text": value}
                                       for ts, value in records.get("commands/events", [])]}
 
@@ -440,7 +425,7 @@ def handler_for(library):
                              "/ui.js": ("ui.js", "text/javascript"),
                              "/layout.js": ("layout.js", "text/javascript"),
                              "/charts.js": ("charts.js", "text/javascript"),
-                             "/field-camera.js": ("field-camera.js", "text/javascript"),
+                             "/field.js": ("field.js", "text/javascript"),
                              "/overlays.js": ("overlays.js", "text/javascript"),
                              "/field-elements.js": ("field-elements.js", "text/javascript"),
                              # The experimental 3D page and its vendored three.js; see vendor/three/README.md.

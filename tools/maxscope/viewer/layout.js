@@ -1,5 +1,4 @@
 import {$, state, node} from './ui.js';
-import {createCameraView, drawCamera} from './field-camera.js';
 
 export function createLayout({seek, preparePlots, redraw}) {
   // Each tab lays its views out in columns (state.panels[tab] is an array of columns), so a tall
@@ -38,21 +37,19 @@ export function createLayout({seek, preparePlots, redraw}) {
     if (state.run) seek(state.time);
   }
 
-  const viewNames = {field: 'Field', signals: 'Signals', commands: 'Commands', events: 'Events', gamepads: 'Gamepads', problems: 'Problems', camera: 'Camera'};
+  const viewNames = {field: 'Field', signals: 'Signals', commands: 'Commands', events: 'Events', gamepads: 'Gamepads', problems: 'Problems'};
   const views = new Map();
   const layoutKey = 'maxscope.layout.v2';
 
   function saveLayout() {
     state.layout = {panels: state.panels, layers: state.charts.length ? state.charts.map(chart => [...chart.keys]) : state.layout?.layers,
       discrete: state.charts.length ? state.charts.map(chart => [...chart.discreteKeys]) : state.layout?.discrete,
-      fieldCommands: $('field-commands-toggle').checked, fieldBall: $('field-ball-toggle').checked, fieldTurret: $('field-turret-toggle').checked, fieldElements: $('field-elements-toggle').checked,
-      cameraViews: Object.fromEntries(state.cameraViews.map(view => [view.key, view.source]))};
+      fieldCommands: $('field-commands-toggle').checked, fieldTurret: $('field-turret-toggle').checked, fieldElements: $('field-elements-toggle').checked};
     try { localStorage.setItem(layoutKey, JSON.stringify(state.layout)); } catch { /* Storage may be disabled. */ }
   }
 
   function updateViewControls() {
-    // Camera views can be added more than once, one per camera; the rest are single.
-    for (const option of $('add-view').options) option.disabled = option.value !== 'camera' && state.panels[state.activeTab].flat().includes(option.value);
+    for (const option of $('add-view').options) option.disabled = state.panels[state.activeTab].flat().includes(option.value);
     for (const panel of document.querySelectorAll('.view-panel')) {
       let empty = panel.querySelector('.empty-tab');
       if (!empty) { empty = node('p', 'empty empty-tab', 'Use + View to add a view.'); panel.append(empty); }
@@ -66,32 +63,9 @@ export function createLayout({seek, preparePlots, redraw}) {
     // the view that fills its column.
     const shortest = columns.reduce((best, keys, i) =>
       keys.length < columns[best].length || (keys.length === columns[best].length && columns[best].includes('field')) ? i : best, 0);
-    if (key === 'camera') {
-      const used = state.cameraViews.map(view => Number(view.key.split(':')[1]));
-      const next = `camera:${Math.max(0, ...used) + 1}`;
-      const shown = new Set(shownKeys());
-      const spare = state.cameraViews.find(view => !shown.has(view.key));
-      createCameraViewIfNeeded(spare ? spare.key : next, state.cameras.find(camera => !usedCameras().includes(camera)));
-      columns[shortest].push(spare ? spare.key : next);
-    } else {
-      if (!views.has(key) || columns.flat().includes(key)) return;
-      columns[shortest].push(key);
-    }
+    if (!views.has(key) || columns.flat().includes(key)) return;
+    columns[shortest].push(key);
     saveLayout(); selectTab(state.activeTab);
-    drawCamera();
-  }
-
-  const usedCameras = () => state.cameraViews.map(view => view.source).filter(Boolean);
-
-  function createCameraViewIfNeeded(key, source) {
-    const existing = state.cameraViews.find(view => view.key === key);
-    if (existing) return existing;
-    const view = createCameraView(key, source ?? state.cameras[0] ?? null, saveLayout);
-    state.cameraViews.push(view);
-    views.set(key, view.card);
-    addDragHandle(key, view.card);
-    addHideButton(key, view.card);
-    return view;
   }
 
   // Views are reordered by dragging their handle, or with Alt+arrow while the handle has focus.
@@ -101,7 +75,7 @@ export function createLayout({seek, preparePlots, redraw}) {
     card.dataset.viewKey = key;
     const handle = node('button', 'drag-handle', '⠿');
     handle.title = 'Drag to move · Alt+arrows to move by keyboard';
-    handle.setAttribute('aria-label', `Move ${viewNames[key] ?? 'Camera'}`);
+    handle.setAttribute('aria-label', `Move ${viewNames[key]}`);
     handle.onpointerdown = event => {
       if (event.button !== 0) return;
       event.preventDefault();
@@ -196,17 +170,10 @@ export function createLayout({seek, preparePlots, redraw}) {
 
   function addHideButton(key, card) {
     const remove = node('button', 'text-button hide-view', '×');
-    remove.setAttribute('aria-label', `Hide ${viewNames[key] ?? 'Camera'} from this tab`);
+    remove.setAttribute('aria-label', `Hide ${viewNames[key]} from this tab`);
     remove.title = 'Hide from this tab';
     remove.onclick = () => {
       state.panels[state.activeTab] = state.panels[state.activeTab].map(keys => keys.filter(item => item !== key));
-      if (key.startsWith('camera:') && !shownKeys().includes(key)) {
-        // A camera view shown nowhere is discarded; take its card out too, since selectTab only
-        // sweeps registered views.
-        state.cameraViews = state.cameraViews.filter(view => view.key !== key);
-        views.delete(key);
-        card.remove();
-      }
       saveLayout(); selectTab(state.activeTab);
     };
     card.querySelector('.card-heading').append(remove);
@@ -238,16 +205,10 @@ export function createLayout({seek, preparePlots, redraw}) {
     try {
       const saved = JSON.parse(localStorage.getItem(layoutKey));
       $('field-commands-toggle').checked = saved?.fieldCommands !== false;
-      $('field-ball-toggle').checked = saved?.fieldBall !== false;
       $('field-turret-toggle').checked = saved?.fieldTurret !== false;
       $('field-elements-toggle').checked = saved?.fieldElements !== false;
       const previous = saved || JSON.parse(localStorage.getItem('maxscope.layout.v1'));
       if (saved?.panels) {
-        for (const keys of Object.values(saved.panels)) {
-          for (const key of Array.isArray(keys) ? keys.flat() : []) {
-            if (typeof key === 'string' && key.startsWith('camera:')) createCameraViewIfNeeded(key, saved.cameraViews?.[key]);
-          }
-        }
         for (const tab of Object.keys(state.panels)) {
           if (Array.isArray(saved.panels[tab])) state.panels[tab] = restoredColumns(saved.panels[tab], TAB_COLUMNS[tab]);
         }
@@ -258,7 +219,6 @@ export function createLayout({seek, preparePlots, redraw}) {
         state.layout = {discrete: Array.isArray(previous.discrete) ? previous.discrete.slice(0, 8).map(keys => Array.isArray(keys) ? [...new Set(keys.filter(key => typeof key === 'string'))].slice(0, 8) : []) : undefined, layers: previous.layers.slice(0, 8).map(keys => Array.isArray(keys) ? [...new Set(keys.filter(key => typeof key === 'string'))].slice(0, 8) : [])};
       }
     } catch { /* Ignore an unavailable or outdated saved layout. */ }
-    for (const key of new Set(shownKeys())) if (key.startsWith('camera:')) createCameraViewIfNeeded(key);
     selectTab('field');
   }
 

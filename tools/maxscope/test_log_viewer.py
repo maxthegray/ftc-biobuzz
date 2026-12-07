@@ -11,7 +11,7 @@ from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from log_viewer import LogLibrary, ThreadingHTTPServer, camera_channels, handler_for, json_safe, match_info, match_timing, problems, scan_run
+from log_viewer import LogLibrary, ThreadingHTTPServer, handler_for, json_safe, match_info, match_timing, problems, scan_run
 
 
 def fixture(truncated=False):
@@ -157,17 +157,6 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class CameraChannelTest(unittest.TestCase):
-    def test_any_subsystems_detection_channels_are_sent_for_playback(self):
-        records = {"pose": [], "BallCamera/candidates/xPx": [], "IntakeCam/target/horizontalDeg": [],
-                   "IntakeCam/mount/heightIn": [], "Limelight/target/txDegrees": [], "Lift/heightIn": [],
-                   "commands/active": []}
-        self.assertEqual(
-            ("BallCamera/candidates/xPx", "IntakeCam/target/horizontalDeg", "IntakeCam/mount/heightIn"),
-            camera_channels(records),
-        )
-
-
 def seconds(*points):
     return [(round(t * 1e6), v) for t, v in points]
 
@@ -191,7 +180,7 @@ class ProblemTest(unittest.TestCase):
 
     def test_disconnects_count_only_after_a_connection(self):
         records = {"Limelight/connected": seconds((0, False), (1, True), (2, False), (4, True)),
-                   "BallCamera/connected": seconds((0, False), (9, False))}
+                   "Pinpoint/connected": seconds((0, False), (9, False))}
         self.assertEqual([("Limelight disconnected", "fault", 2, 4, "for 2.00 s")], self.kinds(records))
 
     def test_pose_jumps_and_word_bounded_fault_events(self):

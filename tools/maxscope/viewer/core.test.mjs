@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, ballSighting, ballEstimate, cameraDetections, loggedCameraMount, cameraSources, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, posePasses, nextPass, followWindow} from './core.mjs';
+import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, posePasses, nextPass, followWindow} from './core.mjs';
 
 test('Pedro field corners retain their axes with only screen Y inverted', () => {
   const view = {minX: 0, minY: 0, span: 141.5};
@@ -189,35 +189,6 @@ test('discrete picker includes command state and individual gamepad buttons, not
   assert.equal(discreteOptions([])[0].source, undefined);
 });
 
-test('ball sighting prefers the assist target and ignores stale or missing angles', () => {
-  const playback = {'BallAssist/tx': [[1, 10], [2, null]], 'BallAssist/ty': [[1, -3]], 'BallAssist/targetTy': [[0, 2]],
-    'BallCamera/target/horizontalDeg': [[1.9, -5]]};
-  assert.deepEqual(ballSighting(playback, 1.1, ['BallCamera']), {source: 'BallAssist', camera: null, mount: 'limelight', txDeg: 10, tyDeg: -3, targetTyDeg: 2});
-  assert.equal(ballSighting(playback, 1.5, ['BallCamera']), null);
-  assert.deepEqual(ballSighting(playback, 2.0, ['BallCamera']), {source: 'BallCamera', camera: 'BallCamera', mount: 'logged', txDeg: -5, tyDeg: null, targetTyDeg: null});
-  assert.equal(ballSighting({}, 1, ['BallCamera']), null);
-});
-
-test('assist ty falls back to the Limelight only when it is the same target', () => {
-  const playback = {'BallAssist/tx': [[1, 6.2]], 'Limelight/target/visible': [[1, true]], 'Limelight/target/txDegrees': [[1, 6.3]], 'Limelight/target/tyDegrees': [[1, -4]]};
-  assert.equal(ballSighting(playback, 1).tyDeg, -4);
-  assert.equal(ballSighting({...playback, 'Limelight/target/visible': [[1, false]]}, 1).tyDeg, null);
-  playback['Limelight/target/txDegrees'] = [[1, -12]];
-  assert.equal(ballSighting(playback, 1).tyDeg, null);
-});
-
-test('ball estimate projects the camera ray onto the ball-centre plane', () => {
-  const mount = {heightIn: 4.36, pitchDownDeg: 10}, above = 4.36 - 1.4;
-  const ahead = ballEstimate([0, 0, 0], {txDeg: 0, tyDeg: -10}, mount);
-  assert.ok(Math.abs(ahead.distanceIn - above / Math.tan(20 * Math.PI / 180)) < 1e-9);
-  assert.ok(Math.abs(ahead.point[0] - ahead.distanceIn) < 1e-9 && Math.abs(ahead.point[1]) < 1e-9);
-  const right = ballEstimate([10, 20, Math.PI / 2], {txDeg: 20, tyDeg: -10}, mount);
-  assert.ok(right.bearing < Math.PI / 2 && right.point[0] > 10 && right.point[1] > 20);
-  assert.equal(ballEstimate([0, 0, 0], {txDeg: 0, tyDeg: 10}, mount).distanceIn, null);
-  const noRange = ballEstimate([0, 0, 1], {txDeg: 45, tyDeg: null}, mount);
-  assert.ok(Math.abs(noRange.bearing - (1 - Math.PI / 4)) < 1e-12 && noRange.point === null);
-});
-
 test('moving the start pose carries the whole path rigidly with it', () => {
   const close = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9);
   const poses = [[0, [10, 10, 0]], [1, [20, 10, 0]], [2, [20, 20, Math.PI / 2, 7]]];
@@ -281,77 +252,6 @@ test('tags are placed from where the robot and turret were when the image was ta
   assert.ok(close(direction.bearing, Math.PI / 2 - 10 * Math.PI / 180));
   assert.deepEqual(tagSightings({...playback, 'Limelight/tags/id': [[1, []]]}, 1), []);
   assert.deepEqual(tagSightings({}, 1), []);
-});
-
-test('USB camera vertical angles are flipped to positive up', () => {
-  const playback = {'IntakeCam/target/horizontalDeg': [[1, 3]], 'IntakeCam/target/verticalDeg': [[1, 8]]};
-  assert.equal(ballSighting(playback, 1, ['IntakeCam']).tyDeg, -8);
-});
-
-test('ball estimate starts at the mounted camera and turns with its yaw', () => {
-  const mount = {heightIn: 4.36, pitchDownDeg: 10, forwardIn: 8, leftIn: 2, yawDeg: 90};
-  const estimate = ballEstimate([10, 10, 0], {txDeg: 0, tyDeg: -10}, mount);
-  assert.deepEqual(estimate.origin, [18, 12]);
-  assert.ok(Math.abs(estimate.bearing - Math.PI / 2) < 1e-12);
-  assert.ok(Math.abs(estimate.point[0] - 18) < 1e-9 && estimate.point[1] > 12);
-});
-
-test('logged camera mount is used only once marked measured', () => {
-  const playback = {'BallCamera/mount/measured': [[0, false]], 'BallCamera/mount/heightIn': [[0, 6]], 'BallCamera/mount/pitchDownDeg': [[0, 15]],
-    'BallCamera/mount/forwardIn': [[0, 7]], 'BallCamera/mount/leftIn': [[0, 0]], 'BallCamera/mount/yawDeg': [[0, 0]]};
-  assert.equal(loggedCameraMount(playback, 1, 'BallCamera'), null);
-  playback['BallCamera/mount/measured'] = [[0, true]];
-  assert.deepEqual(loggedCameraMount(playback, 1, 'BallCamera'), {heightIn: 6, pitchDownDeg: 15, forwardIn: 7, leftIn: 0, yawDeg: 0});
-});
-
-test('camera detections pair the logged columns and drop stale frames', () => {
-  const playback = {
-    'BallCamera/candidates/xPx': [[1, [400, 50]], [2, []]], 'BallCamera/candidates/yPx': [[1, [300, 60]], [2, []]],
-    'BallCamera/candidates/radiusPx': [[1, [12, 1]], [2, []]], 'BallCamera/candidates/horizontalDeg': [[1, [5, null]], [2, []]],
-    'BallCamera/candidates/verticalDeg': [[1, [4, null]], [2, []]], 'BallCamera/candidates/rejections': [[1, 'accepted,small'], [2, '']],
-    'BallCamera/candidates/selectedIndex': [[1, 0], [2, -1]], 'BallCamera/frame/widthPx': [[0, 640]], 'BallCamera/frame/heightPx': [[0, 480]],
-  };
-  const frame = cameraDetections(playback, 1.1, 'BallCamera');
-  assert.equal(frame.widthPx, 640);
-  assert.deepEqual(frame.detections, [
-    {xPx: 400, yPx: 300, radiusPx: 12, txDeg: 5, tyDeg: -4, rejection: null, selected: true},
-    {xPx: 50, yPx: 60, radiusPx: 1, txDeg: null, tyDeg: null, rejection: 'small', selected: false},
-  ]);
-  assert.deepEqual(cameraDetections(playback, 2.1, 'BallCamera').detections, []);
-  assert.deepEqual(cameraDetections(playback, 1.5, 'BallCamera').detections, []);
-  assert.equal(cameraDetections({}, 1, 'BallCamera'), null);
-});
-
-test('a projected sighting recovers the ball it came from, wherever the robot stands', () => {
-  const mount = {heightIn: 6, pitchDownDeg: 15, forwardIn: 7, leftIn: 2, yawDeg: -5};
-  const ball = [96, 72], above = mount.heightIn - 1.4, pitch = mount.pitchDownDeg * Math.PI / 180;
-  const sightingFrom = pose => {
-    const heading = pose[2], axis = heading + mount.yawDeg * Math.PI / 180;
-    const camera = [pose[0] + Math.cos(heading) * mount.forwardIn - Math.sin(heading) * mount.leftIn,
-      pose[1] + Math.sin(heading) * mount.forwardIn + Math.cos(heading) * mount.leftIn];
-    const range = Math.hypot(ball[0] - camera[0], ball[1] - camera[1]);
-    const alpha = Math.atan2(ball[1] - camera[1], ball[0] - camera[0]) - axis;
-    const forward = range * Math.cos(alpha), right = -range * Math.sin(alpha);
-    const denominator = forward * Math.cos(pitch) + above * Math.sin(pitch);
-    return {txDeg: Math.atan(right / denominator) * 180 / Math.PI,
-      tyDeg: -Math.atan((above * Math.cos(pitch) - forward * Math.sin(pitch)) / denominator) * 180 / Math.PI};
-  };
-  for (const pose of [[40, 60, 0], [66, 67.8, -0.162], [77.5, 71.25, 0.4], [96, 40, Math.PI / 2], [120, 90, Math.PI]]) {
-    const {point} = ballEstimate(pose, sightingFrom(pose), mount);
-    assert.ok(Math.hypot(point[0] - ball[0], point[1] - ball[1]) < 1e-6, `pose ${pose} gave ${point}`);
-  }
-});
-
-test('cameras are discovered by channel prefix, whatever a subsystem is called', () => {
-  assert.deepEqual(cameraSources([{name: 'BallCamera/candidates/xPx'}, {name: 'BallCamera/target/horizontalDeg'},
-    {name: 'IntakeCam/target/horizontalDeg'}, {name: 'pose'}, {name: 'Limelight/target/txDegrees'}]), ['BallCamera', 'IntakeCam']);
-  assert.deepEqual(cameraSources([]), []);
-});
-
-test('the sighting names the camera it came from so its own mount is used', () => {
-  const playback = {'FrontCam/target/horizontalDeg': [[1, 2]], 'RearCam/target/horizontalDeg': [[1, -9]]};
-  assert.equal(ballSighting(playback, 1, ['RearCam', 'FrontCam']).camera, 'RearCam');
-  assert.equal(ballSighting(playback, 1, ['FrontCam']).camera, 'FrontCam');
 });
 
 test('sampled active sets become one span per command name', () => {

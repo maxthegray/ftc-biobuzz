@@ -1,9 +1,9 @@
-import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, ballSources, cameraSources, channelOptions, channelTree, discreteOptions, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, minutes, posePasses, nextPass} from './core.mjs';
+import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, channelTree, discreteOptions, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, matchPhases, phaseAt, minutes, posePasses, nextPass} from './core.mjs';
 import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, refreshColors, runLabel, runDay, runClock, runDate} from './ui.js';
 import {createOverlays, shownOverlays, MAX_OVERLAYS} from './overlays.js';
 import {createCharts} from './charts.js';
 import {createLayout} from './layout.js';
-import {drawField, drawCamera, fillCameraSources, fieldInches} from './field-camera.js';
+import {drawField, fieldInches} from './field.js';
 
 // Whole words, so "schedule default Drive" isn't a FAULT. Matches the server's problem rule.
 const faultPattern = /\b(?:FAULT|CRASH|FAIL(?:ED|URE)?|LOST|INCOMPLETE|DISABLED|OVERRUN)\b/i;
@@ -22,7 +22,7 @@ const overlays = createOverlays({downsample: poses => downsample(poses), onChang
   seek(state.time);
 }});
 
-function redraw() { drawField(); drawCamera(); drawCharts(); }
+function redraw() { drawField(); drawCharts(); }
 
 // Runs that never left init, or stopped within seconds of start, are hidden unless asked for or open.
 const listed = log => state.showShort || !log.short || log.id === state.run?.id;
@@ -136,10 +136,7 @@ async function openRun(id) {
     run.playback['Turret/servoAngleDeg'] = servoTurretAngles(run.playback);
     overlays.reopen();
     updateFieldView();
-    state.cameras = cameraSources(run.channels);
-    $('field-ball-option').hidden = !ballSources(state.cameras).some(source => run.playback[source.tx]?.length);
     $('field-turret-option').hidden = !run.playback['Turret/servoAngleDeg'].length && !run.playback['Turret/angleDeg']?.length;
-    for (const view of state.cameraViews) fillCameraSources(view);
     $('run-title').textContent = runLabel(run.name);
     $('run-file').textContent = run.name;
     $('run-status').textContent = run.report.truncated ? 'Partial log' : 'No readable samples';
@@ -466,7 +463,7 @@ function seek(time) {
   const phase = phaseAt(state.match, state.time);
   $('phase').hidden = !phase;
   if (phase) { $('phase').textContent = phase.clock ? `${phase.name} · ${phase.clock}` : phase.name; $('phase').dataset.phase = phase.name; }
-  drawField(); drawCamera(); drawCharts(); updateDetails();
+  drawField(); drawCharts(); updateDetails();
 }
 
 function stop() {
@@ -493,7 +490,6 @@ $('play').onclick = () => {
 $('scrub').oninput = () => { stop(); seek(Number($('scrub').value)); };
 $('event-filter').onchange = () => { renderEvents(); updateDetails(); };
 $('field-commands-toggle').onchange = () => { saveLayout(); if (state.run) updateDetails(); };
-$('field-ball-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
 $('field-turret-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
 $('field-elements-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
 // The experimental 3D page lives in its own tab: it opens on this run and time, then follows
@@ -546,7 +542,7 @@ function applyTheme(theme) {
   const next = theme === 'dark' ? 'light' : 'dark';
   $('theme-toggle').textContent = theme === 'dark' ? 'Light' : 'Dark';
   $('theme-toggle').setAttribute('aria-label', `Switch to ${next} mode`);
-  if (state.run && !$('workspace').hidden) { drawField(); drawCamera(); drawCharts(); }
+  if (state.run && !$('workspace').hidden) { drawField(); drawCharts(); }
 }
 $('theme-toggle').onclick = () => {
   const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -562,7 +558,7 @@ applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
 initializeLayout();
 // Closing the Problems view turns detection off, rather than leaving its marks with no list.
 document.querySelector('.problems-card .hide-view').addEventListener('click', () => setProblems(false));
-const redrawOnResize = new ResizeObserver(() => { if (state.run && !$('workspace').hidden) { preparePlots(); drawField(); drawCamera(); drawCharts(); } });
+const redrawOnResize = new ResizeObserver(() => { if (state.run && !$('workspace').hidden) { preparePlots(); drawField(); drawCharts(); } });
 redrawOnResize.observe($('workspace'));
 redrawOnResize.observe(document.querySelector('.field-wrap'));
 await poll(true);

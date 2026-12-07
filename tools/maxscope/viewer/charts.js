@@ -468,7 +468,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       Drive: ['velocity::0', 'velocity::1', 'velocity::2'],
       Timing: ['loop/totalNanos', 'loop/windowMaxTotalNanos', 'loop/recordNanos'],
       Turret: ['Turret/angleDeg', 'Turret/targetDeg', 'Turret/goalAngleDeg', 'Turret/aimErrorDeg', 'Turret/goalTxDeg'],
-      Vision: ['Limelight/frameAgeMs', 'Limelight/frameIntervalMs', 'BallCamera/frame/ageMs', 'BallCamera/frame/processingMs', 'BallCamera/target/horizontalDeg'],
+      Vision: ['Limelight/frameAgeMs', 'Limelight/frameIntervalMs'],
     }[preset];
     chart.keys = [];
     for (const key of candidates) {
