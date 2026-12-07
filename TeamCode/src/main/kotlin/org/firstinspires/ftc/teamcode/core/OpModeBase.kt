@@ -246,7 +246,7 @@ object Preflight {
 
     /** Every mechanism on the robot: turret, shooter, transfer and intake. */
     val mechanisms: List<Requirement> = turret +
-        (RobotConfig.Shooter.MOTORS + RobotConfig.Transfer.MOTORS + RobotConfig.Intake.MOTORS)
+        listOf(RobotConfig.Shooter.MOTOR, RobotConfig.Transfer.MOTOR, RobotConfig.Intake.MOTOR)
             .map { Requirement(it, DcMotorEx::class.java) } +
         Requirement(RobotConfig.Shooter.HOOD_SERVO, Servo::class.java) +
         Requirement(RobotConfig.Transfer.BLOCKER_SERVO, Servo::class.java)

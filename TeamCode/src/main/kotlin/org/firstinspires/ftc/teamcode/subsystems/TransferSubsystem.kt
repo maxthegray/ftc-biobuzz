@@ -14,23 +14,23 @@ import org.firstinspires.ftc.teamcode.core.SubsystemBase
 import org.firstinspires.ftc.teamcode.core.logging.logged
 
 /**
- * The middle motors that lift balls to the shooter, and the servo tab
+ * The middle motor that lifts balls to the shooter, and the servo tab
  * (blocker) at the top that keeps them out of the turret. One owner, so the
- * motors never feed into a closed blocker and the blocker never opens without
+ * motor never feeds into a closed blocker and the blocker never opens without
  * a feed:
- *  - [hold] (the default): blocker closed, motors off.
- *  - [stage]: blocker closed, motors pushing balls up against it.
+ *  - [hold] (the default): blocker closed, motor off.
+ *  - [stage]: blocker closed, motor pushing balls up against it.
  *  - [feed]: one mag dump. The blocker opens the first time `ready` is true
- *    and stays open until the command ends; motors run while `ready`, once
+ *    and stays open until the command ends; the motor runs while `ready`, once
  *    it has had [TransferConfig.blockerTravelMs] to swing clear.
- *  - [reverse]: blocker closed, motors backwards.
- * Every command closes the blocker and stops the motors when it ends.
+ *  - [reverse]: blocker closed, motor backwards.
+ * Every command closes the blocker and stops the motor when it ends.
  *
  * Collecting while staging is `parallel(intake.collect(), transfer.stage())`.
  */
 class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("Transfer") {
 
-    private var motors: List<DcMotorEx> = emptyList()
+    private var motor: DcMotorEx? = null
     private var blocker: Servo? = null
 
     var motorPower: Double = 0.0
@@ -56,18 +56,16 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
     }
 
     override fun init(hardwareMap: HardwareMap) {
-        motors = RobotConfig.Transfer.MOTORS.map { name ->
-            hardwareMap.get(DcMotorEx::class.java, name).apply {
-                direction = if (name in REVERSED) DcMotorSimple.Direction.REVERSE else DcMotorSimple.Direction.FORWARD
-                zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
-                mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
-            }
+        motor = hardwareMap.get(DcMotorEx::class.java, RobotConfig.Transfer.MOTOR).apply {
+            direction = DcMotorSimple.Direction.FORWARD
+            zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
+            mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
         }
         blocker = hardwareMap.get(Servo::class.java, RobotConfig.Transfer.BLOCKER_SERVO)
     }
 
     override fun writeHardware() {
-        motors.forEach { it.power = motorPower }
+        motor?.power = motorPower
         blocker?.position = if (blockerOpen) TransferConfig.blockerOpenPosition else TransferConfig.blockerClosedPosition
         if (blockerOpen && blockerOpenedAtNs == null) {
             blockerOpenedAtNs = clock.nanos()
@@ -87,7 +85,7 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
 
     /**
      * Dumps the mag into the turret until interrupted: opens the blocker the
-     * first time [ready] is true and keeps it open, then runs the motors
+     * first time [ready] is true and keeps it open, then runs the motor
      * whenever [ready] and the blocker is clear (pausing while, say, the
      * flywheel recovers between balls).
      */
@@ -100,7 +98,7 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
         motorPower = if (go && blockerSettled) TransferConfig.feedPower else 0.0
     }
 
-    /** Runs the middle motors backwards with the blocker closed until interrupted. */
+    /** Runs the middle motor backwards with the blocker closed until interrupted. */
     fun reverse(): Command = transferCommand("Transfer reverse") {
         blockerOpen = false
         motorPower = TransferConfig.reversePower
@@ -119,16 +117,11 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
 
     override fun stop() {
         makeSafe()
-        motors.forEach { it.power = 0.0 }
-    }
-
-    private companion object {
-        /** Motor names whose positive power runs balls down instead of up. */
-        val REVERSED = emptySet<String>()
+        motor?.power = 0.0
     }
 }
 
-/** Transfer motor powers and blocker servo settings, live-editable in Panels. Only the blocker positions are measured. */
+/** Transfer powers and blocker servo settings, live-editable in Panels. Only the blocker positions are measured. */
 @Configurable
 object TransferConfig {
     @JvmField var stagePower = 0.4

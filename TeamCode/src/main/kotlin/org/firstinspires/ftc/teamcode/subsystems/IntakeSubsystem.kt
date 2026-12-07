@@ -12,29 +12,26 @@ import org.firstinspires.ftc.teamcode.core.SubsystemBase
 import org.firstinspires.ftc.teamcode.core.logging.logged
 
 /**
- * Intake motors ([RobotConfig.Intake.MOTORS]), all driven at one power;
- * positive collects. Collecting while the transfer stages balls is
+ * The intake motor ([RobotConfig.Intake.MOTOR]); positive power collects. Collecting while the transfer stages balls is
  * `parallel(intake.collect(), transfer.stage())`, which requires both.
  */
 class IntakeSubsystem : SubsystemBase("Intake") {
 
-    private var motors: List<DcMotorEx> = emptyList()
+    private var motor: DcMotorEx? = null
 
     var power: Double = 0.0
         private set
 
     override fun init(hardwareMap: HardwareMap) {
-        motors = RobotConfig.Intake.MOTORS.map { name ->
-            hardwareMap.get(DcMotorEx::class.java, name).apply {
-                direction = if (name in REVERSED) DcMotorSimple.Direction.REVERSE else DcMotorSimple.Direction.FORWARD
-                zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
-                mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
-            }
+        motor = hardwareMap.get(DcMotorEx::class.java, RobotConfig.Intake.MOTOR).apply {
+            direction = DcMotorSimple.Direction.FORWARD
+            zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
+            mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
         }
     }
 
     override fun writeHardware() {
-        motors.forEach { it.power = power }
+        motor?.power = power
     }
 
     /** Runs the intake until interrupted. */
@@ -52,12 +49,7 @@ class IntakeSubsystem : SubsystemBase("Intake") {
 
     override fun stop() {
         power = 0.0
-        motors.forEach { it.power = 0.0 }
-    }
-
-    private companion object {
-        /** Motor names whose positive power runs against collecting. */
-        val REVERSED = emptySet<String>()
+        motor?.power = 0.0
     }
 }
 

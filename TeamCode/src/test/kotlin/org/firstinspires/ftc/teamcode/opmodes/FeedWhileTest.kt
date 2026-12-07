@@ -17,7 +17,7 @@ import org.junit.Test
 class FeedWhileTest {
     private val savedConfig = ConfigSnapshot(TransferConfig)
     private val clock = FakeClock()
-    private val motors = RobotConfig.Transfer.MOTORS.map { MotorProbe() }
+    private val motor = MotorProbe()
     private val blocker = ServoProbe()
     private val transfer = TransferSubsystem(clock)
     private var ready = false
@@ -28,7 +28,7 @@ class FeedWhileTest {
         Scheduler.reset()
         transfer.init(
             FakeHardwareMap().apply {
-                RobotConfig.Transfer.MOTORS.forEachIndexed { i, name -> put(name, motors[i].device) }
+                put(RobotConfig.Transfer.MOTOR, motor.device)
                 put(RobotConfig.Transfer.BLOCKER_SERVO, blocker.device)
             },
         )
@@ -47,9 +47,9 @@ class FeedWhileTest {
         transfer.writeHardware()
     }
 
-    private fun feeding() = motors.all { it.power == TransferConfig.feedPower }
+    private fun feeding() = motor.power == TransferConfig.feedPower
 
-    private fun idle() = motors.all { it.power == 0.0 } && blocker.position == TransferConfig.blockerClosedPosition
+    private fun idle() = motor.power == 0.0 && blocker.position == TransferConfig.blockerClosedPosition
 
     @Test
     fun doesNotFeedUntilReady() {

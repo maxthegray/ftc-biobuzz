@@ -19,8 +19,7 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
 data class Shot(val rpm: Double, val hood: Double)
 
 /**
- * The flywheel motors ([RobotConfig.Shooter.MOTORS], all at one power) and the
- * hood servo.
+ * The flywheel motor and the hood servo.
  *
  * The flywheel runs its own control: voltage-compensated feedforward plus a
  * proportional correction on the measured RPM, forward power only. [spin]
@@ -33,7 +32,7 @@ class ShooterSubsystem(
     private val batteryVolts: () -> Double = { Double.NaN },
 ) : SubsystemBase("Shooter") {
 
-    private var motors: List<DcMotorEx> = emptyList()
+    private var motor: DcMotorEx? = null
     private var hoodServo: Servo? = null
     private var lastShot: Shot? = null
     private var inBandSinceNs: Long? = null
@@ -46,7 +45,7 @@ class ShooterSubsystem(
     var rpm: Double = 0.0
         private set
 
-    /** Power written to every flywheel motor. */
+    /** Power written to the flywheel motor. */
     var power: Double = 0.0
         private set
 
@@ -63,18 +62,16 @@ class ShooterSubsystem(
     }
 
     override fun init(hardwareMap: HardwareMap) {
-        motors = RobotConfig.Shooter.MOTORS.map { name ->
-            hardwareMap.get(DcMotorEx::class.java, name).apply {
-                direction = if (name in REVERSED) DcMotorSimple.Direction.REVERSE else DcMotorSimple.Direction.FORWARD
-                zeroPowerBehavior = DcMotor.ZeroPowerBehavior.FLOAT
-                mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
-            }
+        motor = hardwareMap.get(DcMotorEx::class.java, RobotConfig.Shooter.MOTOR).apply {
+            direction = DcMotorSimple.Direction.FORWARD
+            zeroPowerBehavior = DcMotor.ZeroPowerBehavior.FLOAT
+            mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
         }
         hoodServo = hardwareMap.get(Servo::class.java, RobotConfig.Shooter.HOOD_SERVO)
     }
 
     override fun periodic() {
-        val ticksPerSecond = motors.firstOrNull()?.velocity ?: 0.0
+        val ticksPerSecond = motor?.velocity ?: 0.0
         rpm = ticksPerSecond / RobotConfig.Shooter.TICKS_PER_MOTOR_REV * 60.0 * RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
 
         val inBand = targetRpm > 0.0 && abs(targetRpm - rpm) <= ShooterConfig.atSpeedRpm
@@ -88,7 +85,7 @@ class ShooterSubsystem(
     }
 
     override fun writeHardware() {
-        motors.forEach { it.power = power }
+        motor?.power = power
         if (hood.isFinite()) hoodServo?.position = hood
     }
 
@@ -147,12 +144,7 @@ class ShooterSubsystem(
 
     override fun stop() {
         makeSafe()
-        motors.forEach { it.power = 0.0 }
-    }
-
-    private companion object {
-        /** Motor names whose positive power spins the flywheel backwards. */
-        val REVERSED = emptySet<String>()
+        motor?.power = 0.0
     }
 }
 

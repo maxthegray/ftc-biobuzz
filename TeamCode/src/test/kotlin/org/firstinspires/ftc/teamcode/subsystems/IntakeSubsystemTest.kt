@@ -12,14 +12,14 @@ import org.junit.Test
 
 class IntakeSubsystemTest {
     private val savedConfig = ConfigSnapshot(IntakeConfig)
-    private val motors = RobotConfig.Intake.MOTORS.map { MotorProbe() }
+    private val motor = MotorProbe()
     private val intake = IntakeSubsystem()
 
     @Before
     fun setUp() {
         Scheduler.reset()
         val hardwareMap = FakeHardwareMap()
-        RobotConfig.Intake.MOTORS.forEachIndexed { i, name -> hardwareMap.put(name, motors[i].device) }
+        hardwareMap.put(RobotConfig.Intake.MOTOR, motor.device)
         intake.init(hardwareMap)
     }
 
@@ -35,35 +35,35 @@ class IntakeSubsystemTest {
     }
 
     @Test
-    fun collectAndEjectDriveEveryMotorAndStopWhenInterrupted() {
+    fun collectAndEjectDriveTheMotorAndStopWhenInterrupted() {
         val collect = intake.collect()
         Scheduler.schedule(collect)
         tick()
-        motors.forEach { assertEquals(IntakeConfig.collectPower, it.power, 0.0) }
+        assertEquals(IntakeConfig.collectPower, motor.power, 0.0)
 
         Scheduler.schedule(intake.eject())
         tick()
-        motors.forEach { assertEquals(IntakeConfig.ejectPower, it.power, 0.0) }
+        assertEquals(IntakeConfig.ejectPower, motor.power, 0.0)
 
         Scheduler.reset()
         Scheduler.schedule(collect)
         Scheduler.cancel(collect)
         intake.writeHardware()
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
     }
 
     @Test
-    fun faultsAndStopZeroTheMotors() {
+    fun faultsAndStopZeroTheMotor() {
         Scheduler.schedule(intake.collect())
         tick()
         intake.onCommandFault()
         intake.writeHardware()
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
 
         Scheduler.reset()
         Scheduler.schedule(intake.collect())
         tick()
         intake.stop()
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
     }
 }

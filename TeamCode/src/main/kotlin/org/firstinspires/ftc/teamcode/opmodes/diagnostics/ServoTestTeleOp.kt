@@ -17,7 +17,7 @@ class ServoTestTeleOp : LinearOpMode() {
         val ticksPerRev = 28.0
 
         val servo = hardwareMap.get(Servo::class.java, RobotConfig.Shooter.HOOD_SERVO)
-        val motor = hardwareMap.get(DcMotorEx::class.java, RobotConfig.Shooter.MOTORS.first())
+        val motor = hardwareMap.get(DcMotorEx::class.java, RobotConfig.Shooter.MOTOR)
         motor.mode = DcMotor.RunMode.RUN_USING_ENCODER
         var position = min
         var velocity = 0.0

@@ -33,24 +33,22 @@ object RobotConfig {
         const val LIMELIGHT = "limelight"
     }
 
-    /** Intake motors; add a name when a second motor is fitted. */
     object Intake {
-        val MOTORS = listOf("intakeMotor")
+        const val MOTOR = "intakeMotor"
     }
 
-    /** Middle motors that lift balls to the shooter, and the servo tab that blocks the turret entry. */
+    /** Middle motor that lifts balls to the shooter, and the servo tab that blocks the turret entry. */
     object Transfer {
-        val MOTORS = listOf("transferMotor")
+        const val MOTOR = "transferMotor"
         const val BLOCKER_SERVO = "blockerServo"
     }
 
     /**
-     * Flywheel motor(s) spun together, and the hood servo that sets the shot's
-     * launch angle. Encoder ticks and gearing turn the first motor's velocity
-     * into flywheel RPM.
+     * Flywheel motor, and the hood servo that sets the shot's launch angle.
+     * Encoder ticks and gearing turn the motor's velocity into flywheel RPM.
      */
     object Shooter {
-        val MOTORS = listOf("shooterMotor")
+        const val MOTOR = "shooterMotor"
         const val HOOD_SERVO = "hoodServo"
 
         /** goBILDA 6000 rpm motor: encoder ticks per motor output revolution. */

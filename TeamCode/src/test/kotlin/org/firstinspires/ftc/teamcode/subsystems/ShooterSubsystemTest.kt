@@ -19,7 +19,7 @@ import org.junit.Test
 class ShooterSubsystemTest {
     private val savedConfig = ConfigSnapshot(ShooterConfig)
     private val clock = FakeClock()
-    private val motors = RobotConfig.Shooter.MOTORS.map { MotorProbe() }
+    private val motor = MotorProbe()
     private val hoodServo = ServoProbe()
     private val turretServos = RobotConfig.Turret.SERVOS.map { ServoProbe() }
     private var volts = 12.0
@@ -32,7 +32,7 @@ class ShooterSubsystemTest {
         Scheduler.reset()
         ShotModel.table.clear()
         val hardwareMap = FakeHardwareMap()
-        RobotConfig.Shooter.MOTORS.forEachIndexed { i, name -> hardwareMap.put(name, motors[i].device) }
+        hardwareMap.put(RobotConfig.Shooter.MOTOR, motor.device)
         hardwareMap.put(RobotConfig.Shooter.HOOD_SERVO, hoodServo.device)
         RobotConfig.Turret.SERVOS.forEachIndexed { i, name -> hardwareMap.put(name, turretServos[i].device) }
         shooter.init(hardwareMap)
@@ -48,7 +48,7 @@ class ShooterSubsystemTest {
 
     private fun setRpm(rpm: Double) {
         val ticksPerSecond = rpm / 60.0 * RobotConfig.Shooter.TICKS_PER_MOTOR_REV / RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
-        motors.forEach { it.velocity = ticksPerSecond }
+        motor.velocity = ticksPerSecond
     }
 
     private fun tick(ms: Double = 20.0) {
@@ -64,7 +64,7 @@ class ShooterSubsystemTest {
     fun idleByDefault() {
         Scheduler.schedule(shooter.defaultCommand!!)
         tick()
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
         assertEquals(0.0, shooter.targetRpm, 0.0)
     }
 
@@ -75,7 +75,7 @@ class ShooterSubsystemTest {
         tick()
         val expected = ShooterConfig.kV * 3000.0 + ShooterConfig.kS + ShooterConfig.kP * 100.0
         assertEquals(0.55, expected, 1e-9)
-        motors.forEach { assertEquals(expected, it.power, 1e-9) }
+        assertEquals(expected, motor.power, 1e-9)
         assertEquals(2900.0, shooter.rpm, 1e-6)
         assertEquals(3000.0, shooter.targetRpm, 0.0)
         assertEquals(0.2, hoodServo.position, 0.0)
@@ -90,11 +90,11 @@ class ShooterSubsystemTest {
         spin { Shot(3000.0, 0.2) }
         tick()
         val feedforward = (ShooterConfig.kV * 3000.0 + ShooterConfig.kS) * 12.0 / 10.0
-        motors.forEach { assertEquals(feedforward + ShooterConfig.kP * 100.0, it.power, 1e-9) }
+        assertEquals(feedforward + ShooterConfig.kP * 100.0, motor.power, 1e-9)
 
         volts = Double.NaN
         tick()
-        motors.forEach { assertEquals(ShooterConfig.kV * 3000.0 + ShooterConfig.kS + ShooterConfig.kP * 100.0, it.power, 1e-9) }
+        assertEquals(ShooterConfig.kV * 3000.0 + ShooterConfig.kS + ShooterConfig.kP * 100.0, motor.power, 1e-9)
     }
 
     @Test
@@ -102,17 +102,17 @@ class ShooterSubsystemTest {
         setRpm(6000.0)
         spin { Shot(1000.0, 0.1) }
         tick()
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
 
         setRpm(0.0)
         spin { Shot(6000.0, 0.1) }
         tick()
-        motors.forEach { assertEquals(1.0, it.power, 0.0) }
+        assertEquals(1.0, motor.power, 0.0)
 
         spin { Shot(0.0, 0.1) }
         setRpm(500.0)
         tick()
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
         assertEquals(0.0, shooter.targetRpm, 0.0)
     }
 
@@ -152,7 +152,7 @@ class ShooterSubsystemTest {
         tick()
         Scheduler.cancel(command)
         shooter.writeHardware()
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
         assertEquals(0.0, shooter.targetRpm, 0.0)
         assertEquals(0.2, hoodServo.position, 0.0)
     }
@@ -202,14 +202,14 @@ class ShooterSubsystemTest {
         tick()
         shooter.onCommandFault()
         shooter.writeHardware()
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
         assertEquals(0.0, shooter.targetRpm, 0.0)
 
         Scheduler.reset()
         spin { Shot(3000.0, 0.2) }
         tick()
         shooter.stop()
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
     }
 
     private fun forDistance(distanceIn: () -> Double) = Scheduler.schedule(shooter.forDistance(distanceIn))

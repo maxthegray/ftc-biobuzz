@@ -172,8 +172,8 @@ R1 or L1 during R2 cancels the shot; press R2 again.
 5. **Foresight Tuner** (clear carpet, full battery). Paste the Java tab into
    `foresightConfig` and set `FORESIGHT_TUNED = true`. Until then paths
    refuse to run. Then run AutoTune's **Tests** (Line before Curve).
-6. **Mechanisms.** If a motor or servo runs backwards, add its name to
-   `REVERSED` in its subsystem. Tune powers in Panels.
+6. **Mechanisms.** If a motor runs backwards, change its `direction` in its
+   subsystem's `init`. Tune powers in Panels.
 
 ### Limelight
 

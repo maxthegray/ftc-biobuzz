@@ -18,12 +18,12 @@ import org.junit.Test
 class TransferSubsystemTest {
     private val savedConfig = ConfigSnapshot(TransferConfig)
     private val clock = FakeClock()
-    private val motors = RobotConfig.Transfer.MOTORS.map { MotorProbe() }
+    private val motor = MotorProbe()
     private val blocker = ServoProbe()
     private val transfer = TransferSubsystem(clock)
 
     private fun hardwareWith(blocker: ServoProbe) = FakeHardwareMap().apply {
-        RobotConfig.Transfer.MOTORS.forEachIndexed { i, name -> put(name, motors[i].device) }
+        put(RobotConfig.Transfer.MOTOR, motor.device)
         put(RobotConfig.Transfer.BLOCKER_SERVO, blocker.device)
     }
 
@@ -46,7 +46,7 @@ class TransferSubsystemTest {
     }
 
     private fun assertSafe() {
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
         assertEquals(TransferConfig.blockerClosedPosition, blocker.position, 0.0)
     }
 
@@ -61,7 +61,7 @@ class TransferSubsystemTest {
     fun stagingPushesBallsAgainstTheClosedBlocker() {
         Scheduler.schedule(transfer.stage())
         tick()
-        motors.forEach { assertEquals(TransferConfig.stagePower, it.power, 0.0) }
+        assertEquals(TransferConfig.stagePower, motor.power, 0.0)
         assertEquals(TransferConfig.blockerClosedPosition, blocker.position, 0.0)
     }
 
@@ -71,15 +71,15 @@ class TransferSubsystemTest {
         Scheduler.schedule(feed)
         tick(0.0)
         assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
 
         tick(TransferConfig.blockerTravelMs - 1.0)
         assertFalse(transfer.blockerSettled)
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
 
         tick(1.0)
         assertTrue(transfer.blockerSettled)
-        motors.forEach { assertEquals(TransferConfig.feedPower, it.power, 0.0) }
+        assertEquals(TransferConfig.feedPower, motor.power, 0.0)
 
         Scheduler.cancel(feed)
         transfer.writeHardware()
@@ -96,16 +96,16 @@ class TransferSubsystemTest {
         ready = true
         tick(0.0)
         tick(TransferConfig.blockerTravelMs)
-        motors.forEach { assertEquals(TransferConfig.feedPower, it.power, 0.0) }
+        assertEquals(TransferConfig.feedPower, motor.power, 0.0)
 
         ready = false
         tick()
         assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
 
         ready = true
         tick()
-        motors.forEach { assertEquals(TransferConfig.feedPower, it.power, 0.0) }
+        assertEquals(TransferConfig.feedPower, motor.power, 0.0)
     }
 
     @Test
@@ -119,15 +119,15 @@ class TransferSubsystemTest {
 
         transfer.writeHardware()
         assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
 
         tick(TransferConfig.blockerTravelMs - 1.0)
         assertFalse(transfer.blockerSettled)
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
 
         tick(1.0)
         assertTrue(transfer.blockerSettled)
-        motors.forEach { assertEquals(TransferConfig.feedPower, it.power, 0.0) }
+        assertEquals(TransferConfig.feedPower, motor.power, 0.0)
     }
 
     @Test
@@ -143,12 +143,12 @@ class TransferSubsystemTest {
         clock.advanceMs(TransferConfig.blockerTravelMs - 1.0)
         Scheduler.execute()
         slowTransfer.writeHardware()
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
 
         clock.advanceMs(1.0)
         Scheduler.execute()
         slowTransfer.writeHardware()
-        motors.forEach { assertEquals(TransferConfig.feedPower, it.power, 0.0) }
+        assertEquals(TransferConfig.feedPower, motor.power, 0.0)
     }
 
     @Test
@@ -157,16 +157,16 @@ class TransferSubsystemTest {
         Scheduler.schedule(feed)
         tick(0.0)
         tick(TransferConfig.blockerTravelMs)
-        motors.forEach { assertEquals(TransferConfig.feedPower, it.power, 0.0) }
+        assertEquals(TransferConfig.feedPower, motor.power, 0.0)
         Scheduler.cancel(feed)
         Scheduler.schedule(transfer.feed())
         tick(0.0)
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
 
         tick(TransferConfig.blockerTravelMs - 1.0)
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
         tick(1.0)
-        motors.forEach { assertEquals(TransferConfig.feedPower, it.power, 0.0) }
+        assertEquals(TransferConfig.feedPower, motor.power, 0.0)
     }
 
     @Test
@@ -176,7 +176,7 @@ class TransferSubsystemTest {
         tick()
         transfer.feed().end(EndCondition.INTERRUPTED)
         tick()
-        motors.forEach { assertEquals(TransferConfig.stagePower, it.power, 0.0) }
+        assertEquals(TransferConfig.stagePower, motor.power, 0.0)
     }
 
     @Test
@@ -192,7 +192,7 @@ class TransferSubsystemTest {
         Scheduler.schedule(transfer.reverse())
         tick()
         transfer.stop()
-        motors.forEach { assertEquals(0.0, it.power, 0.0) }
+        assertEquals(0.0, motor.power, 0.0)
         assertFalse(transfer.blockerOpen)
     }
 }
