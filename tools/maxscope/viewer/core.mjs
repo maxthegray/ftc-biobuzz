@@ -412,11 +412,11 @@ export function followWindow(time, length, end, lead = 2 / 3) {
 // Shot Calibration bursts. balls is one letter per marked ball in firing order: O made, X missed.
 export const madeCount = row => [...row.balls].filter(ball => ball === 'O').length;
 
-// Bursts worth fitting: on target, at a known distance, with enough balls in.
-export const desmosRows = (rows, made) => rows.filter(row => row.onTarget && finite(row.distanceIn) && finite(row.rpm) && finite(row.hood) && madeCount(row) >= made);
+// Bursts worth fitting: not struck out, on target, at a known distance, with enough balls in.
+export const desmosRows = (rows, made) => rows.filter(row => !row.struck && row.onTarget && finite(row.distanceIn) && finite(row.rpm) && finite(row.hood) && madeCount(row) >= made);
 
 export function shotsCsv(rows) {
-  const columns = ['run', 'burst', 'distanceIn', 'rpm', 'feedRpm', 'lowestRpm', 'hood', 'feedTps', 'openMs', 'feedMs', 'onTarget', 'balls'];
+  const columns = ['run', 'burst', 'distanceIn', 'rpm', 'feedRpm', 'lowestRpm', 'hood', 'feedTps', 'openMs', 'feedMs', 'onTarget', 'notes', 'balls'];
   return [[...columns, 'made', 'marked'].join(','),
-    ...rows.map(row => [...columns.map(column => row[column] ?? ''), madeCount(row), row.balls.length].join(','))].join('\n') + '\n';
+    ...rows.filter(row => !row.struck).map(row => [...columns.map(column => row[column] ?? ''), madeCount(row), row.balls.length].join(','))].join('\n') + '\n';
 }

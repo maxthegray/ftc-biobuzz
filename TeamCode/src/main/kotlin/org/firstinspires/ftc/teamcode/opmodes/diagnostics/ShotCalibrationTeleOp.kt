@@ -37,6 +37,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **Circle** / **Square**: the next ball was made / missed. Press once per
  *    ball in the order they fired; logs `SHOT MADE` / `SHOT MISSED` with the
  *    burst and ball number.
+ * Driver (gamepad1) **R1**: note the latest burst, for whatever you want to remember about it (`SHOT NOTE`).
  * Every loop of a burst is logged: `Shooter/rpm`, `Transfer/velocityTps`,
  * `Transfer/blockerPosition` (commanded) and the rest. Each burst starts at a
  * `SHOT FIRED` event with its settings.
@@ -57,6 +58,7 @@ class ShotCalibrationTeleOp : TeleOpBase() {
 
     /** This burst's marked balls in order: O made, X missed. */
     private var results = ""
+    private var notes = 0
 
     override val diagnosticStartPose: Pose get() = Pose.zero()
 
@@ -88,6 +90,7 @@ class ShotCalibrationTeleOp : TeleOpBase() {
         operator.button(Button.CROSS).onTrue(instant { recordFired() }).onTrue(shot)
         operator.button(Button.CIRCLE).onTrue(instant { mark(made = true) })
         operator.button(Button.SQUARE).onTrue(instant { mark(made = false) })
+        driver.button(Button.R1).onTrue(instant { note() })
     }
 
     override fun onLoop() {
@@ -109,6 +112,7 @@ class ShotCalibrationTeleOp : TeleOpBase() {
             put("blocker open", transfer.blockerOpen)
             put("burst", burst)
             put("results (O made, X missed)", results)
+            put("notes", notes)
         }
     }
 
@@ -119,6 +123,7 @@ class ShotCalibrationTeleOp : TeleOpBase() {
     private fun recordFired() {
         burst++
         results = ""
+        notes = 0
         robot.recordEvent(
             String.format(
                 Locale.US,
@@ -139,6 +144,12 @@ class ShotCalibrationTeleOp : TeleOpBase() {
         if (burst == 0 || results.length == BALLS_PER_BURST) return
         results += if (made) "O" else "X"
         robot.recordEvent("SHOT ${if (made) "MADE" else "MISSED"} burst=$burst ball=${results.length}")
+    }
+
+    private fun note() {
+        if (burst == 0) return
+        notes++
+        robot.recordEvent("SHOT NOTE burst=$burst")
     }
 
     private companion object {

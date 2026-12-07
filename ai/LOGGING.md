@@ -32,7 +32,7 @@ Alongside arbitrary channels users select, built-in lookups depend on:
   `events`, `commands/events`, `commands/active`, `commands/lost`.
 - `Shooter/rpm`, `Shooter/targetRpm`, `Transfer/targetTps`, `Transfer/velocityTps`, `Transfer/blockerOpen`,
   and the exact `SHOT FIRED burst=N key=value …` and `SHOT MADE|MISSED burst=N ball=K`
-  events: MaxScope's Shots table and Shooter preset.
+  and `SHOT NOTE burst=N` events: MaxScope's Shots table and Shooter preset.
 - Older logs: `loop/<phase>Nanos`, `commands/running`, `Hive/RED/state`, `Hive/BLUE/state`.
   `MaxScope/traction/*` and `MaxScope/battery/*` are
   derived by tools, rather than emitted by the robot.

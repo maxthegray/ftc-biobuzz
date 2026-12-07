@@ -337,12 +337,12 @@ test('a following graph window keeps its length and the cursor two thirds across
   assert.deepEqual(followWindow(0, 10, 0), [0, 0.001]);
 });
 
-test('Shots to fit need a target, a distance and enough makes, and the CSV keeps every burst', () => {
+test('Shots to fit need a target, a distance and enough makes, and struck ones are left out of the fit and the CSV', () => {
   const row = (burst, distanceIn, balls) => ({run: 'a.wpilog', burst, distanceIn, rpm: 3100, hood: 0.15, feedRpm: null, onTarget: burst !== 5, balls});
-  const rows = [row(1, 62, 'OOXO'), row(2, null, 'OOOO'), row(3, 80, 'OXXO'), row(4, 90, ''), row(5, 70, 'OOOO')];
+  const rows = [row(1, 62, 'OOXO'), row(2, null, 'OOOO'), row(3, 80, 'OXXO'), row(4, 90, ''), row(5, 70, 'OOOO'), {...row(6, 75, 'OOOO'), struck: true}];
   assert.deepEqual(desmosRows(rows, 3).map(item => item.burst), [1]);
   assert.deepEqual(desmosRows(rows, 2).map(item => item.burst), [1, 3]);
   const csv = shotsCsv(rows).trimEnd().split('\n');
   assert.equal(csv.length, 6);
-  assert.equal(csv[1], 'a.wpilog,1,62,3100,,,0.15,,,,true,OOXO,3,4');
+  assert.equal(csv[1], 'a.wpilog,1,62,3100,,,0.15,,,,true,,OOXO,3,4');
 });

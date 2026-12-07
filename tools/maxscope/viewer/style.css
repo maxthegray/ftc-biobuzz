@@ -2257,6 +2257,15 @@ canvas {
   color: var(--red);
 }
 
+.shot.struck td:not(.shot-action) {
+  text-decoration: line-through;
+  opacity: .5;
+}
+
+.shot-note {
+  color: var(--amber);
+}
+
 .off-target {
   margin-left: 6px;
   color: var(--amber);

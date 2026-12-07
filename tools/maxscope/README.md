@@ -224,6 +224,9 @@ library; `shots.py` builds it. Filter to the open run or its day.
 - **Copy for Desmos** copies the highlighted rows as three columns (distance,
   RPM, hood): on target, with a known distance and at least the chosen number
   of balls made. **CSV** downloads every row shown, with all columns.
+- **Strike** crosses a bad burst out and leaves it out of both; **Restore** undoes
+  it. Strikes are saved in this browser, not in the log.
+- ⚑ marks a burst noted with the driver's R1, one per press. It excludes nothing.
 
 ## Battery
 

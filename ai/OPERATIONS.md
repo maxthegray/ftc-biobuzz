@@ -279,6 +279,7 @@ flywheel RPM +/-100, **R1/L1** +/-10; **dpad right/left** hood +/-0.005;
 **Cross** shoots a burst of up to 4 balls; **Triangle** stops it; then
 **Circle** (made) or **Square** (missed) once per ball, in the order they
 fired. Presses before the first Cross or after the fourth ball are ignored.
+**Gamepad1 R1** notes the latest burst (`SHOT NOTE burst=<n>`, ⚑ in MaxScope).
 
 Cross opens the blocker and spins the flywheel up from rest. Once `atSpeed`,
 the feeder (at a velocity) and intake run for `feedMs`, without pausing
@@ -297,7 +298,7 @@ click it. The blocker strip is the command, not a measurement.
    rpm=<target> hood=<pos> feedTps=<t> openMs=<ms> feedMs=<ms> onTarget=<b>`
    followed by a `SHOT MADE burst=<n> ball=<1-4>` or `SHOT MISSED …` per ball.
 4. **Copy for Desmos** copies distance, RPM and hood of the highlighted bursts:
-   `onTarget`, with a distance and enough balls made. Fit RPM and hood against
+   `onTarget`, with a distance, enough balls made and not struck out (**Strike**). Fit RPM and hood against
    distance and put the two functions
    in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`), with the distance
    clamped to the range you measured.

@@ -13,6 +13,7 @@ class ShotsTest(unittest.TestCase):
         records = {
             "events": [(0, "start"), (1_000_000, FIRED.format(1, "62.0", "true")),
                        (6_000_000, "SHOT MADE burst=1 ball=1"), (6_100_000, "SHOT MISSED burst=1 ball=2"),
+                       (6_200_000, "SHOT NOTE burst=1"), (6_300_000, "SHOT NOTE burst=7"),
                        (9_000_000, FIRED.format(2, "NaN", "false"))],
             "Transfer/targetTps": [(1_000_000, 0.0), (2_000_000, 2000.0), (2_500_000, 2000.0),
                                    (3_000_000, 0.0), (9_500_000, 0.0)],
@@ -22,6 +23,7 @@ class ShotsTest(unittest.TestCase):
         first, second = bursts(records)
         self.assertEqual((62.0, 3100.0, 0.15, "OX", True),
                          (first["distanceIn"], first["rpm"], first["hood"], first["balls"], first["onTarget"]))
+        self.assertEqual((1, 0), (first["notes"], second["notes"]))
         # The flywheel coasting down after the feeder stops isn't the dip.
         self.assertEqual((2.0, 3085.0, 2790.0), (first["feedSec"], first["feedRpm"], first["lowestRpm"]))
         self.assertEqual((None, "", False, None, None),
