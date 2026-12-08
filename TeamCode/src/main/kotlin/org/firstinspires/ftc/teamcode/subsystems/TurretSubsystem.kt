@@ -69,7 +69,6 @@ class TurretSubsystem(
     private var started = false
     private var steadyCommandDeg = Double.NaN
     private var steadyCommandSinceNs = 0L
-    private var centring = false
 
     /** Where the aim is, without the lead: the camera and the robot's turn move this, never [targetDeg]. */
     private var aimDeg = 0.0
@@ -203,7 +202,7 @@ class TurretSubsystem(
         val atTarget = fitNearest(targetDeg)
         measuredDeg = if (measuredDeg.isNaN()) atTarget else fitNearest(measuredDeg)
 
-        val diverged = started && !centring && abs(targetDeg - measuredDeg) > FAULT_DEG
+        val diverged = started && abs(targetDeg - measuredDeg) > FAULT_DEG
         divergedSinceNs = if (diverged) divergedSinceNs ?: now else null
         if (encoderFault) {
             encoderFault = abs(wrap180(raw - faultRawDeg)) / ratio <= FAULT_CLEAR_DEG
@@ -221,7 +220,7 @@ class TurretSubsystem(
     override fun writeHardware() {
         updateTrim()
         val commandDeg = targetDeg + trimDeg
-        servoPosition = if (centring) 0.5 else (TurretConfig.forwardPosition + commandDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
+        servoPosition = (TurretConfig.forwardPosition + commandDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
         servos.forEach { it.position = servoPosition }
     }
 
@@ -236,11 +235,11 @@ class TurretSubsystem(
         val now = clock.nanos()
         started = true
         val commandDeg = targetDeg + trimDeg
-        if (centring || steadyCommandDeg.isNaN() || abs(commandDeg - steadyCommandDeg) > STILL_DEG) {
+        if (steadyCommandDeg.isNaN() || abs(commandDeg - steadyCommandDeg) > STILL_DEG) {
             steadyCommandDeg = commandDeg
             steadyCommandSinceNs = now
         }
-        if (encoderFault || centring || abs(leadDeg) > STILL_DEG) return
+        if (encoderFault || abs(leadDeg) > STILL_DEG) return
         val errorDeg = targetDeg - measuredDeg
         if (!errorDeg.isFinite() || abs(errorDeg) > TRIM_WINDOW_DEG || abs(errorDeg) < TurretConfig.trimDeadbandDeg) return
         if (now - stillSinceNs < TRIM_STILL_NS || now - steadyCommandSinceNs < COMMAND_HOLD_NS) return
@@ -341,13 +340,6 @@ class TurretSubsystem(
                 modelDeg = targetDeg
                 angleDeg = realAngleDeg()
             }.requiring(this).setEnd { makeSafe() },
-        )
-
-    /** Holds every servo at position 0.5, ignoring the calibration and the encoder, until interrupted: for meshing them with the turret. */
-    fun centreServos(): Command =
-        logged(
-            "Turret servos to 0.5",
-            infinite { centring = true }.requiring(this).setEnd { makeSafe() },
         )
 
     /**
@@ -476,7 +468,6 @@ class TurretSubsystem(
 
     /** Stops aiming; the servos keep holding the aim, without the lead. */
     private fun makeSafe() {
-        centring = false
         aimMode = AimMode.NONE
         leadDeg = 0.0
         targetDeg = aimDeg

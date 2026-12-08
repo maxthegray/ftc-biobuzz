@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
 import com.pedropathing.ivy.Command
-import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitMs
 import com.pedropathing.ivy.groups.Groups.race
@@ -40,9 +39,6 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    sweeps across ±180° at 50, 150 and 300°/s (about a minute). Keep the robot
  *    still; Square stops it. Each step and sweep is a named command in the log,
  *    next to `Turret/targetDeg` and `Turret/measuredDeg`.
- *  - **R2**: hold both servos at position 0.5, ignoring the calibration, to
- *    mesh them with the turret facing front. Disengage them first: a meshed
- *    turret swings. **Square** goes back to aiming.
  * Then check 90° and fix [TurretConfig.degPerPosition] (negative if dpad left
  * turns it clockwise); at 90° `measured deg` must read about +90, else flip
  * [TurretConfig.encoderReversed]. Copy the values into [TurretConfig].
@@ -55,7 +51,6 @@ class TurretTestTeleOp : TeleOpBase() {
 
     private lateinit var limelight: LimelightSubsystem
     private lateinit var turret: TurretSubsystem
-    private lateinit var centreServos: Command
     private var aimDeg = 0.0
 
     override val diagnosticStartPose: Pose
@@ -83,8 +78,6 @@ class TurretTestTeleOp : TeleOpBase() {
             instant { aimDeg = turret.targetDeg }.requiring(turret),
         )
         operator.button(Button.L3).onTrue(stepTest())
-        centreServos = turret.centreServos()
-        operator.trigger { operator.r2 > 0.5 }.onTrue(centreServos)
         operator.button(Button.DPAD_UP).onTrue(instant { aimDeg = 0.0 })
         operator.button(Button.DPAD_DOWN).onTrue(instant { aimDeg = 90.0 })
         operator.button(Button.TOUCHPAD).onTrue(
@@ -109,7 +102,6 @@ class TurretTestTeleOp : TeleOpBase() {
         aimDeg = aimDeg.coerceIn(turret.reachDeg())
 
         telemetryBag.section("Turret") {
-            if (Scheduler.isScheduled(centreServos)) put("SERVOS HELD AT 0.5", "Square goes back to aiming")
             put("target deg", turret.targetDeg, decimals = 1)
             put("measured deg", turret.measuredDeg, decimals = 1)
             put("trim deg", turret.trimDeg, decimals = 1)

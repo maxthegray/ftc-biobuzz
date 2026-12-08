@@ -138,16 +138,13 @@ class TurretEncoderTest {
     }
 
     @Test
-    fun beforeStartAndWhileCentringThereIsNoFault() {
+    fun beforeStartThereIsNoFault() {
         physicalDeg = 40.0
         repeat(100) {
             clock.advanceMs(20.0)
             encoder.volts = (-physicalDeg * ratio + TurretConfig.encoderForwardDeg).mod(360.0) / 360.0 * RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS
             turret.periodic()
         }
-        assertFalse(turret.encoderFault)
-        Scheduler.schedule(turret.centreServos())
-        repeat(100) { tick() }
         assertFalse(turret.encoderFault)
     }
 
@@ -297,23 +294,6 @@ class TurretEncoderTest {
                 assertEquals("to $target, loop $loop", physicalDeg, turret.measuredDeg, 1e-6)
             }
         }
-    }
-
-    @Test
-    fun centringHoldsBothServosAtHalfWhateverTheCalibration() {
-        TurretConfig.forwardPosition = 0.3992
-        physicalDeg = 5.0 // off its target, so the trim would move the servos
-        Scheduler.schedule(turret.aim { 0.0 })
-        repeat(30) { tick() }
-        val trim = turret.trimDeg
-        Scheduler.schedule(turret.centreServos())
-        repeat(100) { tick() }
-        servos.forEach { assertEquals(0.5, it.position, 0.0) }
-        assertEquals(trim, turret.trimDeg, 0.0)
-
-        Scheduler.schedule(turret.aim { 0.0 })
-        tick()
-        assertEquals(0.3992 + turret.trimDeg / 589.0, servos[0].position, 1e-9)
     }
 
     @Test
