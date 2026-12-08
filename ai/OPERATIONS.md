@@ -188,8 +188,9 @@ tracking; the rest is in the log (`Turret/`, `Limelight/`).
 **Meshing the servos:** with both disengaged from the turret gear, start
 **Servo Zeroer**: both go to position 0.5 and nothing else runs. The dpad moves
 them (up/down 0.01, right/left 0.001) and the screen shows the position. Stop, power off, and mesh them
-with the turret facing front, without turning them. `forwardPosition` must be that position in the code and deployed
-before running the turret again, then do steps 0–2.
+without turning them. Now: position 1.0 with the turret at its +270° end, so
+`forwardPosition` is 1 − 270/589 = 0.5416. If you mesh them differently, change it
+and deploy before running the turret again. Then do steps 0–2.
 
 0. **Encoder:** hold **dpad left** through more than 115° of turret (one
    encoder turn): `encoder raw deg` must sweep 0–360 smoothly and wrap

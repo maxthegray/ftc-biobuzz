@@ -600,8 +600,8 @@ private class AimHistory {
  */
 @Configurable
 object TurretConfig {
-    /** Servo position (0..1) that points the turret at the robot's front: the servos are meshed there (Servo Zeroer, 2026-12-08). */
-    @JvmField var forwardPosition = 0.5
+    /** Servo position (0..1) that points the turret at the robot's front: 1.0 is the +270° end of the travel, so 1 − 270/589 (meshed 2026-12-08). */
+    @JvmField var forwardPosition = 0.5416
 
     /**
      * Turret degrees per 1.0 of servo position; negative if a higher position

@@ -96,8 +96,8 @@ object RobotConfig {
         /**
          * How far the turret may turn each way from the robot's front, degrees
          * CCW; aiming stops at these, or sooner where the servos run out of
-         * range (`TurretSubsystem.reachDeg`). With `forwardPosition` at 0.5
-         * the servos reach 294° each way, so these are the real limits.
+         * range (`TurretSubsystem.reachDeg`). Servo position 1.0 is the
+         * +270° end; the -270° end is about 0.083.
          */
         val TRAVEL_DEG: ClosedFloatingPointRange<Double> = -270.0..270.0
     }
