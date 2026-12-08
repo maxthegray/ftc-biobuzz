@@ -82,7 +82,7 @@ class TurretTestTeleOp : TeleOpBase() {
         operator.button(Button.DPAD_DOWN).onTrue(instant { aimDeg = 90.0 })
         operator.button(Button.TOUCHPAD).onTrue(
             instant {
-                TurretConfig.forwardPosition += (turret.targetDeg + turret.trimDeg) / TurretConfig.degPerPosition
+                TurretConfig.forwardPosition += (turret.targetDeg + turret.trimDeg + turret.boostDeg) / TurretConfig.degPerPosition
                 TurretConfig.encoderForwardDeg = turret.encoderRawDeg
                 turret.recalibrated()
                 aimDeg = 0.0

@@ -207,11 +207,14 @@ and deploy before running the turret again. Then do steps 0–2.
 3. **Response:** the camera is read against the measured angle, so the
    servo model only matters without the encoder (unplug it to tune it: the
    servos start `servoLagMs` late, then turn at `maxTurretDegPerS`). Overshoots
-   and swings back and forth: raise `servoLagMs` (by 20) or
-   `cameraSmoothingMs`. Stable but slow to realign: lower `cameraSmoothingMs`,
-   then `servoLagMs` (below 60 ms smoothing it oscillates unless `servoLagMs`
-   matches the real delay closely). Small jitter on target: raise
+   and swings back and forth: raise `servoLagMs` (by 20).
+   Stable but slow to realign: lower it. Small jitter on target: raise
    `cameraDeadbandDeg` (it only applies while the goal is still).
+   **Boost** (faster small moves; needs the encoder zeroed, step 1): set
+   `boostGain` in Panels to 0.1, then raise it by 0.1. After each change run the
+   step test (5) and watch the 10° and 30° steps; go back one when the turret
+   passes the target and returns. Re-check `leadMs` (4) afterwards: a boosted
+   turret trails less.
 4. **Tracking:** press **Cross** facing a tag (a real HIVE or a printed one:
    36h11, ID 38–45: Turret Test tracks BLUE only). `error deg` should settle under `onTargetDeg`. Then turn
    the robot slowly, then faster: the turret should stay on the goal.

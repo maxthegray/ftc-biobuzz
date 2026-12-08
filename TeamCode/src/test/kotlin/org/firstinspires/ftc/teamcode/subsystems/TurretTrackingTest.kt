@@ -37,7 +37,6 @@ class TurretTrackingTest {
         TurretConfig.degPerPosition = 500.0
         TurretConfig.maxTurretDegPerS = 400.0
         TurretConfig.servoLagMs = 100.0
-        TurretConfig.cameraSmoothingMs = 0.0
         TurretConfig.cameraDeadbandDeg = 0.5
         TurretConfig.leadEnabled = true
         TurretConfig.leadMs = 100.0
@@ -115,20 +114,6 @@ class TurretTrackingTest {
         frame(0.0)
         tick()
         assertEquals(20.0, turret.targetDeg, 1e-9)
-    }
-
-    @Test
-    fun theTargetGlidesToTheGoal() {
-        TurretConfig.cameraSmoothingMs = 40.0
-        track()
-        tick()
-        frame(-20.0)
-        tick()
-        val first = 20.0 * (1 - kotlin.math.exp(-20.0 / 40.0))
-        assertEquals(first, turret.targetDeg, 1e-9)
-        frame(-20.0)
-        tick()
-        assertEquals(first + (20.0 - first) * (1 - kotlin.math.exp(-20.0 / 40.0)), turret.targetDeg, 1e-9)
     }
 
     @Test
@@ -381,7 +366,6 @@ class TurretTrackingTest {
     @Test
     fun theLeadDoesNotBuildUpAndTheCameraDoesNotCancelIt() {
         TurretConfig.cameraDeadbandDeg = 0.0
-        TurretConfig.cameraSmoothingMs = 60.0
         velocity = degPerS(50.0)
         track()
         tick()

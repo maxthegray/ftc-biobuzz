@@ -113,6 +113,10 @@ class TurretSubsystem(
     var trimDeg: Double = 0.0
         private set
 
+    /** Added to the servo command while the turret is on its way, degrees: [TurretConfig.boostGain] times the measured error, inside the travel. */
+    var boostDeg: Double = 0.0
+        private set
+
     /** The turret isn't getting to its target and the encoder is still (jammed, unplugged, or the encoder zero is wrong): aiming by the servo model until the encoder moves. */
     var encoderFault: Boolean = false
         private set
@@ -219,7 +223,8 @@ class TurretSubsystem(
 
     override fun writeHardware() {
         updateTrim()
-        val commandDeg = targetDeg + trimDeg
+        boostDeg = boost()
+        val commandDeg = targetDeg + trimDeg + boostDeg
         servoPosition = (TurretConfig.forwardPosition + commandDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
         servos.forEach { it.position = servoPosition }
     }
@@ -245,7 +250,14 @@ class TurretSubsystem(
         if (now - stillSinceNs < TRIM_STILL_NS || now - steadyCommandSinceNs < COMMAND_HOLD_NS) return
         if (servoPosition <= 0.0 || servoPosition >= 1.0) return // at the end of the servos, more can't help
         val max = TurretConfig.maxTrimDeg
-        trimDeg = (trimDeg + errorDeg).coerceIn(-max, max)
+        trimDeg = (trimDeg + errorDeg + boostDeg).coerceIn(-max, max) // the boost ends with the error
+    }
+
+    private fun boost(): Double {
+        val errorDeg = targetDeg - measuredDeg
+        if (encoderFault || !errorDeg.isFinite() || abs(errorDeg) > BOOST_WINDOW_DEG) return 0.0
+        val max = TurretConfig.maxBoostDeg
+        return withinTravel(targetDeg + (TurretConfig.boostGain * errorDeg).coerceIn(-max, max)) - targetDeg
     }
 
     /**
@@ -262,9 +274,8 @@ class TurretSubsystem(
      * is the robot's heading, radians CCW (`drive.pose.heading`). The image is
      * about 50 ms old when it arrives, so its `tx` is applied to where the
      * turret ([angleDeg]) and robot were then, not now, so the servos' delay
-     * can't make it overshoot. The target glides to the goal
-     * over about [TurretConfig.cameraSmoothingMs] and ignores errors under
-     * [TurretConfig.cameraDeadbandDeg].
+     * can't make it overshoot. The target jumps straight to
+     * the goal and ignores errors under [TurretConfig.cameraDeadbandDeg].
      *
      * [robotVelocity] is the robot's field velocity, inches/s and radians/s
      * (`drive.liveVelocity`; null means no lead), for [leadDeg]: the whole goal
@@ -370,12 +381,11 @@ class TurretSubsystem(
     /**
      * A new frame ([captureNs]) places the goal where the modelled turret and
      * the robot pointed when its image was taken, less the robot's turn since.
-     * The aim then moves part of the way there: the share a
-     * [TurretConfig.cameraSmoothingMs] glide covers in the time since the last frame.
+     * The aim jumps there.
      */
     private fun correctFromCamera(sighting: GoalSighting, captureNs: Long) {
         if (captureNs == frameCaptureNs) return
-        val sinceLastS = if (frameCaptureNs == 0L) FIRST_FRAME_S else ((captureNs - frameCaptureNs) / 1e9).coerceIn(0.0, 0.1)
+        val sinceLastS = ((captureNs - frameCaptureNs) / 1e9).coerceIn(0.0, 0.1)
         frameCaptureNs = captureNs
         val then = history.at(captureNs)
         frameGoalDeg = (then?.angleDeg ?: angleDeg) - sighting.txDeg
@@ -386,9 +396,7 @@ class TurretSubsystem(
         frameGoalDeg = aimDeg + errorDeg + (headingDeg - frameHeadingDeg)
         val goalStill = abs(goalRateDegPerS) < TurretConfig.goalStillDegPerS
         if (goalStill && abs(errorDeg) < TurretConfig.cameraDeadbandDeg) return
-        val smoothingS = TurretConfig.cameraSmoothingMs / 1e3
-        val share = if (smoothingS > 0.0) 1.0 - exp(-sinceLastS / smoothingS) else 1.0
-        aimAround(aimDeg + share * errorDeg)
+        aimAround(aimDeg + errorDeg)
     }
 
     /** Smooths the goal's field-direction change per frame into [goalRateDegPerS]. */
@@ -503,7 +511,6 @@ class TurretSubsystem(
         log.put("config/degPerPosition", TurretConfig.degPerPosition)
         log.put("config/maxTurretDegPerS", TurretConfig.maxTurretDegPerS)
         log.put("config/servoLagMs", TurretConfig.servoLagMs)
-        log.put("config/cameraSmoothingMs", TurretConfig.cameraSmoothingMs)
         log.put("config/cameraDeadbandDeg", TurretConfig.cameraDeadbandDeg)
         log.put("config/goalStillDegPerS", TurretConfig.goalStillDegPerS)
         log.put("config/leadEnabled", TurretConfig.leadEnabled)
@@ -512,6 +519,8 @@ class TurretSubsystem(
         log.put("config/encoderForwardDeg", TurretConfig.encoderForwardDeg)
         log.put("config/encoderReversed", TurretConfig.encoderReversed)
         log.put("config/trimDeadbandDeg", TurretConfig.trimDeadbandDeg)
+        log.put("config/boostGain", TurretConfig.boostGain)
+        log.put("config/maxBoostDeg", TurretConfig.maxBoostDeg)
     }
 
     override fun onCommandFault() {
@@ -523,9 +532,6 @@ class TurretSubsystem(
     }
 
     private companion object {
-        /** Glide time credited to the first frame of a lock-on, seconds (about two Limelight frames). */
-        const val FIRST_FRAME_S = 0.02
-
         /** Time constant smoothing [goalRateDegPerS]: frames are ~11 ms apart and the goal angle jitters ~0.2°. */
         const val RATE_SMOOTHING_S = 0.15
 
@@ -547,6 +553,9 @@ class TurretSubsystem(
 
         /** The trim ignores errors bigger than this, degrees: the turret is still on its way. */
         const val TRIM_WINDOW_DEG = 15.0
+
+        /** No boost further than this from the target, degrees: the servos are at full speed, or the angle is an encoder turn (122.7°) off after power-up. */
+        const val BOOST_WINDOW_DEG = 60.0
 
         /** A still turret within this of its target, degrees, has arrived. */
         const val ARRIVED_DEG = 15.0
@@ -620,9 +629,6 @@ object TurretConfig {
      */
     @JvmField var servoLagMs = 100.0
 
-    /** How long the target takes to glide most of the way (63%) to a new goal, ms: lower snappier, higher smoother. */
-    @JvmField var cameraSmoothingMs = 60.0
-
     /** While the goal is still, camera errors smaller than this aren't corrected, degrees: stops jitter. */
     @JvmField var cameraDeadbandDeg = 1.0
 
@@ -661,4 +667,14 @@ object TurretConfig {
 
     /** The trim's limit each way, degrees: bigger errors mean recalibrate `forwardPosition` / `degPerPosition`. 0 turns the trim off. */
     @JvmField var maxTrimDeg = 8.0
+
+    /**
+     * Sends the servos this many times the remaining error past the target, so
+     * small moves are faster; 0 is off. Too high and it overshoots and bounces:
+     * simulated, 0.2–0.3 is about the most that helps.
+     */
+    @JvmField var boostGain = 0.0
+
+    /** The boost's limit each way, degrees. */
+    @JvmField var maxBoostDeg = 30.0
 }

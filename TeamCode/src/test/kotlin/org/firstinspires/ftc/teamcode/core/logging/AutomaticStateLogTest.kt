@@ -60,9 +60,9 @@ class AutomaticStateLogTest {
         )
         val turret = Capture().also { TurretSubsystem().logState(it) }
         val shooter = Capture().also { ShooterSubsystem().logState(it) }
-        assertEquals(mapOf("targetDeg" to 0.0, "leadDeg" to 0.0, "angleDeg" to 0.0, "encoderRawDeg" to Double.NaN, "measuredDeg" to Double.NaN, "trimDeg" to 0.0, "encoderFault" to false, "servoPosition" to Double.NaN, "aimMode" to "NONE", "goalTxDeg" to Double.NaN, "goalAngleDeg" to Double.NaN, "goalRateDegPerS" to 0.0, "aimErrorDeg" to Double.NaN, "goalDistanceIn" to Double.NaN, "goalHeightIn" to Double.NaN, "goalCentred" to false, "onTarget" to false), turret.values.filterKeys { !it.startsWith("config/") })
+        assertEquals(mapOf("targetDeg" to 0.0, "leadDeg" to 0.0, "angleDeg" to 0.0, "encoderRawDeg" to Double.NaN, "measuredDeg" to Double.NaN, "trimDeg" to 0.0, "boostDeg" to 0.0, "encoderFault" to false, "servoPosition" to Double.NaN, "aimMode" to "NONE", "goalTxDeg" to Double.NaN, "goalAngleDeg" to Double.NaN, "goalRateDegPerS" to 0.0, "aimErrorDeg" to Double.NaN, "goalDistanceIn" to Double.NaN, "goalHeightIn" to Double.NaN, "goalCentred" to false, "onTarget" to false), turret.values.filterKeys { !it.startsWith("config/") })
         assertEquals(
-            setOf("config/forwardPosition", "config/degPerPosition", "config/maxTurretDegPerS", "config/servoLagMs", "config/cameraSmoothingMs", "config/cameraDeadbandDeg", "config/goalStillDegPerS", "config/leadEnabled", "config/leadMs", "config/maxLeadDeg", "config/encoderForwardDeg", "config/encoderReversed", "config/trimDeadbandDeg"),
+            setOf("config/forwardPosition", "config/degPerPosition", "config/maxTurretDegPerS", "config/servoLagMs", "config/cameraDeadbandDeg", "config/goalStillDegPerS", "config/leadEnabled", "config/leadMs", "config/maxLeadDeg", "config/encoderForwardDeg", "config/encoderReversed", "config/trimDeadbandDeg", "config/boostGain", "config/maxBoostDeg"),
             turret.values.keys.filter { it.startsWith("config/") }.toSet(),
         )
         assertEquals(

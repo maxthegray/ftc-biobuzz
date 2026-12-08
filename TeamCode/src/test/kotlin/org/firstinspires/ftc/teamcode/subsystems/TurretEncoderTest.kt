@@ -44,7 +44,8 @@ class TurretEncoderTest {
         TurretConfig.encoderReversed = true
         TurretConfig.trimDeadbandDeg = 1.0
         TurretConfig.maxTrimDeg = 8.0
-        TurretConfig.cameraSmoothingMs = 0.0
+        TurretConfig.boostGain = 0.0
+        TurretConfig.maxBoostDeg = 30.0
         TurretConfig.cameraDeadbandDeg = 0.0
         val hardwareMap = FakeHardwareMap()
         RobotConfig.Turret.SERVOS.forEachIndexed { i, name -> hardwareMap.put(name, servos[i].device) }
@@ -199,6 +200,43 @@ class TurretEncoderTest {
             assertEquals("to $target", target, physicalDeg, 1.0)
             assertEquals(-5.0, turret.trimDeg, 1.0)
         }
+    }
+
+    @Test
+    fun theBoostPushesPastTheTargetOnlyWhileTheTurretIsShort() {
+        TurretConfig.boostGain = 0.5
+        fun commandDeg() = (servos[0].position - 0.5) * 589.0
+        startAt(0.0)
+        Scheduler.schedule(turret.aim { 10.0 })
+        tick()
+        tick()
+        assertEquals(15.0, commandDeg(), 1e-6)
+        TurretConfig.boostGain = 5.0
+        tick()
+        assertEquals(40.0, commandDeg(), 1e-6)
+        moveTo(10.0)
+        tick()
+        assertEquals(10.0, commandDeg(), 1e-6)
+
+        // Never past the travel, and not on a long move.
+        startAt(260.0)
+        Scheduler.schedule(turret.aim { 270.0 })
+        repeat(2) { tick() }
+        assertEquals(270.0, commandDeg(), 1e-6)
+        Scheduler.schedule(turret.aim { 190.0 })
+        repeat(2) { tick() }
+        assertEquals(190.0, commandDeg(), 1e-6)
+    }
+
+    @Test
+    fun theTrimStillLandsTheTurretWithTheBoostOn() {
+        TurretConfig.boostGain = 0.3
+        servoErrorDeg = 5.0
+        val commands = ArrayDeque<Double>()
+        Scheduler.schedule(turret.aim { 30.0 })
+        settle(2.5, playDeg = 0.0, commands)
+        assertEquals(30.0, physicalDeg, 1.0)
+        assertEquals(1, settle(2.0, playDeg = 0.0, commands).distinct().size)
     }
 
     @Test
@@ -402,7 +440,6 @@ class TurretEncoderTest {
 
     @Test
     fun theCameraSwingsAroundAndIsOnTargetOnlyAfterItLands() {
-        TurretConfig.cameraSmoothingMs = 60.0
         TurretConfig.cameraDeadbandDeg = 1.0
         for (side in listOf(1.0, -1.0)) {
             wrappedHeadingDeg = 0.0
@@ -452,7 +489,6 @@ class TurretEncoderTest {
         TurretConfig.leadEnabled = lead
         TurretConfig.leadMs = 140.0
         TurretConfig.maxLeadDeg = 10.0
-        TurretConfig.cameraSmoothingMs = 60.0
         TurretConfig.cameraDeadbandDeg = 1.0
         var headingDeg = 0.0
         var y = 0.0
@@ -510,7 +546,7 @@ class TurretEncoderTest {
 
     @Test
     fun withoutTheLeadTheTurretTrailsASteadyTurn() {
-        assertEquals(-9.4, simulate(lagMs = 140, lead = false, turnDegPerS = 60.0).steadyDeg, 0.5)
+        assertEquals(-8.8, simulate(lagMs = 140, lead = false, turnDegPerS = 60.0).steadyDeg, 0.5)
     }
 
     @Test

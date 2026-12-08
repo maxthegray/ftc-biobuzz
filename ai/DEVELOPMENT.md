@@ -306,9 +306,12 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   turret has been still 100 ms within 15° of the target, and the command
   unchanged 300 ms, it takes the whole measured error in one jump, up to
   `maxTrimDeg`, so the servos snap onto the target whatever their calibration
-  and backlash. Errors under `trimDeadbandDeg` (1°) are left alone. Sending the
-  error to the servos all the time instead would overshoot: they act on a
-  command about 0.2 s late. It waits while `leadDeg` is over 0.5°.
+  and backlash. Errors under `trimDeadbandDeg` (1°) are left alone. It waits while `leadDeg` is over 0.5°.
+- **Boost** (`boostDeg`, off while `boostGain` is 0): the servos slow down with
+  the size of the move, so within 60° of the target the command goes
+  `boostGain` × the measured error past it, at most `maxBoostDeg`, never past
+  the travel. It shrinks to 0 as the turret arrives, but they act on a command
+  about 0.1 s late, so a high gain overshoots and bounces.
 - `angleDeg` is `measuredDeg`, or without a working encoder a model: the
   target from `servoLagMs` ago, reached at `maxTurretDegPerS`. If the measured
   angle stays over 30° from the target for 0.5 s with the encoder still (a jam,
@@ -323,16 +326,15 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   new frame (~90 a second) puts the goal at the turret's angle (`angleDeg`) when its
   image was taken (`LimelightSubsystem.captureNanos`, about 50 ms back, from a
   1 s history of target, angle and robot heading) minus `tx`, less the
-  robot's turn since (`goalAngleDeg`). The target glides there with a
-  `cameraSmoothingMs` time constant. While the goal is still (its field
+  robot's turn since (`goalAngleDeg`). The target jumps
+  straight there. While the goal is still (its field
   direction moving under `goalStillDegPerS`, `goalRateDegPerS`), errors under
   `cameraDeadbandDeg` are left alone, so it doesn't twitch; while it moves,
   every frame corrects. Between frames the target follows the robot's turn. Comparing
   frames with where the turret really was (measured; the model without an
   encoder), not the command, is what keeps the servos' delay from making it
   overshoot. For the model: an under-estimated `servoLagMs` oscillates, an
-  over-estimated one is only slower (simulated: 100 ms / 60 ms is stable for a
-  real delay of 40–160 ms). `HOLD`: no stick, no goal, the target counter-rotates the robot's
+  over-estimated one is only slower. `HOLD`: no stick, no goal, the target counter-rotates the robot's
   turn, so the turret keeps its field direction. Heading only, never x/y
   (the lead uses velocity, not position). The driver's Triangle heading reset
   calls `headingReset` with the jump, so it isn't taken for a turn.
