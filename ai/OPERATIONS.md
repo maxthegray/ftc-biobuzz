@@ -238,23 +238,24 @@ and deploy before running the turret again. Then do steps 0–2.
    Square stops it. `make pull-logs`: each step is a named command
    (`Turret step to 90`, `Turret sweep -180 to 180 at 150`) next to
    `Turret/targetDeg` and `Turret/measuredDeg`. From the steps read the dead
-   time, top speed and where it starts slowing, and set `servoLagMs` /
-   `maxTurretDegPerS`.
+   time and top speed, and set `maxTurretDegPerS` to the top speed and
+   `servoLagMs` to the dead time plus about 60 ms for speeding up and slowing down.
 
 ### What is known so far
 
-The step test hasn't been run yet, so the servos' real delay, top speed and
-slow-down zone are unknown.
+The step test hasn't been run yet. Single jumps in the logs up to 2026-12-08:
+
+- **Speed depends on the size of the move:** the peak is about 7°/s per degree
+  up to about 40° (17° peaks at 123°/s), and 320–410°/s at 90°. The turret
+  starts about 0.1 s late and has done 90% of a move after 0.22–0.44 s.
 
 - **Servo spec (goBILDA 5-turn Super Speed, no load):** 180 / 230 / 290 RPM at
   4.8 / 6 / 7.4 V, about 390 / 500 / 630°/s at the turret. The hub's servo rail
-  is about 5 V, so `maxTurretDegPerS` 450 is probably high. The 4 µs deadband is
+  is about 5 V. The 4 µs deadband is
   about 1.3° at the turret.
 - **Bench, 2026-12-01, before the lead existed:** turning the base by hand at
   about 30°/s left the turret about 7° behind; it settled in about 0.25 s.
-- **If the step test shows small moves are slow** (the servo slows down over
-  more than about 10° before its target): briefly command past the target on
-  small jumps. Under about 3°, ignore it.
+- **Small moves are slow**, so there is a boost (step 3).
 - **Why positional servos, not continuous rotation:** a CR turret would need our
   loop to do the braking, at an estimated 150–200 Hz. Match runs at 35–50.
 - **No I term on the camera error:** it overshoots when the goal stops.

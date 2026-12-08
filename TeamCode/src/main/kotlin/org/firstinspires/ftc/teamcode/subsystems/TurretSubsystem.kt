@@ -621,13 +621,14 @@ object TurretConfig {
     @JvmField var degPerPosition = 589.0
 
     /** How fast the turret really turns, degrees/second, for [TurretSubsystem.angleDeg]'s model. */
-    @JvmField var maxTurretDegPerS = 450.0
+    @JvmField var maxTurretDegPerS = 305.0
 
     /**
-     * How long the servos take to start moving after a new position, ms (40–120
-     * in the logs). Too low and it overshoots and swings; too high and it's slow.
+     * How far the turret runs behind a new position, ms, for the same model: the
+     * servos start about 100 ms late and then speed up and slow down gradually.
+     * Too low and it overshoots and swings; too high and it's slow.
      */
-    @JvmField var servoLagMs = 100.0
+    @JvmField var servoLagMs = 160.0
 
     /** While the goal is still, camera errors smaller than this aren't corrected, degrees: stops jitter. */
     @JvmField var cameraDeadbandDeg = 1.0
