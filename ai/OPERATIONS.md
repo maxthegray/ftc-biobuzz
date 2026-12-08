@@ -188,8 +188,8 @@ tracking; the rest is in the log (`Turret/`, `Limelight/`).
 **Meshing the servos:** with both disengaged from the turret gear, start
 **Turret Servos to 0.5**: both go to position 0.5 and hold it, and nothing else
 runs. Stop, power off, and mesh them
-with the turret facing front, without turning them. Set `forwardPosition` to
-0.5 in the code and deploy before running the turret again, then do steps 0–2.
+with the turret facing front, without turning them. `forwardPosition` must be 0.5 in the code and deployed
+before running the turret again, then do steps 0–2.
 
 0. **Encoder:** hold **dpad left** through more than 115° of turret (one
    encoder turn): `encoder raw deg` must sweep 0–360 smoothly and wrap
@@ -222,7 +222,7 @@ with the turret facing front, without turning them. Set `forwardPosition` to
 
    **360° swing** (first check the cables have slack for a fast full turn from
    end to end): with no tag in view press **Cross**, then hold gamepad2's right
-   stick until the turret passes the end of its reach (about -229° or +270°).
+   stick until the turret passes the end of its reach (-270° or +270°).
    It should swing a whole turn the other way and keep going. Without Cross the
    stick just stops at the end. Then let go and spin the robot with gamepad1:
    the turret keeps its field direction, with a swing whenever it runs out.

@@ -600,8 +600,8 @@ private class AimHistory {
  */
 @Configurable
 object TurretConfig {
-    /** Servo position (0..1) that points the turret at the robot's front (agrees with [encoderForwardDeg]: the median of 78 stops in the logs, 2026-12-07). */
-    @JvmField var forwardPosition = 0.3892
+    /** Servo position (0..1) that points the turret at the robot's front: the servos are meshed there (Turret Servos to 0.5, 2026-12-08). */
+    @JvmField var forwardPosition = 0.5
 
     /**
      * Turret degrees per 1.0 of servo position; negative if a higher position

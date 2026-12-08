@@ -338,7 +338,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   calls `headingReset` with the jump, so it isn't taken for a turn.
 - **360° swing:** when the aim would pass the end of `reachDeg()` in any
   `track` mode, it moves a whole turn the other way (about 1 s) and carries on
-  from there; after it the turret is over 140° from the other end, so it can't
+  from there; after it the turret is 180° from the other end, so it can't
   swing back and forth. `onTarget` is false until it lands. No swing during an
   `encoderFault`, and `aim(deg)` stops at the end instead. Nothing predicts the
   swing or starts it early.
