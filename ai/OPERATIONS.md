@@ -186,9 +186,9 @@ Station shows the calibration numbers, or `error deg` and `lead deg` while
 tracking; the rest is in the log (`Turret/`, `Limelight/`).
 
 **Meshing the servos:** with both disengaged from the turret gear, start
-**Turret Servos to 0.5**: both go to position 0.5 and hold it, and nothing else
-runs. Stop, power off, and mesh them
-with the turret facing front, without turning them. `forwardPosition` must be 0.5 in the code and deployed
+**Servo Zeroer**: both go to position 0.5 and nothing else runs. The dpad moves
+them (up/down 0.01, right/left 0.001) and the screen shows the position. Stop, power off, and mesh them
+with the turret facing front, without turning them. `forwardPosition` must be that position in the code and deployed
 before running the turret again, then do steps 0–2.
 
 0. **Encoder:** hold **dpad left** through more than 115° of turret (one
@@ -324,7 +324,7 @@ validation (including the hardware recording checklist).
 Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
 
 **Install and reload**
-- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Turret Servos to 0.5, Shot Calibration, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
+- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Servo Zeroer, Shot Calibration, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live, stays
