@@ -268,8 +268,7 @@ class GoalLock(private val alliance: Alliance, private val clock: Clock = Clock.
     /**
      * Our goal in [tags]. [cameraYawDeg] is where the camera pointed when
      * the image was taken, degrees CCW (turret angle + robot heading); NaN when
-     * unknown (the turret was still moving), and then nothing is learned or
-     * turned.
+     * unknown (no aim history yet), and then nothing is learned or turned.
      */
     fun goal(tags: List<TagSighting>, cameraYawDeg: Double): GoalSighting? {
         val visible = Cell.entries

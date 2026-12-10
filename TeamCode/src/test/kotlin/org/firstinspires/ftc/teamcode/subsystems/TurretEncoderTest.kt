@@ -348,6 +348,20 @@ class TurretEncoderTest {
         }
     }
 
+    @Test
+    fun aLongStillThenASuddenMoveIsNotAFault() {
+        follow = true
+        Scheduler.schedule(turret.aim { 0.0 })
+        repeat(100) { tick() }
+        follow = false
+        Scheduler.schedule(turret.aim { 90.0 })
+        repeat(6) { tick() } // the servos start 120 ms late
+        follow = true
+        repeat(40) { tick() }
+        assertFalse(turret.encoderFault)
+        assertEquals(90.0, turret.measuredDeg, 0.5)
+    }
+
     /**
      * Tracks for [seconds] at 10 ms: each command reaches the turret 150 ms
      * late, at 350°/s at most. Images are 50 ms old and show the goal at field

@@ -101,6 +101,10 @@ class TurretSubsystem(
     var angleDeg: Double = 0.0
         private set
 
+    /** The encoder's output voltage, to check its span against [RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS]; NaN without an encoder. */
+    var encoderVolts: Double = Double.NaN
+        private set
+
     /** The encoder's own angle, 0..360 degrees as it reads (for calibration); NaN without an encoder. */
     var encoderRawDeg: Double = Double.NaN
         private set
@@ -187,7 +191,8 @@ class TurretSubsystem(
         val encoder = encoder ?: return
         val now = clock.nanos()
         val ratio = RobotConfig.Turret.ENCODER_TURNS_PER_TURRET_TURN
-        val raw = (encoder.voltage / RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS * 360.0).mod(360.0)
+        encoderVolts = encoder.voltage
+        val raw = (encoderVolts / RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS * 360.0).mod(360.0)
         encoderRawDeg = raw
         if (stillRawDeg.isNaN() || abs(wrap180(raw - stillRawDeg)) / ratio > STILL_DEG) {
             stillRawDeg = raw
@@ -268,8 +273,8 @@ class TurretSubsystem(
      * at up to [TurretConfig.manualDegPerS]; with neither it holds its field
      * direction. At the end of its reach it swings 360° back and carries on.
      *
-     * [goal] gets the camera's yaw when the image was taken (modelled turret
-     * angle + robot heading, degrees CCW), for `GoalLock`. [captureNanos] is when the camera took the current frame's image
+     * [goal] gets the camera's yaw when the image was taken ([angleDeg]
+     * + robot heading, degrees CCW), for `GoalLock`. [captureNanos] is when the camera took the current frame's image
      * (`LimelightSubsystem.captureNanos`, `System.nanoTime`); [robotHeading]
      * is the robot's heading, radians CCW (`drive.pose.heading`). The image is
      * about 50 ms old when it arrives, so its `tx` is applied to where the
@@ -379,7 +384,7 @@ class TurretSubsystem(
     }
 
     /**
-     * A new frame ([captureNs]) places the goal where the modelled turret and
+     * A new frame ([captureNs]) places the goal where the turret ([angleDeg]) and
      * the robot pointed when its image was taken, less the robot's turn since.
      * The aim jumps there.
      */
@@ -521,6 +526,8 @@ class TurretSubsystem(
         log.put("config/trimDeadbandDeg", TurretConfig.trimDeadbandDeg)
         log.put("config/boostGain", TurretConfig.boostGain)
         log.put("config/maxBoostDeg", TurretConfig.maxBoostDeg)
+        log.put("config/maxTrimDeg", TurretConfig.maxTrimDeg)
+        log.put("config/encoderFullScaleVolts", RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS)
     }
 
     override fun onCommandFault() {
@@ -570,7 +577,7 @@ class TurretSubsystem(
 }
 
 /**
- * The robot heading, turret target and modelled turret angle of the last
+ * The robot heading, turret target and turret angle of the last
  * [SPAN_NANOS], so a camera frame can be read against where things pointed
  * when its image was taken, and the servo model can look up old targets.
  */
