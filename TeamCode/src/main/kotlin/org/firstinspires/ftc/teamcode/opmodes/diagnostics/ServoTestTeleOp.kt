@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
 import org.firstinspires.ftc.teamcode.RobotConfig
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
@@ -7,6 +8,7 @@ import com.qualcomm.robotcore.hardware.DcMotor
 import com.qualcomm.robotcore.hardware.DcMotorEx
 import com.qualcomm.robotcore.hardware.Servo
 
+@Disabled
 @TeleOp(name = "Servo Test", group = "Diagnostics")
 class ServoTestTeleOp : LinearOpMode() {
     override fun runOpMode() {

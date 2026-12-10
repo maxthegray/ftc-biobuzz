@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.groups.Groups.parallel
+import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
 import org.firstinspires.ftc.teamcode.core.LoopPhase
@@ -28,6 +29,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * in the Pinpoint and Limelight, which cost real time. Every device must
  * still be in the configuration.
  */
+@Disabled
 @TeleOp(name = "Loop Time Test", group = "Diagnostics")
 class LoopTimeTestTeleOp : MatchTeleOp() {
 
