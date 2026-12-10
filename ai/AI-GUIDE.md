@@ -100,6 +100,18 @@ engineering answer, take the better one. This governs the *quality* of
 decisions, not the *quantity* of work: it is **not** licence to over-engineer.
 Prefer the libraries' public APIs over custom infrastructure.
 
+## Context use
+
+Keep tool output small, but never at the cost of correctness.
+
+- Search first, then read the relevant ranges. Read a whole file when editing
+  it substantially or when behaviour depends on all of it.
+- Run `git diff --stat` first, then diff the files that matter. Reviews still
+  cover every changed file.
+- Filter or summarize robot logs and build output first, and go to the raw data
+  whenever that doesn't explain the problem.
+- Never skip verification, tests or reading callers to save tokens.
+
 ## Keep it lean
 
 - Hardcode values that are set once. Tunables stay `@Configurable` unless the
