@@ -199,11 +199,10 @@ and deploy before running the turret again. Then do steps 0–2.
 1. **Forward:** turn the turret (stick or dpad) until it faces the robot's front and press **Touchpad**: that becomes 0° for the servos (`forwardPosition`) and the encoder (`encoderForwardDeg`). Fine-tune `forwardPosition` with **L1/R1**.
 2. **Scale and direction:** press **dpad down** (90°): it must face 90° to the
    left (counterclockwise seen from above). Too far or short: scale
-   `degPerPosition` (with the encoder: until `trim deg` stays near 0 at 90°
-   and at 0°); the wrong way: make it negative. `measured deg` must read
+   `degPerPosition` (with the encoder: until `measured deg` reads 90); the wrong way: make it negative. `measured deg` must read
    about +90; if it reads −90, flip `encoderReversed`. Hold **dpad left/right**
    to check the limits (`RobotConfig.Turret.TRAVEL_DEG`); `measured deg` must
-   follow all the way, and `trim deg` must never sit at ±`maxTrimDeg`.
+   follow all the way.
 3. **Response:** the camera is read against the measured angle, so the
    servo model only matters without the encoder (unplug it to tune it: the
    servos start `servoLagMs` late, then turn at `maxTurretDegPerS`). Overshoots

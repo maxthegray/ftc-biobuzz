@@ -301,17 +301,13 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   follows on from the last one, and once the turret has held still 250 ms with
   a fit within 15° of `targetDeg` it takes that fit (no homing; right after
   power-up too), unless the target moved over 15° in the last 0.5 s: the
-  turret may not have started yet.
-  `writeHardware()` adds `trimDeg` to the servo command: once the
-  turret has been still 100 ms within 15° of the target, and the command
-  unchanged 300 ms, it takes the whole measured error in one jump, up to
-  `maxTrimDeg`, so the servos snap onto the target whatever their calibration
-  and backlash. Errors under `trimDeadbandDeg` (1°) are left alone. It waits while `leadDeg` is over 0.5°.
+  turret may not have started yet. The servo command is `targetDeg` alone:
+  the servos land where they are told.
 - `angleDeg` is `measuredDeg`, or without a working encoder a model: the
   target from `servoLagMs` ago, reached at `maxTurretDegPerS`. If the measured
   angle stays over 30° from the target for 0.5 s with the encoder still (a jam,
   an unplugged encoder or a wrong `encoderForwardDeg`), `encoderFault` is set:
-  trim off, aiming by the model, a `FAULT` in Health. `measuredDeg` keeps its
+  aiming by the model, a `FAULT` in Health. `measuredDeg` keeps its
   value through it, and the fault clears once the encoder moves 5° of turret. Match runs without the encoder configured (Health says
   so); Turret Test requires it.
 - `track(goal, captureNanos, robotHeading, robotVelocity, manual, override)` aims it

@@ -42,8 +42,6 @@ class TurretEncoderTest {
         TurretConfig.degPerPosition = 589.0
         TurretConfig.encoderForwardDeg = 123.0
         TurretConfig.encoderReversed = true
-        TurretConfig.trimDeadbandDeg = 1.0
-        TurretConfig.maxTrimDeg = 8.0
         TurretConfig.cameraDeadbandDeg = 0.0
         val hardwareMap = FakeHardwareMap()
         RobotConfig.Turret.SERVOS.forEachIndexed { i, name -> hardwareMap.put(name, servos[i].device) }
@@ -117,7 +115,6 @@ class TurretEncoderTest {
             }
             assertTrue("stuck at $stuckDeg", turret.encoderFault)
             assertTrue(turret.health().contains("possible jam"))
-            assertEquals(0.0, turret.trimDeg, 0.0)
 
             moveTo(180.0)
             assertFalse(turret.encoderFault)
@@ -162,96 +159,6 @@ class TurretEncoderTest {
     }
 
     @Test
-    fun theTrimCorrectsAServoThatStopsShort() {
-        follow = true
-        servoErrorDeg = -3.0
-        Scheduler.schedule(turret.aim { 30.0 })
-        repeat(400) { tick() }
-        assertEquals(3.0, turret.trimDeg, 1e-6)
-        assertEquals(30.0, turret.measuredDeg, 1e-6)
-    }
-
-    /**
-     * Runs [seconds] at 10 ms with the servos starting 220 ms late and stopping
-     * [servoErrorDeg] off, [playDeg] to the near side of where they were sent.
-     * Returns every trim.
-     */
-    private fun settle(seconds: Double, playDeg: Double, commands: ArrayDeque<Double>): List<Double> =
-        List((seconds * 100).toInt()) {
-            if (commands.size >= 22) {
-                val to = commands.removeFirst() + servoErrorDeg
-                val rest = physicalDeg.coerceIn(to - playDeg, to + playDeg)
-                physicalDeg += (rest - physicalDeg).coerceIn(-3.5, 3.5)
-            }
-            tick(10.0)
-            commands.addLast((servos[0].position - 0.5) * 589.0)
-            turret.trimDeg
-        }
-
-    @Test
-    fun theTrimSnapsTheTurretOntoItsTarget() {
-        servoErrorDeg = 5.0
-        val commands = ArrayDeque<Double>()
-        for (target in listOf(0.0, 90.0, -90.0, -80.0, 8.0)) {
-            Scheduler.schedule(turret.aim { target })
-            settle(2.5, playDeg = 0.0, commands)
-            assertEquals("to $target", target, physicalDeg, 1.0)
-            assertEquals(-5.0, turret.trimDeg, 1.0)
-        }
-    }
-
-    @Test
-    fun theTrimSettlesAcrossPlayAndThenStaysPut() {
-        servoErrorDeg = 2.0
-        val commands = ArrayDeque<Double>()
-        for (target in listOf(0.0, 90.0, -90.0, 0.0)) {
-            Scheduler.schedule(turret.aim { target })
-            settle(4.0, playDeg = 3.0, commands)
-            assertEquals("to $target", target, physicalDeg, 1.0)
-            assertEquals(1, settle(2.0, playDeg = 3.0, commands).distinct().size)
-        }
-    }
-
-    @Test
-    fun atTheEndOfTheServosTheTrimDoesNotWindUp() {
-        TurretConfig.forwardPosition = 0.4
-        servoErrorDeg = 5.0 + 0.1 * 589.0
-        val commands = ArrayDeque<Double>()
-        Scheduler.schedule(turret.aim { -300.0 })
-        repeat(3) { settle(1.0, playDeg = 0.0, commands) }
-        assertEquals(0.0, servos[0].position, 0.0)
-        assertTrue(turret.measuredDeg > turret.targetDeg + 4.0)
-        assertEquals(0.0, turret.trimDeg, 0.0)
-    }
-
-    @Test
-    fun aNewTargetIsNotTakenForAnError() {
-        val commands = ArrayDeque<Double>()
-        Scheduler.schedule(turret.aim { 0.0 })
-        settle(1.0, playDeg = 0.0, commands)
-        Scheduler.schedule(turret.aim { 10.0 })
-        assertEquals(listOf(0.0), settle(1.0, playDeg = 0.0, commands).distinct())
-    }
-
-    @Test
-    fun theTrimLeavesATinyErrorAlone() {
-        follow = true
-        servoErrorDeg = -0.8
-        Scheduler.schedule(turret.aim { 30.0 })
-        repeat(200) { tick() }
-        assertEquals(0.0, turret.trimDeg, 0.0)
-    }
-
-    @Test
-    fun theTrimStopsAtItsLimit() {
-        follow = true
-        servoErrorDeg = -12.0
-        Scheduler.schedule(turret.aim { 30.0 })
-        repeat(400) { tick() }
-        assertEquals(8.0, turret.trimDeg, 1e-9)
-    }
-
-    @Test
     fun theCameraIsReadAgainstTheMeasuredAngle() {
         physicalDeg = 7.0
         Scheduler.schedule(
@@ -276,7 +183,6 @@ class TurretEncoderTest {
         Scheduler.schedule(turret.aim { 90.0 })
         repeat(40) { tick() }
         assertTrue(turret.encoderFault)
-        assertEquals(0.0, turret.trimDeg, 1e-9)
         assertEquals(90.0, turret.angleDeg, 1e-9)
     }
 

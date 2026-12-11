@@ -414,8 +414,7 @@ implements the fault policy in lifecycle rule 5.
   an angle; the servos hold it. The ELC Encoder V2's analog output (geared
   176:60, so one reading fits every 122.7° of turret) gives `measuredDeg`; a
   still turret takes the reading nearest its target, so there is no homing
-  or zero to carry between op-modes. A limited trim closes the measured
-  error in one jump once the turret stops. A camera frame is applied to where the turret (measured) and robot
+  or zero to carry between op-modes. A camera frame is applied to where the turret (measured) and robot
   pointed when its image was taken (heading only, never x/y). `targetDeg` is
   that aim plus a lead (`leadDeg`, from `drive.liveVelocity`) for the turret's lag;
   corrections only ever touch the un-led aim. Past the end of its reach
