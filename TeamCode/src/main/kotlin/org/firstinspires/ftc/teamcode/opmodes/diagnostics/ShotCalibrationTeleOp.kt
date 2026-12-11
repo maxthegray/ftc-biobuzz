@@ -117,9 +117,10 @@ class ShotCalibrationTeleOp : TeleOpBase() {
         operator.button(Button.CROSS).onTrue(
             instant {
                 tracking = !tracking
-                val aim = if (tracking) cameraAim else manualAim
-                turret.defaultCommand = aim
-                Scheduler.schedule(aim)
+                // A default command gives way on conflict, so scheduling it would cancel it: end the old one instead.
+                val old = turret.defaultCommand
+                turret.defaultCommand = if (tracking) cameraAim else manualAim
+                old?.let { Scheduler.cancel(it) }
             },
         )
 
