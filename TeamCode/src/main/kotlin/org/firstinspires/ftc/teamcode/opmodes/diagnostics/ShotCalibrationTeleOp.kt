@@ -38,7 +38,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **Dpad up / down**: test RPM +/- 100. **R1 / L1**: +/- 10.
  *  - **Dpad right / left**: hood +/- 0.005.
  *  - **R2**: one burst, [calibrationShot], with the times and feeder speed in
- *    [ShotCalibrationConfig]. **L2**: stop it.
+ *    [ShotCalibrationConfig]. **L2**: stop it. **Touchpad** left / right half:
+ *    its feed (`feedMs`) -/+ 250 ms; `openMs` keeps its margin for the spin-up.
  *  - **Circle** / **Square**: the next ball was made / missed. Press once per
  *    ball in the order they fired; logs `SHOT MADE` / `SHOT MISSED` with the
  *    burst and ball number.
@@ -137,6 +138,9 @@ class ShotCalibrationTeleOp : TeleOpBase() {
         shot = calibrationShot(robot.clock, shooter, transfer, intake) { Shot(testRpm, testHood) }
         operator.trigger { operator.r2 > 0.5 }.onTrue(instant { recordFired() }).onTrue(shot)
         operator.trigger { operator.l2 > 0.5 }.onTrue(instant { Scheduler.cancel(shot) })
+        operator.button(Button.TOUCHPAD).onTrue(
+            instant { changeFeedMs(if (operator.raw.touchpad_finger_1_x < 0f) -FEED_MS_STEP else FEED_MS_STEP) },
+        )
         operator.button(Button.CIRCLE).onTrue(instant { mark(made = true) })
         operator.button(Button.SQUARE).onTrue(instant { mark(made = false) })
 
@@ -167,6 +171,7 @@ class ShotCalibrationTeleOp : TeleOpBase() {
             put("tracking", if (tracking) "on" else "off")
             put("turret deg", turret.angleDeg, decimals = 1)
             put("goal distance in", turret.goalDistanceIn, decimals = 1)
+            put("burst length ms", ShotCalibrationConfig.feedMs, decimals = 0)
             put("burst", if (robot.logEveryLoop) "$burst firing" else "$burst")
             put("results (O made, X missed)", results)
         }
@@ -181,6 +186,13 @@ class ShotCalibrationTeleOp : TeleOpBase() {
             put("target rpm", intake.targetTps * 60.0 / RobotConfig.Intake.TICKS_PER_REV, decimals = 0)
             put("actual rpm", intake.velocityTps * 60.0 / RobotConfig.Intake.TICKS_PER_REV, decimals = 0)
         }
+    }
+
+    /** Lengthens the feed by [deltaMs]; the blocker stays open the same margin longer, for the spin-up. */
+    private fun changeFeedMs(deltaMs: Double) {
+        val spinUpMs = ShotCalibrationConfig.openMs - ShotCalibrationConfig.feedMs
+        ShotCalibrationConfig.feedMs = (ShotCalibrationConfig.feedMs + deltaMs).coerceAtLeast(FEED_MS_STEP)
+        ShotCalibrationConfig.openMs = ShotCalibrationConfig.feedMs + spinUpMs
     }
 
     private fun nudgeHood(delta: Double) {
@@ -223,6 +235,7 @@ class ShotCalibrationTeleOp : TeleOpBase() {
         const val BALLS_PER_BURST = 4
         const val HOOD_STEP = 0.005
         const val RPM_STEP = 100.0
+        const val FEED_MS_STEP = 250.0
     }
 }
 
