@@ -286,7 +286,7 @@ the shooter, gamepad1 drives and runs the feeder and intake.
 Gamepad2: **left stick X** turns the turret; **Cross** turns camera tracking
 on/off (off at start; the stick overrides it while held); **Triangle** turns
 the flywheel on/off at the test RPM and hood; **dpad up/down** test RPM
-+/-100, **R1/L1** +/-10; **dpad right/left** hood +/-0.005; **R2** shoots a
++/-100, **R1/L1** +/-10; **dpad right/left** hood +/-0.05; **R2** shoots a
 burst of up to 4 balls, **L2** stops it; tapping the **Touchpad**'s left / right half shortens /
 lengthens its feed by 250 ms (`burst length ms`; `openMs` keeps its margin
 for the spin-up); then **Circle** (made) or **Square**

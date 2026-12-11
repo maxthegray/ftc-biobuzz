@@ -36,7 +36,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    while held). Off, the turret stays put relative to the robot.
  *  - **Triangle**: flywheel on / off at the test RPM and hood.
  *  - **Dpad up / down**: test RPM +/- 100. **R1 / L1**: +/- 10.
- *  - **Dpad right / left**: hood +/- 0.005.
+ *  - **Dpad right / left**: hood +/- 0.05.
  *  - **R2**: one burst, [calibrationShot], with the times and feeder speed in
  *    [ShotCalibrationConfig]. **L2**: stop it. **Touchpad** left / right half:
  *    its feed (`feedMs`) -/+ 250 ms; `openMs` keeps its margin for the spin-up.
@@ -233,7 +233,7 @@ class ShotCalibrationTeleOp : TeleOpBase() {
 
     private companion object {
         const val BALLS_PER_BURST = 4
-        const val HOOD_STEP = 0.005
+        const val HOOD_STEP = 0.05
         const val RPM_STEP = 100.0
         const val FEED_MS_STEP = 250.0
     }
