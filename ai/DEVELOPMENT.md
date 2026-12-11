@@ -307,11 +307,6 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   unchanged 300 ms, it takes the whole measured error in one jump, up to
   `maxTrimDeg`, so the servos snap onto the target whatever their calibration
   and backlash. Errors under `trimDeadbandDeg` (1°) are left alone. It waits while `leadDeg` is over 0.5°.
-- **Boost** (`boostDeg`, off while `boostGain` is 0): the servos slow down with
-  the size of the move, so within 60° of the target the command goes
-  `boostGain` × the measured error past it, at most `maxBoostDeg`, never past
-  the travel. It shrinks to 0 as the turret arrives, but they act on a command
-  about 0.1 s late, so a high gain overshoots and bounces.
 - `angleDeg` is `measuredDeg`, or without a working encoder a model: the
   target from `servoLagMs` ago, reached at `maxTurretDegPerS`. If the measured
   angle stays over 30° from the target for 0.5 s with the encoder still (a jam,

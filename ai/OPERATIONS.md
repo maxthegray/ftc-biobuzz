@@ -210,11 +210,6 @@ and deploy before running the turret again. Then do steps 0–2.
    and swings back and forth: raise `servoLagMs` (by 20).
    Stable but slow to realign: lower it. Small jitter on target: raise
    `cameraDeadbandDeg` (it only applies while the goal is still).
-   **Boost** (faster small moves; needs the encoder zeroed, step 1): set
-   `boostGain` in Panels to 0.1, then raise it by 0.1. After each change run the
-   step test (5) and watch the 10° and 30° steps; go back one when the turret
-   passes the target and returns. Re-check `leadMs` (4) afterwards: a boosted
-   turret trails less.
 4. **Tracking:** press **Cross** facing a tag (a real HIVE or a printed one:
    36h11, ID 38–45: Turret Test tracks BLUE only). `error deg` should settle under `onTargetDeg`. Then turn
    the robot slowly, then faster: the turret should stay on the goal.
@@ -255,7 +250,6 @@ The step test hasn't been run yet. Single jumps in the logs up to 2026-12-08:
   about 1.3° at the turret.
 - **Bench, 2026-12-01, before the lead existed:** turning the base by hand at
   about 30°/s left the turret about 7° behind; it settled in about 0.25 s.
-- **Small moves are slow**, so there is a boost (step 3).
 - **Why positional servos, not continuous rotation:** a CR turret would need our
   loop to do the braking, at an estimated 150–200 Hz. Match runs at 35–50.
 - **No I term on the camera error:** it overshoots when the goal stops.

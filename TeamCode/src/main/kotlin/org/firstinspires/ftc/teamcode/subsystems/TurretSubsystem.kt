@@ -117,10 +117,6 @@ class TurretSubsystem(
     var trimDeg: Double = 0.0
         private set
 
-    /** Added to the servo command while the turret is on its way, degrees: [TurretConfig.boostGain] times the measured error, inside the travel. */
-    var boostDeg: Double = 0.0
-        private set
-
     /** The turret isn't getting to its target and the encoder is still (jammed, unplugged, or the encoder zero is wrong): aiming by the servo model until the encoder moves. */
     var encoderFault: Boolean = false
         private set
@@ -228,8 +224,7 @@ class TurretSubsystem(
 
     override fun writeHardware() {
         updateTrim()
-        boostDeg = boost()
-        val commandDeg = targetDeg + trimDeg + boostDeg
+        val commandDeg = targetDeg + trimDeg
         servoPosition = (TurretConfig.forwardPosition + commandDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
         servos.forEach { it.position = servoPosition }
     }
@@ -255,14 +250,7 @@ class TurretSubsystem(
         if (now - stillSinceNs < TRIM_STILL_NS || now - steadyCommandSinceNs < COMMAND_HOLD_NS) return
         if (servoPosition <= 0.0 || servoPosition >= 1.0) return // at the end of the servos, more can't help
         val max = TurretConfig.maxTrimDeg
-        trimDeg = (trimDeg + errorDeg + boostDeg).coerceIn(-max, max) // the boost ends with the error
-    }
-
-    private fun boost(): Double {
-        val errorDeg = targetDeg - measuredDeg
-        if (encoderFault || !errorDeg.isFinite() || abs(errorDeg) > BOOST_WINDOW_DEG) return 0.0
-        val max = TurretConfig.maxBoostDeg
-        return withinTravel(targetDeg + (TurretConfig.boostGain * errorDeg).coerceIn(-max, max)) - targetDeg
+        trimDeg = (trimDeg + errorDeg).coerceIn(-max, max)
     }
 
     /**
@@ -524,8 +512,6 @@ class TurretSubsystem(
         log.put("config/encoderForwardDeg", TurretConfig.encoderForwardDeg)
         log.put("config/encoderReversed", TurretConfig.encoderReversed)
         log.put("config/trimDeadbandDeg", TurretConfig.trimDeadbandDeg)
-        log.put("config/boostGain", TurretConfig.boostGain)
-        log.put("config/maxBoostDeg", TurretConfig.maxBoostDeg)
         log.put("config/maxTrimDeg", TurretConfig.maxTrimDeg)
         log.put("config/encoderFullScaleVolts", RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS)
     }
@@ -560,9 +546,6 @@ class TurretSubsystem(
 
         /** The trim ignores errors bigger than this, degrees: the turret is still on its way. */
         const val TRIM_WINDOW_DEG = 15.0
-
-        /** No boost further than this from the target, degrees: the servos are at full speed, or the angle is an encoder turn (122.7°) off after power-up. */
-        const val BOOST_WINDOW_DEG = 60.0
 
         /** A still turret within this of its target, degrees, has arrived. */
         const val ARRIVED_DEG = 15.0
@@ -675,14 +658,4 @@ object TurretConfig {
 
     /** The trim's limit each way, degrees: bigger errors mean recalibrate `forwardPosition` / `degPerPosition`. 0 turns the trim off. */
     @JvmField var maxTrimDeg = 8.0
-
-    /**
-     * Sends the servos this many times the remaining error past the target, so
-     * small moves are faster; 0 is off. Too high and it overshoots and bounces:
-     * simulated, 0.2–0.3 is about the most that helps.
-     */
-    @JvmField var boostGain = 0.0
-
-    /** The boost's limit each way, degrees. */
-    @JvmField var maxBoostDeg = 30.0
 }
