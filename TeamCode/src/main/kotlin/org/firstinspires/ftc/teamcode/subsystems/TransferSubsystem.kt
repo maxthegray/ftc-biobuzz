@@ -26,6 +26,7 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
  *  - [openAndFeed]: Shot Calibration's feed. The blocker opens at once and the motor
  *    runs at a velocity instead of a power.
  *  - [reverse]: blocker closed, motor backwards.
+ *  - [manual]: a test op-mode's motor velocity and blocker, set separately.
  * Every command closes the blocker and stops the motor when it ends.
  *
  * Collecting while staging is `parallel(intake.collect(), transfer.stage())`.
@@ -83,7 +84,7 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
     override fun writeHardware() {
         if (targetTps != writtenTps) {
             // setVelocity switches the motor to RUN_USING_ENCODER; power needs it switched back.
-            if (targetTps > 0.0) motor?.velocity = targetTps else motor?.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
+            if (targetTps != 0.0) motor?.velocity = targetTps else motor?.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
             writtenTps = targetTps
         }
         if (targetTps == 0.0) motor?.power = motorPower
@@ -129,6 +130,17 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
     fun reverse(): Command = transferCommand("Transfer reverse") {
         blockerOpen = false
         motorPower = TransferConfig.reversePower
+    }
+
+    /**
+     * Runs the motor at [tps] encoder ticks/s (negative is backwards, 0 off)
+     * with the blocker open while [open], until interrupted. For testing: it
+     * will feed into a closed blocker if asked.
+     */
+    fun manual(tps: () -> Double, open: () -> Boolean): Command = transferCommand("Transfer manual") {
+        if (open()) openBlocker() else blockerOpen = false
+        motorPower = 0.0
+        targetTps = tps()
     }
 
     private fun transferCommand(name: String, apply: () -> Unit): Command =

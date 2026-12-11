@@ -52,7 +52,7 @@ class AutomaticStateLogTest {
     @Test
     fun mechanismChannelsMatchTheirFormerExplicitLoggers() {
         val intake = Capture().also { IntakeSubsystem().logState(it) }
-        assertEquals(mapOf("power" to 0.0), intake.values)
+        assertEquals(mapOf("power" to 0.0, "targetTps" to 0.0, "velocityTps" to 0.0), intake.values)
         val transfer = Capture().also { TransferSubsystem().logState(it) }
         assertEquals(
             mapOf("motorPower" to 0.0, "targetTps" to 0.0, "velocityTps" to 0.0, "blockerOpen" to false, "blockerSettled" to false, "blockerPosition" to Double.NaN),

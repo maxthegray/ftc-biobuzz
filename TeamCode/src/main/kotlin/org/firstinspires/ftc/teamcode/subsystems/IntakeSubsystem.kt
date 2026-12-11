@@ -22,6 +22,16 @@ class IntakeSubsystem : SubsystemBase("Intake") {
     var power: Double = 0.0
         private set
 
+    /** Motor velocity target in encoder ticks/s, held by the hub; 0 means the motor runs at [power]. */
+    var targetTps: Double = 0.0
+        private set
+
+    /** Measured motor velocity, encoder ticks/s. */
+    var velocityTps: Double = 0.0
+        private set
+
+    private var writtenTps = 0.0
+
     override fun init(hardwareMap: HardwareMap) {
         motor = hardwareMap.get(DcMotorEx::class.java, RobotConfig.Intake.MOTOR).apply {
             direction = DcMotorSimple.Direction.FORWARD
@@ -30,8 +40,17 @@ class IntakeSubsystem : SubsystemBase("Intake") {
         }
     }
 
+    override fun periodic() {
+        velocityTps = motor?.velocity ?: 0.0
+    }
+
     override fun writeHardware() {
-        motor?.power = power
+        if (targetTps != writtenTps) {
+            // setVelocity switches the motor to RUN_USING_ENCODER; power needs it switched back.
+            if (targetTps != 0.0) motor?.velocity = targetTps else motor?.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
+            writtenTps = targetTps
+        }
+        if (targetTps == 0.0) motor?.power = power
     }
 
     /** Runs the intake until interrupted. */
@@ -40,15 +59,23 @@ class IntakeSubsystem : SubsystemBase("Intake") {
     /** Runs the intake backwards until interrupted, to spit a ball out or clear a jam. */
     fun eject(): Command = spin("Intake eject") { IntakeConfig.ejectPower }
 
-    private fun spin(name: String, target: () -> Double): Command =
-        logged(name, infinite { power = target() }.requiring(this).setEnd { power = 0.0 })
+    /** Holds [tps] encoder ticks/s (negative ejects) until interrupted. */
+    fun spinAt(tps: () -> Double): Command =
+        logged("Intake spin at", infinite { power = 0.0; targetTps = tps() }.requiring(this).setEnd { makeSafe() })
 
-    override fun onCommandFault() {
+    private fun spin(name: String, target: () -> Double): Command =
+        logged(name, infinite { targetTps = 0.0; power = target() }.requiring(this).setEnd { makeSafe() })
+
+    private fun makeSafe() {
         power = 0.0
+        targetTps = 0.0
     }
 
+    override fun onCommandFault() = makeSafe()
+
     override fun stop() {
-        power = 0.0
+        makeSafe()
+        motor?.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
         motor?.power = 0.0
     }
 }

@@ -228,4 +228,22 @@ class TransferSubsystemTest {
         assertEquals(0.0, motor.power, 0.0)
         assertFalse(transfer.blockerOpen)
     }
+
+    @Test
+    fun manualRunsTheMotorAtAVelocityWithTheBlockerAsAsked() {
+        var open = false
+        val manual = transfer.manual(tps = { -500.0 }, open = { open })
+        Scheduler.schedule(manual)
+        tick()
+        assertEquals(-500.0, motor.targetVelocity, 0.0)
+        assertEquals(TransferConfig.blockerClosedPosition, blocker.position, 0.0)
+        open = true
+        tick()
+        assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
+        assertEquals(-500.0, motor.targetVelocity, 0.0)
+
+        Scheduler.cancel(manual)
+        transfer.writeHardware()
+        assertSafe()
+    }
 }
