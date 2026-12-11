@@ -278,20 +278,31 @@ stick is ignored. Hold R3 (press the stick in) while turning to override it.
 With the stick centred and no goal, `Turret/aimMode` is `HOLD`: spin the
 robot and the turret should keep pointing the same way on the field.
 
-## 10. Shot Calibration (collecting shot data)
+## 10. Shot Calibration (shooter and feeder testing, shot data)
 
-The Diagnostics OpMode **Shot Calibration** drives normally on gamepad1, tracks the
-goal with the turret, and lets the operator (gamepad2) fire test shots. Start
-with the HIVE in view so `distance` reads. Operator controls: **dpad up/down**
-flywheel RPM +/-100, **R1/L1** +/-10; **dpad right/left** hood +/-0.005;
-**Cross** shoots a burst of up to 4 balls; **Triangle** stops it; then
-**Circle** (made) or **Square** (missed) once per ball, in the order they
-fired. Presses before the first Cross or after the fourth ball are ignored.
-**Gamepad1 R1** notes the latest burst (`SHOT NOTE burst=<n>`, ⚑ in MaxScope).
+The Diagnostics OpMode **Shot Calibration** splits the gamepads: gamepad2 runs
+the shooter, gamepad1 drives and runs the feeder and intake.
 
-Cross opens the blocker and spins the flywheel up from rest. Once `atSpeed`,
+Gamepad2: **left stick X** turns the turret; **Cross** turns camera tracking
+on/off (off at start; the stick overrides it while held); **Triangle** turns
+the flywheel on/off at the test RPM and hood; **dpad up/down** test RPM
++/-100, **R1/L1** +/-10; **dpad right/left** hood +/-0.005; **R2** shoots a
+burst of up to 4 balls, **L2** stops it; then **Circle** (made) or **Square**
+(missed) once per ball, in the order they fired. Presses before the first
+burst or after the fourth ball are ignored. Turn tracking on with the HIVE in
+view so `goal distance in` reads.
+
+Gamepad1 (driving as usual): **Cross** intake on/off, **dpad up/down** its
+speed +/-100 ticks/s; **Square** feeder on/off, **R1/L1** its speed +/-100
+ticks/s (negative runs backwards); **L2** blocker open/closed; **Touchpad**
+notes the latest burst (`SHOT NOTE burst=<n>`, ⚑ in MaxScope). Both start
+from `feedTps` and `intakeTps` in `ShotCalibrationConfig`. A burst takes over
+all three; afterwards the feeder and intake go back to gamepad1's settings
+and the flywheel stops.
+
+R2 opens the blocker and spins the flywheel up from rest. Once `atSpeed`,
 the feeder (at a velocity) and intake run for `feedMs`, without pausing
-between balls. Everything stops and the blocker closes `openMs` after Cross;
+between balls. Everything stops and the blocker closes `openMs` after R2;
 if the flywheel never gets to speed, nothing is fed. In Panels,
 `ShotCalibrationConfig` has `openMs`, `feedMs` and `feedTps` (feeder encoder ticks/s;
 the feeder motor's encoder cable must be plugged in).
@@ -300,8 +311,8 @@ Every loop of a shot is logged. MaxScope's Shots tab graphs a burst when you
 click it. The blocker strip is the command, not a measurement.
 
 1. Pick 4-5 distances across the range you will shoot from.
-2. At each, try several RPM / hood pairs. Press Cross, then mark each ball
-   in order with Circle or Square. Mark a burst before the next Cross.
+2. At each, try several RPM / hood pairs. Press R2, then mark each ball
+   in order with Circle or Square. Mark a burst before the next R2.
 3. `make pull-logs`, `make viewer`, **Shots** tab. It comes from the events: each `SHOT FIRED burst=<n> distance=<in>
    rpm=<target> hood=<pos> feedTps=<t> openMs=<ms> feedMs=<ms> onTarget=<b>`
    followed by a `SHOT MADE burst=<n> ball=<1-4>` or `SHOT MISSED …` per ball.

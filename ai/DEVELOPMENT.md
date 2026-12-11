@@ -283,7 +283,9 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
     after `blockerTravelMs`;
   - `openAndFeed(run, tps)` is Shot Calibration's feed: the blocker opens at once and
     the motor holds `tps` encoder ticks/s (the hub's velocity control) while `run`;
-  - `reverse()` runs the motor backwards with the blocker closed.
+  - `reverse()` runs the motor backwards with the blocker closed;
+  - `manual(tps, open)` is for testing: any velocity, blocker as asked.
+- The intake runs on a power (`collect`, `eject`) or a velocity (`spinAt`).
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
 - Match RED / Match BLUE and Shot Calibration register them; `init` fails on a missing device.
 
