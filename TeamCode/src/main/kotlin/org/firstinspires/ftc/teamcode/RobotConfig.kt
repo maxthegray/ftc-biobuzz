@@ -35,12 +35,18 @@ object RobotConfig {
 
     object Intake {
         const val MOTOR = "intakeMotor"
+
+        /** REV HD Hex motor (28 ticks per motor turn) with an UltraPlanetary 3:1 cartridge (really 84:29): ticks per output turn, about 2000 rpm free. */
+        const val TICKS_PER_REV = 28.0 * 84.0 / 29.0
     }
 
     /** Middle motor that lifts balls to the shooter, and the servo tab that blocks the turret entry. */
     object Transfer {
         const val MOTOR = "transferMotor"
         const val BLOCKER_SERVO = "blockerServo"
+
+        /** REV HD Hex motor (28 ticks per motor turn) with an UltraPlanetary 3:1 cartridge (really 84:29): ticks per output turn, about 2000 rpm free. */
+        const val TICKS_PER_REV = 28.0 * 84.0 / 29.0
     }
 
     /**

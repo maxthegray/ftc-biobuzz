@@ -293,10 +293,11 @@ burst or after the fourth ball are ignored. Turn tracking on with the HIVE in
 view so `goal distance in` reads.
 
 Gamepad1 (driving as usual): **Cross** intake on/off, **dpad up/down** its
-speed +/-100 ticks/s; **Square** feeder on/off, **R1/L1** its speed +/-100
-ticks/s (negative runs backwards); **L2** blocker open/closed; **Touchpad**
-notes the latest burst (`SHOT NOTE burst=<n>`, ⚑ in MaxScope). Both start
-from `feedTps` and `intakeTps` in `ShotCalibrationConfig`. A burst takes over
+speed +/-100 rpm; **Square** feeder on/off, **R1/L1** its speed +/-100
+rpm (negative runs backwards; both are about 2000 rpm motors); **L2** blocker open/closed; **Touchpad**
+notes the latest burst (`SHOT NOTE burst=<n>`, ⚑ in MaxScope). The feeder
+starts at the burst's `feedTps`, the intake at `intakeRpm` (both in
+`ShotCalibrationConfig`). A burst takes over
 all three; afterwards the feeder and intake go back to gamepad1's settings
 and the flywheel stops.
 

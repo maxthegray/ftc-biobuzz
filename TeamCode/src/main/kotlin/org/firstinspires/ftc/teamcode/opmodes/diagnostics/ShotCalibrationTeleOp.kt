@@ -45,8 +45,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *
  * Driver (gamepad1) drives as usual, plus the feeder and intake, each on its
  * own velocity:
- *  - **Cross**: intake on / off. **Dpad up / down**: its speed +/- 100 ticks/s.
- *  - **Square**: feeder on / off. **R1 / L1**: its speed +/- 100 ticks/s.
+ *  - **Cross**: intake on / off. **Dpad up / down**: its speed +/- 100 rpm.
+ *  - **Square**: feeder on / off. **R1 / L1**: its speed +/- 100 rpm.
  *    Negative speeds run backwards.
  *  - **L2**: blocker open / closed.
  *  - **Touchpad**: note the latest burst, for whatever you want to remember about it (`SHOT NOTE`).
@@ -71,9 +71,9 @@ class ShotCalibrationTeleOp : TeleOpBase() {
     private lateinit var cameraAim: Command
     private var tracking = false
     private var intakeOn = false
-    private var intakeTps = ShotCalibrationConfig.intakeTps
+    private var intakeRpm = ShotCalibrationConfig.intakeRpm
     private var feederOn = false
-    private var feederTps = ShotCalibrationConfig.feedTps
+    private var feederRpm = ShotCalibrationConfig.feedTps * 60.0 / RobotConfig.Transfer.TICKS_PER_REV
     private var blockerOpen = false
 
     private var testRpm = ShooterConfig.defaultRpm
@@ -140,14 +140,17 @@ class ShotCalibrationTeleOp : TeleOpBase() {
         operator.button(Button.CIRCLE).onTrue(instant { mark(made = true) })
         operator.button(Button.SQUARE).onTrue(instant { mark(made = false) })
 
-        intake.defaultCommand = intake.spinAt { if (intakeOn) intakeTps else 0.0 }
-        transfer.defaultCommand = transfer.manual(tps = { if (feederOn) feederTps else 0.0 }, open = { blockerOpen })
+        intake.defaultCommand = intake.spinAt { if (intakeOn) intakeRpm * RobotConfig.Intake.TICKS_PER_REV / 60.0 else 0.0 }
+        transfer.defaultCommand = transfer.manual(
+            tps = { if (feederOn) feederRpm * RobotConfig.Transfer.TICKS_PER_REV / 60.0 else 0.0 },
+            open = { blockerOpen },
+        )
         driver.button(Button.CROSS).onTrue(instant { intakeOn = !intakeOn })
-        driver.button(Button.DPAD_UP).onTrue(instant { intakeTps += TPS_STEP })
-        driver.button(Button.DPAD_DOWN).onTrue(instant { intakeTps -= TPS_STEP })
+        driver.button(Button.DPAD_UP).onTrue(instant { intakeRpm += RPM_STEP })
+        driver.button(Button.DPAD_DOWN).onTrue(instant { intakeRpm -= RPM_STEP })
         driver.button(Button.SQUARE).onTrue(instant { feederOn = !feederOn })
-        driver.button(Button.R1).onTrue(instant { feederTps += TPS_STEP })
-        driver.button(Button.L1).onTrue(instant { feederTps -= TPS_STEP })
+        driver.button(Button.R1).onTrue(instant { feederRpm += RPM_STEP })
+        driver.button(Button.L1).onTrue(instant { feederRpm -= RPM_STEP })
         driver.trigger { driver.l2 > 0.5 }.onTrue(instant { blockerOpen = !blockerOpen })
         driver.button(Button.TOUCHPAD).onTrue(instant { note() })
     }
@@ -169,14 +172,14 @@ class ShotCalibrationTeleOp : TeleOpBase() {
         }
         telemetryBag.section("Feeder") {
             put("on", feederOn)
-            put("target tps", transfer.targetTps, decimals = 0)
-            put("actual tps", transfer.velocityTps, decimals = 0)
+            put("target rpm", transfer.targetTps * 60.0 / RobotConfig.Transfer.TICKS_PER_REV, decimals = 0)
+            put("actual rpm", transfer.velocityTps * 60.0 / RobotConfig.Transfer.TICKS_PER_REV, decimals = 0)
             put("blocker", if (transfer.blockerOpen) "open" else "closed")
         }
         telemetryBag.section("Intake") {
             put("on", intakeOn)
-            put("target tps", intake.targetTps, decimals = 0)
-            put("actual tps", intake.velocityTps, decimals = 0)
+            put("target rpm", intake.targetTps * 60.0 / RobotConfig.Intake.TICKS_PER_REV, decimals = 0)
+            put("actual rpm", intake.velocityTps * 60.0 / RobotConfig.Intake.TICKS_PER_REV, decimals = 0)
         }
     }
 
@@ -219,7 +222,7 @@ class ShotCalibrationTeleOp : TeleOpBase() {
     private companion object {
         const val BALLS_PER_BURST = 4
         const val HOOD_STEP = 0.005
-        const val TPS_STEP = 100.0
+        const val RPM_STEP = 100.0
     }
 }
 
@@ -269,6 +272,6 @@ object ShotCalibrationConfig {
     /** Feeder motor velocity during a burst, encoder ticks/s; also where gamepad1's feeder speed starts. */
     @JvmField var feedTps = 2000.0
 
-    /** Where gamepad1's intake speed starts, encoder ticks/s. */
-    @JvmField var intakeTps = 1000.0
+    /** Where gamepad1's intake speed starts, rpm (about 2000 free). */
+    @JvmField var intakeRpm = 1000.0
 }
