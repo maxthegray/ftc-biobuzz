@@ -24,7 +24,8 @@ data class Shot(val rpm: Double, val hood: Double)
  * The flywheel runs its own control: voltage-compensated feedforward plus a
  * proportional correction on the measured RPM, forward power only. [spin]
  * takes a shot each tick; a null shot keeps the previous target. The hood is
- * left where it is when [spin] ends, and unwritten until a shot first sets it.
+ * left where it is when [spin] ends. From start until a shot first sets it,
+ * the hood is held at [ShooterConfig.defaultHood].
  * Feeding balls is the transfer's job; wait for [atSpeed] first.
  */
 class ShooterSubsystem(
@@ -49,7 +50,7 @@ class ShooterSubsystem(
     var power: Double = 0.0
         private set
 
-    /** Commanded hood servo position; NaN until a shot first sets it. */
+    /** Commanded hood servo position; NaN until the first write after start, then [ShooterConfig.defaultHood] until a shot sets it. */
     var hood: Double = Double.NaN
         private set
 
@@ -86,7 +87,8 @@ class ShooterSubsystem(
 
     override fun writeHardware() {
         motor?.power = power
-        if (hood.isFinite()) hoodServo?.position = hood
+        if (hood.isNaN()) hood = ShooterConfig.defaultHood.coerceIn(RobotConfig.Shooter.HOOD_MIN, RobotConfig.Shooter.HOOD_MAX)
+        hoodServo?.position = hood
     }
 
     /**

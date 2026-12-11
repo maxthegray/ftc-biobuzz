@@ -272,7 +272,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 - Names are in `RobotConfig.Intake` / `RobotConfig.Transfer`.
 - Powers, blocker positions and the blocker travel time are in
   `IntakeConfig` / `TransferConfig`: not tuned yet (use Panels), except
-  the blocker's closed 0.25 / open 0.63 (measured in Blocker Test).
+  the blocker's closed 0.25 / open 1.0 (measured in Blocker Test).
 - Intake: `collect()` / `eject()`.
 - Transfer owns the feeder motor and the blocker servo together, so the motor
   never pushes into a closed blocker:
