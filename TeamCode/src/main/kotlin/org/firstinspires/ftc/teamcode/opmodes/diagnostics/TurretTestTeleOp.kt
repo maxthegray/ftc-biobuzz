@@ -33,7 +33,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    **Dpad down**: face 90° left.
  *  - **Touchpad**: make where the turret points now 0° (turn it to face the
  *    robot's front first, not while tracking): sets
- *    [TurretConfig.forwardPosition] and [TurretConfig.encoderForwardDeg].
+ *    [TurretConfig.forwardPosition].
  *    **L1 / R1**: nudge [TurretConfig.forwardPosition] finer.
  *  - **L3**: step test: steps of 10, 30, 90 and 180° each way from 0°, then
  *    sweeps across ±180° at 50, 150 and 300°/s (about a minute). Keep the robot
@@ -83,7 +83,6 @@ class TurretTestTeleOp : TeleOpBase() {
         operator.button(Button.TOUCHPAD).onTrue(
             instant {
                 TurretConfig.forwardPosition += turret.targetDeg / TurretConfig.degPerPosition
-                TurretConfig.encoderForwardDeg = turret.encoderRawDeg
                 turret.recalibrated()
                 aimDeg = 0.0
             }.requiring(turret),
@@ -104,6 +103,7 @@ class TurretTestTeleOp : TeleOpBase() {
         telemetryBag.section("Turret") {
             put("target deg", turret.targetDeg, decimals = 1)
             put("measured deg", turret.measuredDeg, decimals = 1)
+            put("stop error deg", turret.stopErrorDeg, decimals = 1)
             if (turret.aimMode == AimMode.NONE) {
                 put("encoder raw deg", turret.encoderRawDeg, decimals = 1)
                 put("forwardPosition", TurretConfig.forwardPosition, decimals = 4)

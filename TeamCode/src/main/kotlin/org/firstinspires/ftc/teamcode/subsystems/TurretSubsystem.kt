@@ -12,7 +12,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Clock
@@ -43,8 +42,10 @@ enum class AimMode {
  * this subsystem only decides it. Angles are degrees counterclockwise (seen
  * from above) from the robot's front, inside [RobotConfig.Turret.TRAVEL_DEG].
  *
- * The ELC Encoder V2 ([RobotConfig.Turret.ENCODER], analog output) measures
- * the real angle ([measuredDeg]). Every camera frame is compared with where
+ * The servos land where they are told, so a stopped turret is at
+ * [targetDeg]. The ELC Encoder V2 ([RobotConfig.Turret.ENCODER], analog
+ * output) measures it while it moves ([measuredDeg]), from where it last
+ * stopped, and checks every stop ([stopErrorDeg]). Every camera frame is compared with where
  * the turret pointed when the image was taken. Without a working encoder
  * (not configured, or [encoderFault]) [angleDeg] falls back to a model: the
  * servos start moving [TurretConfig.servoLagMs] after a new command, then
@@ -66,6 +67,8 @@ class TurretSubsystem(
     private var divergedSinceNs: Long? = null
     private var faultRawDeg = 0.0
     private var started = false
+    private var stopChecked = false
+    private var lastReadNs = 0L
 
     /** Where the aim is, without the lead: the camera and the robot's turn move this, never [targetDeg]. */
     private var aimDeg = 0.0
@@ -106,11 +109,23 @@ class TurretSubsystem(
     var encoderRawDeg: Double = Double.NaN
         private set
 
-    /** The turret angle the encoder measures, degrees CCW from the front; NaN without an encoder. Not used during an [encoderFault]. */
+    /**
+     * The turret angle, degrees CCW from the front: [targetDeg] at the last
+     * stop plus how far the encoder has turned since. NaN without an encoder
+     * and until the first stop. Not used during an [encoderFault].
+     */
     var measuredDeg: Double = Double.NaN
         private set
 
-    /** The turret isn't getting to its target and the encoder is still (jammed, unplugged, or the encoder zero is wrong): aiming by the servo model until the encoder moves. */
+    /**
+     * How far the encoder put the turret from [targetDeg] at its last stop,
+     * degrees: over [CONFIRM_DEG] the servos didn't land where they were told,
+     * or the encoder slipped. NaN before the second stop.
+     */
+    var stopErrorDeg: Double = Double.NaN
+        private set
+
+    /** The turret isn't getting to its target and the encoder is still (jammed or unplugged): aiming by the servo model until the encoder moves. */
     var encoderFault: Boolean = false
         private set
 
@@ -168,13 +183,15 @@ class TurretSubsystem(
 
     /**
      * Reads the encoder. It turns [RobotConfig.Turret.ENCODER_TURNS_PER_TURRET_TURN]
-     * times per turret turn, so one reading fits every 122.7° of turret: the
-     * measured angle follows on from the last one, through a jam too. Once the
-     * turret has held still for [STILL_NS] with a fit within [ARRIVED_DEG] of
-     * [targetDeg] (the servos hold within about 12° of it), it has arrived and
-     * takes that fit, so it comes right after power-up too. The target must not
-     * have jumped in the last [FAULT_NS]: the servos start up to about 0.2 s
-     * late, and a turret that doesn't start at all is an [encoderFault].
+     * times per turret turn, far less than half a turn per loop, so each loop
+     * adds its change to [measuredDeg]: no zero, through a jam too. After a
+     * gap over [MAX_READ_GAP_NS] it could be a whole encoder turn off, so it
+     * starts over like at power-up. Once the
+     * turret has held still [STILL_NS] with the command steady for
+     * [COMMAND_HOLD_NS] (the servos start up to about 0.23 s late), it has
+     * stopped: [stopErrorDeg] records the difference, and within [ARRIVED_DEG]
+     * the measured angle takes [targetDeg]. The first stop after power-up
+     * can't be checked and is taken as it is.
      */
     override fun periodic() {
         val encoder = encoder ?: return
@@ -182,23 +199,20 @@ class TurretSubsystem(
         val ratio = RobotConfig.Turret.ENCODER_TURNS_PER_TURRET_TURN
         encoderVolts = encoder.voltage
         val raw = (encoderVolts / RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS * 360.0).mod(360.0)
+        val sign = if (TurretConfig.encoderReversed) -1.0 else 1.0
+        if (now - lastReadNs > MAX_READ_GAP_NS) measuredDeg = Double.NaN
+        if (encoderRawDeg.isFinite()) measuredDeg += sign * wrap180(raw - encoderRawDeg) / ratio
         encoderRawDeg = raw
+        lastReadNs = now
         if (stillRawDeg.isNaN() || abs(wrap180(raw - stillRawDeg)) / ratio > STILL_DEG) {
             stillRawDeg = raw
             stillSinceNs = now
         }
         val stillNs = now - stillSinceNs
-        if (steadyTargetDeg.isNaN() || abs(targetDeg - steadyTargetDeg) > TARGET_JUMP_DEG) {
+        if (steadyTargetDeg.isNaN() || abs(targetDeg - steadyTargetDeg) > STILL_DEG) {
             steadyTargetDeg = targetDeg
             steadySinceNs = now
         }
-
-        val sign = if (TurretConfig.encoderReversed) -1.0 else 1.0
-        val inWindow = wrap180(sign * (raw - TurretConfig.encoderForwardDeg)) / ratio
-        val window = 360.0 / ratio
-        fun fitNearest(deg: Double) = inWindow + ((deg - inWindow) / window).roundToInt() * window
-        val atTarget = fitNearest(targetDeg)
-        measuredDeg = if (measuredDeg.isNaN()) atTarget else fitNearest(measuredDeg)
 
         val diverged = started && abs(targetDeg - measuredDeg) > FAULT_DEG
         divergedSinceNs = if (diverged) divergedSinceNs ?: now else null
@@ -208,8 +222,13 @@ class TurretSubsystem(
             encoderFault = true
             faultRawDeg = raw
         }
-        val settled = stillNs >= STILL_NS && now - steadySinceNs >= FAULT_NS
-        if (settled && !encoderFault && abs(atTarget - targetDeg) <= ARRIVED_DEG) measuredDeg = atTarget
+        val stopped = started && !encoderFault && stillNs >= STILL_NS && now - steadySinceNs >= COMMAND_HOLD_NS
+        if (stopped && !stopChecked) {
+            val errorDeg = measuredDeg - targetDeg
+            if (errorDeg.isFinite()) stopErrorDeg = errorDeg
+            if (!errorDeg.isFinite() || abs(errorDeg) <= ARRIVED_DEG) measuredDeg = targetDeg
+        }
+        stopChecked = stopped
     }
 
     private fun realAngleDeg(): Double = if (encoderFault || measuredDeg.isNaN()) modelDeg else measuredDeg
@@ -324,7 +343,9 @@ class TurretSubsystem(
 
     /** Call after changing the calibration (Turret Test): the encoder is read afresh. */
     fun recalibrated() {
+        stopErrorDeg = Double.NaN
         measuredDeg = Double.NaN
+        stopChecked = false
         encoderFault = false
         divergedSinceNs = null
     }
@@ -456,8 +477,9 @@ class TurretSubsystem(
     }
 
     override fun health(): String = when {
-        encoderFault -> "FAULT: turret not following, possible jam (or encoder unplugged or not zeroed), aiming by the servo model"
+        encoderFault -> "FAULT: turret not following, possible jam (or encoder unplugged), aiming by the servo model"
         encoder == null -> "no encoder, aiming by the servo model"
+        abs(stopErrorDeg) > CONFIRM_DEG -> String.format(Locale.US, "turret stopped %.1f° off its command (servo or encoder slipped?)", stopErrorDeg)
         onTarget -> "on target"
         goalTxDeg.isFinite() -> String.format(Locale.US, "tracking, tx %.1f°", goalTxDeg)
         else -> "no goal"
@@ -475,7 +497,6 @@ class TurretSubsystem(
         log.put("config/leadEnabled", TurretConfig.leadEnabled)
         log.put("config/leadMs", TurretConfig.leadMs)
         log.put("config/maxLeadDeg", TurretConfig.maxLeadDeg)
-        log.put("config/encoderForwardDeg", TurretConfig.encoderForwardDeg)
         log.put("config/encoderReversed", TurretConfig.encoderReversed)
         log.put("config/encoderFullScaleVolts", RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS)
     }
@@ -499,10 +520,16 @@ class TurretSubsystem(
         const val STILL_DEG = 0.5
         const val STILL_NS = 250_000_000L
 
-        /** A target that moved more than this, degrees, has jumped. Well under half of one encoder turn (61° of turret). */
-        const val TARGET_JUMP_DEG = 15.0
+        /** The servos start up to about 0.23 s after a new command: a stop counts once the command has held this long. */
+        const val COMMAND_HOLD_NS = 300_000_000L
 
-        /** A still turret within this of its target, degrees, has arrived. */
+        /** A stop further than this from the command, degrees, is reported in Health. The servos' deadband is about 1.3°. */
+        const val CONFIRM_DEG = 3.0
+
+        /** Half an encoder turn is 61° of turret: at about 400°/s, reads further apart than this may have missed one. */
+        const val MAX_READ_GAP_NS = 100_000_000L
+
+        /** A stopped turret within this of its target, degrees, is taken to be on it; further off it may be jammed. */
         const val ARRIVED_DEG = 15.0
 
         /** Further than this from the target, degrees, for [FAULT_NS] with the encoder still: [encoderFault], until the encoder moves [FAULT_CLEAR_DEG] of turret. */
@@ -601,9 +628,6 @@ object TurretConfig {
 
     /** Operator stick below this leaves the turret to the camera. */
     @JvmField var manualDeadband = 0.1
-
-    /** The encoder's reading (`encoder raw deg` in Turret Test) with the turret facing the robot's front (2026-12-07, 60-tooth gear). */
-    @JvmField var encoderForwardDeg = 124.3
 
     /** Set if turning the turret CCW (dpad down, 90° left) makes the measured angle go negative. */
     @JvmField var encoderReversed = false

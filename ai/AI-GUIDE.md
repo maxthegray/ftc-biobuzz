@@ -410,11 +410,11 @@ implements the fault policy in lifecycle rule 5.
   with the right stick until the camera sees the goal, which then takes over
   (R3 + stick overrides); teleop never uses x/y. Never shoot without a goal.
   The full HIVE estimator is at git tag `vision-full`.
-- **The turret is positional servos with an absolute encoder.** It commands
-  an angle; the servos hold it. The ELC Encoder V2's analog output (geared
-  176:60, so one reading fits every 122.7° of turret) gives `measuredDeg`; a
-  still turret takes the reading nearest its target, so there is no homing
-  or zero to carry between op-modes. A camera frame is applied to where the turret (measured) and robot
+- **The turret is positional servos checked by an encoder.** It commands an
+  angle; the servos land on it and hold it, so a stopped turret is at its
+  command. The ELC Encoder V2 (analog, geared 176:60) measures how far it has
+  turned since its last stop (`measuredDeg`) and checks each stop
+  (`stopErrorDeg`); it has no zero to calibrate. A camera frame is applied to where the turret (measured) and robot
   pointed when its image was taken (heading only, never x/y). `targetDeg` is
   that aim plus a lead (`leadDeg`, from `drive.liveVelocity`) for the turret's lag;
   corrections only ever touch the un-led aim. Past the end of its reach

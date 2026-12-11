@@ -196,7 +196,7 @@ and deploy before running the turret again. Then do steps 0–2.
    encoder turn): `encoder raw deg` must sweep 0–360 smoothly and wrap
    without a gap. A range that stops short means the ELC's analog
    span differs from `ENCODER_FULL_SCALE_VOLTS`.
-1. **Forward:** turn the turret (stick or dpad) until it faces the robot's front and press **Touchpad**: that becomes 0° for the servos (`forwardPosition`) and the encoder (`encoderForwardDeg`). Fine-tune `forwardPosition` with **L1/R1**.
+1. **Forward:** turn the turret (stick or dpad) until it faces the robot's front and press **Touchpad**: that becomes 0° (`forwardPosition`). The encoder needs no zero. Fine-tune `forwardPosition` with **L1/R1**.
 2. **Scale and direction:** press **dpad down** (90°): it must face 90° to the
    left (counterclockwise seen from above). Too far or short: scale
    `degPerPosition` (with the encoder: until `measured deg` reads 90); the wrong way: make it negative. `measured deg` must read
