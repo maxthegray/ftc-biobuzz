@@ -67,6 +67,7 @@ class TurretSubsystem(
     private var divergedSinceNs: Long? = null
     private var faultRawDeg = 0.0
     private var started = false
+    private var startedNs = 0L
     private var stopChecked = false
     private var lastReadNs = 0L
 
@@ -191,7 +192,9 @@ class TurretSubsystem(
      * [COMMAND_HOLD_NS] (the servos start up to about 0.23 s late), it has
      * stopped: [stopErrorDeg] records the difference, and within [ARRIVED_DEG]
      * the measured angle takes [targetDeg]. The first stop after power-up
-     * can't be checked and is taken as it is.
+     * can't be checked and is taken as it is; it waits [FIRST_STOP_NS] after
+     * Start, as the servos only move the turret into place about 0.35 s after
+     * it (this also runs during init, while they are off).
      */
     override fun periodic() {
         val encoder = encoder ?: return
@@ -222,7 +225,8 @@ class TurretSubsystem(
             encoderFault = true
             faultRawDeg = raw
         }
-        val stopped = started && !encoderFault && stillNs >= STILL_NS && now - steadySinceNs >= COMMAND_HOLD_NS
+        val stopped = started && now - startedNs >= FIRST_STOP_NS && !encoderFault &&
+            stillNs >= STILL_NS && now - steadySinceNs >= COMMAND_HOLD_NS
         if (stopped && !stopChecked) {
             val errorDeg = measuredDeg - targetDeg
             if (errorDeg.isFinite()) stopErrorDeg = errorDeg
@@ -234,6 +238,7 @@ class TurretSubsystem(
     private fun realAngleDeg(): Double = if (encoderFault || measuredDeg.isNaN()) modelDeg else measuredDeg
 
     override fun writeHardware() {
+        if (!started) startedNs = clock.nanos()
         started = true
         servoPosition = (TurretConfig.forwardPosition + targetDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
         servos.forEach { it.position = servoPosition }
@@ -522,6 +527,9 @@ class TurretSubsystem(
 
         /** The servos start up to about 0.23 s after a new command: a stop counts once the command has held this long. */
         const val COMMAND_HOLD_NS = 300_000_000L
+
+        /** No stop counts this soon after Start: the servos get their first command then. */
+        const val FIRST_STOP_NS = 1_000_000_000L
 
         /** A stop further than this from the command, degrees, is reported in Health. The servos' deadband is about 1.3°. */
         const val CONFIRM_DEG = 3.0

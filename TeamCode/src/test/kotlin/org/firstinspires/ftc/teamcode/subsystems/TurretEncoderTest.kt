@@ -76,6 +76,8 @@ class TurretEncoderTest {
         tick()
         assertTrue(turret.measuredDeg.isNaN())
         repeat(40) { tick() }
+        assertTrue("not before the servos can have moved", turret.measuredDeg.isNaN())
+        repeat(20) { tick() }
         assertEquals(0.0, turret.measuredDeg, 1e-6)
         assertTrue(turret.stopErrorDeg.isNaN())
         assertFalse(turret.encoderFault)
@@ -164,6 +166,23 @@ class TurretEncoderTest {
     }
 
     @Test
+    fun theFirstStopWaitsForTheServosToMoveAfterStart() {
+        // Init: the servos are off and the turret sits 22° from where they will put it.
+        physicalDeg = 22.0
+        repeat(100) {
+            clock.advanceMs(20.0)
+            encoder.volts = encoderVolts()
+            turret.periodic()
+        }
+        Scheduler.schedule(turret.aim { 0.0 })
+        repeat(17) { tick() } // the servos start 340 ms after Start
+        moveTo(0.0)
+        repeat(60) { tick() }
+        assertEquals(0.0, turret.measuredDeg, 1e-6)
+        assertTrue(turret.stopErrorDeg.isNaN())
+    }
+
+    @Test
     fun recalibratingTakesTheNextStopAsTheCommand() {
         startAt(0.0)
         physicalDeg = 20.0
@@ -216,7 +235,7 @@ class TurretEncoderTest {
     @Test
     fun aBigStepFromStillNeverReadsAWholeEncoderTurnOff() {
         Scheduler.schedule(turret.aim { 0.0 })
-        repeat(30) { tick(10.0) }
+        repeat(110) { tick(10.0) }
         for (target in listOf(71.5, 0.0, 90.0, -90.0, 180.0, -180.0)) {
             // The turret starts 120 ms after the step, turns at 300°/s and then holds still for 300 ms.
             Scheduler.schedule(turret.aim { target })
@@ -305,7 +324,7 @@ class TurretEncoderTest {
         Scheduler.schedule(turret.aim { deg })
         tick()
         moveTo(deg)
-        repeat(40) { tick() }
+        repeat(60) { tick() }
     }
 
     private fun swings(targets: List<Double>): Int = targets.zipWithNext().count { (a, b) -> abs(b - a) > 180.0 }
@@ -409,7 +428,7 @@ class TurretEncoderTest {
         var distanceIn = goalX
         var odometryHeadingDeg = 0.0
         var odometryVelocity = Velocity.zero()
-        physicalDeg = 0.0
+        startAt(0.0)
         Scheduler.schedule(
             turret.track(
                 goal = { tx?.let { GoalSighting(listOf(34), it, 10.0, centred = true, distanceIn = distanceIn) } },
