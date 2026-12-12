@@ -296,7 +296,7 @@ view so `goal distance in` reads.
 
 Gamepad1 (driving as usual): **Cross** intake on/off, **dpad up/down** its
 speed +/-100 rpm; **Square** feeder on/off, **R1/L1** its speed +/-100
-rpm (negative runs backwards; both are about 6000 rpm motors); **L2** blocker open/closed; **Touchpad**
+rpm (negative runs backwards; feeder about 2000 rpm (3:1), intake about 6000 rpm (1:1)); **L2** blocker open/closed; **Touchpad**
 notes the latest burst (`SHOT NOTE burst=<n>`, ⚑ in MaxScope). The feeder
 starts at the burst's `feedTps`, the intake at `intakeRpm` (both in
 `ShotCalibrationConfig`). A burst takes over

@@ -45,8 +45,8 @@ object RobotConfig {
         const val MOTOR = "transferMotor"
         const val BLOCKER_SERVO = "blockerServo"
 
-        /** REV HD Hex motor, no gearbox: 28 ticks per output turn, about 6000 rpm free. */
-        const val TICKS_PER_REV = 28.0
+        /** REV HD Hex motor (28 ticks per motor turn) with an UltraPlanetary 3:1 cartridge (really 84:29): ticks per output turn, about 2000 rpm free. */
+        const val TICKS_PER_REV = 28.0 * 84.0 / 29.0
     }
 
     /**
