@@ -6,6 +6,7 @@ import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.sim.FakeClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -105,5 +106,30 @@ class GoalLockTest {
         assertEquals(Cell.BLUE_FAR, lock.locked)
         assertEquals(listOf(45), g.tagIds)
         assertTrue(g.centred)
+    }
+
+    @Test
+    fun aFrameShowingOnlyTheOtherCellDoesNotTakeTheAim() {
+        val locked = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 38.0)
+        val other = Scene(yawDeg = 0.0, forward = 70.0, left = -15.0, up = 23.0)
+        lock.goal(listOf(42, 43, 44, 45).map { locked.tag(it) }, 0.0)
+        clock.advanceMs(20.0)
+        assertNull(lock.goal(listOf(other.tag(38)), 0.0))
+        assertEquals(Cell.BLUE_FAR, lock.locked)
+        clock.advanceMs(20.0)
+        assertEquals(Cell.BLUE_FAR, lock.locked)
+        assertTrue(lock.goal(listOf(42, 43).map { locked.tag(it) }, 0.0)!!.centred)
+    }
+
+    @Test
+    fun theOtherCellTakesTheAimOnceTheLockedOneIsGoneAQuarterSecond() {
+        val locked = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 38.0)
+        val other = Scene(yawDeg = 0.0, forward = 70.0, left = -15.0, up = 23.0)
+        lock.goal(listOf(42, 43).map { locked.tag(it) }, 0.0)
+        clock.advanceMs(200.0)
+        assertNull(lock.goal(listOf(other.tag(38)), 0.0))
+        clock.advanceMs(60.0)
+        assertEquals(listOf(38), lock.goal(listOf(other.tag(38)), 0.0)!!.tagIds)
+        assertEquals(Cell.BLUE_AUDIENCE, lock.locked)
     }
 }

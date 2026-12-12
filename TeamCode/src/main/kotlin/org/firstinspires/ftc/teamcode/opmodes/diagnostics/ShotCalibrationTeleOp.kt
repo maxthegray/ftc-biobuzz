@@ -109,7 +109,7 @@ class ShotCalibrationTeleOp : TeleOpBase() {
         cameraAim = trackGoal(
             turret,
             limelight,
-            goal = { tags, yaw -> goalLocks.firstNotNullOfOrNull { it.goal(tags, yaw) } },
+            goal = { tags, yaw -> goalLocks.map { it.goal(tags, yaw) to it.locked }.firstOrNull { it.second != null }?.first },
             manual = stick,
             override = { true },
         )

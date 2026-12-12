@@ -409,7 +409,11 @@ decides where to aim:
   per alliance) aims at the higher CELL (larger `ty`), picked again **every
   frame**. The camera does see lowered CELLs (logs, December 2026), so a lock
   must never be kept on one once the raised CELL shows. A lowered CELL alone
-  in view is still aimed at: there is no height cutoff, on purpose.
+  in view is still aimed at: there is no height cutoff, on purpose. The other
+  CELL alone takes the aim only after the locked one has been out of view for
+  250 ms; until then there is no goal (HOLD). The spinning flywheel shakes the
+  camera enough to drop the locked CELL's tags for a frame while one of the
+  other CELL's stays (log 20280608-201739).
 - **Aim at the centre of the CELL's opening.** A CELL's four tags sit in a
   row at known offsets (−6.5, −2.75, 2.75, 6.5 in, in ID order). With the
   pipeline's Full 3D on and two or more of its tags visible, `GoalAim` fits

@@ -248,6 +248,10 @@ internal data class CellFit(val sighting: GoalSighting, val along: CameraPoint?)
  * Aims at one CELL's opening as its tags come and go, from any angle.
  *  - Aims at the higher of our CELLs in view, picked again every frame: a
  *    lowered CELL seen first loses the aim as soon as the raised one shows.
+ *  - The other CELL alone takes the aim only once the locked one has been out
+ *    of view for [SWITCH_NANOS]; until then there is no goal. A shaking camera
+ *    drops the locked CELL's tags for a frame or two while one of the other
+ *    CELL's stays (log 20280608-201739).
  *  - While two or more of its tags fit the row, it remembers the row's
  *    direction in the field's frame: turned by the camera's yaw (turret angle
  *    plus robot heading) when the image was taken. With one tag it turns that
@@ -261,8 +265,9 @@ class GoalLock(private val alliance: Alliance, private val clock: Clock = Clock.
     private var cell: Cell? = null
     private var rowInField: Level? = null
     private var learnedAtNs = 0L
+    private var lockedSeenNs = 0L
 
-    /** The CELL being aimed at, null when none of ours is in view. */
+    /** The CELL being aimed at, null when none of ours has been in view for [SWITCH_NANOS]. */
     val locked: Cell? get() = cell
 
     /**
@@ -275,17 +280,20 @@ class GoalLock(private val alliance: Alliance, private val clock: Clock = Clock.
             .filter { it.alliance == alliance }
             .associateWith { c -> tags.filter { it.id in c.ids } }
             .filterValues { it.isNotEmpty() }
-        if (visible.isEmpty()) {
-            cell = null
+        val now = clock.nanos()
+        if (cell in visible) lockedSeenNs = now
+        val held = cell != null && now - lockedSeenNs < SWITCH_NANOS
+        if (visible.isEmpty() || (held && cell !in visible)) {
+            if (!held) cell = null
             return null
         }
         val current = visible.maxBy { (_, seen) -> seen.map { it.tyDeg }.average() }.key
         if (current != cell) {
             cell = current
             rowInField = null
+            lockedSeenNs = now
         }
         val fit = GoalAim.cellFit(visible.getValue(current))
-        val now = clock.nanos()
         if (fit.along != null) {
             if (cameraYawDeg.isFinite()) {
                 rowInField = Level.of(fit.along).turned(cameraYawDeg)
@@ -299,6 +307,7 @@ class GoalLock(private val alliance: Alliance, private val clock: Clock = Clock.
 
     private companion object {
         const val MEMORY_NANOS = 3_000_000_000L
+        const val SWITCH_NANOS = 250_000_000L
     }
 }
 

@@ -400,7 +400,8 @@ implements the fault policy in lifecycle rule 5.
   alone or in a chord; Options+Cross/Circle are the Driver Station's re-bind chords.
 - **Vision aims at the raised CELL's opening.** Our alliance's tag IDs only;
   lowered CELLs can be seen too, so `GoalLock` picks the higher CELL in view
-  every frame (one alone is aimed at, raised or not). With two or more of its tags located in 3D (Full 3D), the aim
+  every frame (one alone is aimed at, raised or not, but only once the locked
+  CELL has been out of view for 250 ms). With two or more of its tags located in 3D (Full 3D), the aim
   point is the centre of the CELL's opening (the SDK cluster's origin, 9 in
   above the tag row), from the tags' **positions**; the
   lock remembers the row's direction in the field's frame (turned by turret
