@@ -116,6 +116,15 @@ class ShooterSubsystem(
         }.requiring(this).setEnd { makeSafe() },
     )
 
+    /** Flywheel off, hood at [hood] each tick (clamped to its travel), until interrupted. For testing. */
+    fun holdHood(hood: () -> Double): Command = logged(
+        "Shooter hold hood",
+        infinite {
+            makeSafe()
+            hood().takeIf { it.isFinite() }?.let { this.hood = it.coerceIn(RobotConfig.Shooter.HOOD_MIN, RobotConfig.Shooter.HOOD_MAX) }
+        }.requiring(this).setEnd { makeSafe() },
+    )
+
     private fun idle(): Command = logged("Shooter idle", infinite { makeSafe() }.requiring(this).setEnd { makeSafe() })
 
     private fun drive(target: Double) {

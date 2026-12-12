@@ -279,4 +279,16 @@ class ShooterSubsystemTest {
         assertFalse(shooter.atSpeed)
         assertFalse(readyToFire(shooter, turret))
     }
+
+    @Test
+    fun holdHoodMovesTheHoodWithTheFlywheelOff() {
+        var hood = 0.25
+        Scheduler.schedule(shooter.holdHood { hood })
+        tick()
+        assertEquals(0.25, hoodServo.position, 0.0)
+        assertEquals(0.0, motor.power, 0.0)
+        hood = 5.0
+        tick()
+        assertEquals(RobotConfig.Shooter.HOOD_MAX, hoodServo.position, 0.0)
+    }
 }

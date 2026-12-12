@@ -36,7 +36,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    while held). Off, the turret stays put relative to the robot.
  *  - **Triangle**: flywheel on / off at the test RPM and hood.
  *  - **Dpad up / down**: test RPM +/- 100. **R1 / L1**: +/- 10.
- *  - **Dpad right / left**: hood +/- 0.05.
+ *  - **Dpad right / left**: hood +/- 0.05, flywheel on or off.
  *  - **R2**: one burst, [calibrationShot], with the times and feeder speed in
  *    [ShotCalibrationConfig]. **L2**: stop it. **Touchpad** left / right half:
  *    its feed (`feedMs`) -/+ 250 ms; `openMs` keeps its margin for the spin-up.
@@ -124,6 +124,7 @@ class ShotCalibrationTeleOp : TeleOpBase() {
             },
         )
 
+        shooter.defaultCommand = shooter.holdHood { testHood }
         flywheel = shooter.spin { Shot(testRpm, testHood) }
         operator.button(Button.TRIANGLE).onTrue(
             instant { if (Scheduler.isScheduled(flywheel)) Scheduler.cancel(flywheel) else Scheduler.schedule(flywheel) },
