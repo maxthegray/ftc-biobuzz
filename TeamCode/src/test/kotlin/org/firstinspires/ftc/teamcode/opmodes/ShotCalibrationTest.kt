@@ -65,7 +65,8 @@ class ShotCalibrationTest {
     }
 
     private fun flywheelAt(rpm: Double) {
-        flywheel.velocity = rpm / 60.0 * RobotConfig.Shooter.TICKS_PER_MOTOR_REV / RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
+        val ticksPerSecond = rpm / 60.0 * RobotConfig.Shooter.TICKS_PER_MOTOR_REV / RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
+        flywheel.velocity = if (RobotConfig.Shooter.ENCODER_REVERSED) -ticksPerSecond else ticksPerSecond
     }
 
     private fun feeding() = feeder.mode == DcMotor.RunMode.RUN_USING_ENCODER

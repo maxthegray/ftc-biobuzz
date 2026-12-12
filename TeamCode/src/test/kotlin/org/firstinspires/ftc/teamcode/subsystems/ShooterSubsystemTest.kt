@@ -46,7 +46,7 @@ class ShooterSubsystemTest {
 
     private fun setRpm(rpm: Double) {
         val ticksPerSecond = rpm / 60.0 * RobotConfig.Shooter.TICKS_PER_MOTOR_REV / RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
-        motor.velocity = ticksPerSecond
+        motor.velocity = if (RobotConfig.Shooter.ENCODER_REVERSED) -ticksPerSecond else ticksPerSecond
     }
 
     private fun tick(ms: Double = 20.0) {
@@ -290,5 +290,15 @@ class ShooterSubsystemTest {
         hood = 5.0
         tick()
         assertEquals(RobotConfig.Shooter.HOOD_MAX, hoodServo.position, 0.0)
+    }
+
+    @Test
+    fun aReversedEncoderStillReadsForwardRpm() {
+        // Log 20280608-195715: full forward power, the encoder counted backwards.
+        motor.velocity = -3000.0 / 60.0 * RobotConfig.Shooter.TICKS_PER_MOTOR_REV / RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
+        spin { Shot(3000.0, 0.2) }
+        tick()
+        assertEquals(3000.0, shooter.rpm, 1e-6)
+        assertTrue(motor.power < 1.0)
     }
 }

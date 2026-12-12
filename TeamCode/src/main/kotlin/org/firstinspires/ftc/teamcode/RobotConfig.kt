@@ -60,6 +60,9 @@ object RobotConfig {
         /** goBILDA 6000 rpm motor: encoder ticks per motor output revolution. */
         const val TICKS_PER_MOTOR_REV = 28.0
 
+        /** The encoder counts backwards while the motor is powered forward (log 20280608-195715, 2026-12-11). */
+        const val ENCODER_REVERSED = true
+
         /** Flywheel revolutions per motor revolution; not confirmed on the robot yet. */
         const val FLYWHEEL_REVS_PER_MOTOR_REV = 1.0
 

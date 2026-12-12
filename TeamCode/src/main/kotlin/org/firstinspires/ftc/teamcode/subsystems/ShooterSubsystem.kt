@@ -72,7 +72,7 @@ class ShooterSubsystem(
     }
 
     override fun periodic() {
-        val ticksPerSecond = motor?.velocity ?: 0.0
+        val ticksPerSecond = (motor?.velocity ?: 0.0) * if (RobotConfig.Shooter.ENCODER_REVERSED) -1.0 else 1.0
         rpm = ticksPerSecond / RobotConfig.Shooter.TICKS_PER_MOTOR_REV * 60.0 * RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
 
         val inBand = targetRpm > 0.0 && abs(targetRpm - rpm) <= ShooterConfig.atSpeedRpm
