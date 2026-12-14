@@ -5,7 +5,7 @@ import {$, state, fmt, node, api, notice, runLabel, runDay, runClock, icon, icon
 export function createShots({openBurst}) {
   let rows = [], current = null;
   // Struck bursts are remembered in this browser by log name and burst; the logs never change.
-  const struckKey = 'maxscope.struckShots', name = row => `${row.run}:${row.burst}`;
+  const struckKey = 'blackbox.struckShots', name = row => `${row.run}:${row.burst}`;
   const struck = new Set();
   try { for (const key of JSON.parse(localStorage.getItem(struckKey)) ?? []) struck.add(key); } catch { /* Storage may be disabled. */ }
 

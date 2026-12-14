@@ -200,7 +200,7 @@ export function channelOptions(channels) {
   const wheels = ['leftFront', 'rightFront', 'leftRear', 'rightRear'];
   const labels = {pose: ['X', 'Y', 'Heading'], velocity: ['X velocity', 'Y velocity', 'Angular velocity'],
     'gamepad1/axes': axes, 'gamepad2/axes': axes, 'Drive/motors/power': wheels, 'Drive/motors/velocityTps': wheels,
-    'MaxScope/traction/wheels': ['Forward', 'Left', 'Turn'], 'MaxScope/traction/pinpoint': ['Forward', 'Left', 'Turn']};
+    'BlackBox/traction/wheels': ['Forward', 'Left', 'Turn'], 'BlackBox/traction/pinpoint': ['Forward', 'Left', 'Turn']};
   // Speed is derived: the magnitude of the field-frame translational velocity.
   const derived = {velocity: {speed: 'Speed'}};
   return channels.flatMap(channel => {
@@ -211,7 +211,7 @@ export function channelOptions(channels) {
       const name = channel.name;
       let unit = '', scale = 1;
       if (name === 'pose') unit = component === 2 ? 'rad' : 'in';
-      else if (name === 'velocity' || name.startsWith('MaxScope/traction/')) unit = component === 2 ? 'rad/s' : 'in/s';
+      else if (name === 'velocity' || name.startsWith('BlackBox/traction/')) unit = component === 2 ? 'rad/s' : 'in/s';
       else if (name.startsWith('loop/') && name.endsWith('Nanos')) { unit = 'ms'; scale = 1e-6; }
       else if (name === 'battery' || name.endsWith('Volts') || name.endsWith('/volts')) unit = 'V';
       else if (name.endsWith('Amps')) unit = 'A';

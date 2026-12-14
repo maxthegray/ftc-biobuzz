@@ -8,7 +8,7 @@ import {drawField, fieldInches} from './field.js';
 
 // Whole words, so "schedule default Drive" isn't a FAULT. Matches the server's problem rule.
 const faultPattern = /\b(?:FAULT|CRASH|FAIL(?:ED|URE)?|LOST|INCOMPLETE|DISABLED|OVERRUN)\b/i;
-const themeKey = 'maxscope.theme';
+const themeKey = 'blackbox.theme';
 const {closePicker, renderCharts, loadCharts, applyPreset, preparePlots, drawCharts, syncWindow, follow, updateWindowControls, showShooter} = createCharts({seek, saveLayout: () => saveLayout(), onWindow: () => drawField()});
 const {initializeLayout, saveLayout, selectTab} = createLayout({seek, preparePlots, onTab: name => { if (name === 'shots') shots.load(); }});
 const shots = createShots({openBurst: async row => {
@@ -182,7 +182,7 @@ async function openRun(id) {
   }
 }
 
-// Battery and wiring resistance from tools/maxscope/battery.py; '—' when it couldn't be measured.
+// Battery and wiring resistance from tools/blackbox/battery.py; '—' when it couldn't be measured.
 const resistance = report => report.batteryModel?.ok ? fmt(report.batteryModel.resistanceOhms * 1000, 0) : '—';
 
 function resistanceDetail(model) {
@@ -504,8 +504,8 @@ document.addEventListener('keydown', event => {
 });
 $('field-elements-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
 // The experimental 3D page lives in its own tab: it opens on this run and time, then follows
-// every seek through the 'maxscope' channel. Nothing else here knows it exists.
-const field3d = new BroadcastChannel('maxscope');
+// every seek through the 'blackbox' channel. Nothing else here knows it exists.
+const field3d = new BroadcastChannel('blackbox');
 $('field-3d').onclick = () => { if (state.run) $('field-3d').href = `/3d#run=${encodeURIComponent(state.run.id)}&t=${state.time}`; };
 $('problems-toggle').onclick = () => setProblems(!state.problemsOn);
 $('problem-prev').onclick = () => stepProblem(-1);

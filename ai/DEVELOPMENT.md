@@ -240,7 +240,7 @@ Everything else is Ivy or Pedro. Each remaining helper has one job:
 | `LocalizerSubsystem` | Start pose written at every INIT, Pinpoint readiness/fault watchdog |
 | `GamepadEx`, `Trigger` | Deadbanded sticks, edges, and button bindings that schedule Ivy commands (Ivy has none) |
 | `Alliance` | RED→BLUE transform: a 180° rotation this season (Pedro's `mirrorX` only mirrors) |
-| `FlightRecorder`, `WpiLogWriter`, `WpiStruct`, `StateLog`, `AutomaticStateLog`, `Events` | WPILOG files for MaxScope and AdvantageScope: automatic subsystem state and timestamped events ([Logging](LOGGING.md)) |
+| `FlightRecorder`, `WpiLogWriter`, `WpiStruct`, `StateLog`, `AutomaticStateLog`, `Events` | WPILOG files for Black Box and AdvantageScope: automatic subsystem state and timestamped events ([Logging](LOGGING.md)) |
 | `logged`, `CommandHistory` | Command history for traced commands (Ivy has no lifecycle hooks or names) |
 | `TelemetryBag`, `FieldView` | Throttled DS/Panels telemetry and Panels field drawing |
 | `Preflight`, `LoopProfile` | Missing-device listing, loop timing |

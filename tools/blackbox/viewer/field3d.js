@@ -1,5 +1,5 @@
-// MaxScope's experimental 3D field. A page of its own: the main viewer never loads it or three.js,
-// and only tells it the run and time it is showing (BroadcastChannel 'maxscope').
+// Black Box's experimental 3D field. A page of its own: the main viewer never loads it or three.js,
+// and only tells it the run and time it is showing (BroadcastChannel 'blackbox').
 //
 // Pedro's frame throughout, z up: origin at the audience-left corner, +X along the audience wall,
 // +Y away from the audience, inches.
@@ -257,8 +257,8 @@ $('run').onchange = () => { stop(); load($('run').value); };
 $('elements').onchange = () => { world.elements.visible = $('elements').checked; };
 for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => setView(button.dataset.view);
 
-// Following the MaxScope tab: it posts the run and time on every seek.
-const channel = new BroadcastChannel('maxscope');
+// Following the Black Box tab: it posts the run and time on every seek.
+const channel = new BroadcastChannel('blackbox');
 channel.onmessage = ({data}) => {
   if (!$('sync').checked || data?.type !== 'time') return;
   stop();
@@ -276,7 +276,7 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
-// The run from the link MaxScope opened (#run=…&t=…), or the newest one.
+// The run from the link Black Box opened (#run=…&t=…), or the newest one.
 const logs = await (await fetch('/api/logs')).json();
 $('run').replaceChildren(...logs.map(log => new Option(`${runLabel(log.name)} · ${runDate(log)}`, log.id)));
 const hash = new URLSearchParams(location.hash.slice(1));

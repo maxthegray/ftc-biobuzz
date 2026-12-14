@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MaxScope</title><script src="/theme.js"></script><link rel="stylesheet" href="/style.css">
+  <title>Black Box</title><script src="/theme.js"></script><link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <aside class="sidebar">
-    <div class="library-title"><a class="brand" href="/">maxscope</a>
+    <div class="library-title"><a class="brand" href="/">black box</a>
       <label class="icon-button" for="file" title="Open a WPILOG file"><svg class="icon" aria-hidden="true"><use href="/icons.svg#open"/></svg><input id="file" type="file" accept=".wpilog" class="file-input" aria-label="Open a WPILOG file"></label>
       <button id="refresh" class="icon-button" title="Rescan robot-logs" aria-label="Rescan robot-logs"><svg class="icon" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button>
       <button id="theme-toggle" class="icon-button" type="button"></button></div>
@@ -50,7 +50,7 @@
             <label>H <input id="start-h" type="number" step="1" aria-label="Start heading, degrees"></label>
             <button id="start-reset" class="text-button" hidden>Reset</button></div>
           </div></details>
-          <a id="field-3d" class="button" href="/3d" target="maxscope-3d" title="Experimental: this run on a 3D field, in its own tab">3D ↗</a></div>
+          <a id="field-3d" class="button" href="/3d" target="blackbox-3d" title="Experimental: this run on a 3D field, in its own tab">3D ↗</a></div>
           <div class="field-wrap"><canvas id="field" aria-label="Robot field playback in native Pedro coordinates"></canvas><span id="pose-status" class="field-status"></span><span id="field-mouse" class="field-status field-mouse"></span><span id="field-hint" class="field-status field-hint" role="status" hidden></span><span id="field-zoom" class="field-status field-zoom" hidden><span id="field-zoom-label"></span><button id="field-zoom-reset" class="text-button">Follow playback</button></span><span id="turret-status" class="field-status turret-status" hidden></span></div>
           <div class="pose-readouts"><div>X <strong id="pose-x">—</strong><small>in</small></div><div>Y <strong id="pose-y">—</strong><small>in</small></div><div>Heading <strong id="pose-h">—</strong><small>°</small></div></div>
           <div id="overlay-poses" class="overlay-poses" hidden></div>

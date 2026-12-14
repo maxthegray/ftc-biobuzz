@@ -1,4 +1,4 @@
-# MaxScope
+# Black Box
 
 An offline WPILOG viewer for this robot. Python 3.10+ and a modern browser
 are the only runtime requirements. There are no packages to install or
@@ -26,7 +26,7 @@ header-only scan of every log in the background when the server starts, about
 Alternate directory or port:
 
 ```sh
-python3 tools/maxscope/log_viewer.py --logs /path/to/logs --port 8010
+python3 tools/blackbox/log_viewer.py --logs /path/to/logs --port 8010
 ```
 
 ## Coordinates
@@ -257,8 +257,8 @@ reads resting voltage − resistance × current.
   the total current that would sag the run's lowest resting voltage to 8 V
   (brownout, an estimate). Overlaid runs show theirs, so runs on different
   batteries can be compared.
-- Derived channels: `MaxScope/battery/currentAmps` and
-  `MaxScope/battery/restingVolts` (graph it with `battery` to see the sag).
+- Derived channels: `BlackBox/battery/currentAmps` and
+  `BlackBox/battery/restingVolts` (graph it with `battery` to see the sag).
 - There is no problem rule for it: what's normal depends on the battery,
   wiring and robot, so compare runs (overlays) instead. For reference,
   sensorbot runs (drive motors only) measured 60–110 mΩ ordinarily and
@@ -277,7 +277,7 @@ for it.
   don't skew it. A log without enough strafing uses the forward scale; one
   without turning skips the turn term. The fit is in the run report as
   `traction`.
-- Derived channels under `MaxScope/traction/`: `wheels` and `pinpoint`
+- Derived channels under `BlackBox/traction/`: `wheels` and `pinpoint`
   (`[forward, left, turn]`), `mismatchInPerS` (the difference, smoothed over
   5 samples; turn counts as the inches a wheel would travel),
   `thresholdInPerS`, and `wheelsMinusPinpointInPerS` (positive: the wheels
@@ -308,13 +308,13 @@ Audience, Red driver, Blue driver, Top and Chase set the camera.
 
 It is kept apart from the viewer: only that page loads it and three.js
 (vendored in `viewer/vendor/three`, see its README). The viewer's one link to
-it is a `BroadcastChannel('maxscope')` message on every seek, so with **Sync
-with MaxScope** on the 3D tab follows the run and time open in MaxScope; off,
+it is a `BroadcastChannel('blackbox')` message on every seek, so with **Sync
+with Black Box** on the 3D tab follows the run and time open in Black Box; off,
 it has its own run picker and playback.
 
 ## Development
 
-`tools/maxscope/log_viewer.py` serves the UI and reuses `analyze_wpilog.py`. Browser
+`tools/blackbox/log_viewer.py` serves the UI and reuses `analyze_wpilog.py`. Browser
 code is plain ES modules and Canvas; reload after edits. The server binds
 only to `127.0.0.1`, exposes an allowlist of assets, and accepts same-origin
 local requests. No cloud hosting or build step is needed.
@@ -327,8 +327,8 @@ selection. Green and red only mean made and missed; faults and warnings are
 monospace for values and names from the log.
 
 ```sh
-python3 -m unittest tools/logs/test_analyze_wpilog.py tools/maxscope/test_log_viewer.py tools/maxscope/test_traction.py tools/maxscope/test_battery.py tools/maxscope/test_shots.py
-node --test tools/maxscope/viewer/core.test.mjs
+python3 -m unittest tools/logs/test_analyze_wpilog.py tools/blackbox/test_log_viewer.py tools/blackbox/test_traction.py tools/blackbox/test_battery.py tools/blackbox/test_shots.py
+node --test tools/blackbox/viewer/core.test.mjs
 ```
 
 Node is needed only for the browser-math unit tests. Python integration tests

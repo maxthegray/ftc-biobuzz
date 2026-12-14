@@ -125,18 +125,18 @@ test('drive wheel arrays are labelled by wheel, velocity in ticks/s', () => {
 
 test('traction channels read in in/s, turn in rad/s', () => {
   const options = channelOptions([
-    {name: 'MaxScope/traction/wheels', type: 'double[]', components: 3},
-    {name: 'MaxScope/traction/mismatchInPerS', type: 'double'},
+    {name: 'BlackBox/traction/wheels', type: 'double[]', components: 3},
+    {name: 'BlackBox/traction/mismatchInPerS', type: 'double'},
   ]);
   assert.deepEqual(options.slice(0, 3).map(option => [option.componentLabel, option.unit]),
     [['Forward', 'in/s'], ['Left', 'in/s'], ['Turn', 'rad/s']]);
-  assert.equal(options.find(option => option.name === 'MaxScope/traction/mismatchInPerS').unit, 'in/s');
+  assert.equal(options.find(option => option.name === 'BlackBox/traction/mismatchInPerS').unit, 'in/s');
 });
 
 test('battery and hub channels read in volts and amps', () => {
   const options = channelOptions([
-    {name: 'MaxScope/battery/restingVolts', type: 'double'},
-    {name: 'MaxScope/battery/currentAmps', type: 'double'},
+    {name: 'BlackBox/battery/restingVolts', type: 'double'},
+    {name: 'BlackBox/battery/currentAmps', type: 'double'},
     {name: 'hubs/control/volts', type: 'double'},
     {name: 'hubs/control/currentAmps', type: 'double'},
   ]);

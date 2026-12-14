@@ -11,7 +11,7 @@ programmatic post-match debugging. --channel adds the full [tSec, value]
 series for the named channels.
 
 Times count from the op-mode start event, like the driver station clock and
-MaxScope; init is negative. The JSON's `clock` says which zero was used and
+Black Box; init is negative. The JSON's `clock` says which zero was used and
 `opModeStartLogSec` where it falls in the log. A log whose op-mode never
 started counts from the log's first record.
 
@@ -435,7 +435,7 @@ def print_text_report(report):
 
 def to_json_dict(report, from_start=True):
     """Reshape the internal report into the compact, documented JSON bundle. Times count from
-    the op-mode start unless from_start is False (MaxScope keeps log time internally)."""
+    the op-mode start unless from_start is False (Black Box keeps log time internally)."""
     out = {"file": report["file"], "empty": report["empty"],
            "truncated": report["truncated"]}
     if report["empty"]:

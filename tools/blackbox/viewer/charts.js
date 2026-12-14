@@ -64,7 +64,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
 
   // Graphs follow playback through a fixed-length window, so a 20 s run and a 6 min run read the
   // same. Panning detaches them where you leave them; Follow (or F) puts them back on the cursor.
-  const WINDOW_KEY = 'maxscope.graphWindow';
+  const WINDOW_KEY = 'blackbox.graphWindow';
   const ZOOM_PER_PIXEL = 0.0015;
   try {
     const saved = localStorage.getItem(WINDOW_KEY);

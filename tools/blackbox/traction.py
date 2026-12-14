@@ -12,7 +12,7 @@ import statistics
 
 WHEELS = "Drive/motors/velocityTps"
 POWER = "Drive/motors/power"
-PREFIX = "MaxScope/traction/"
+PREFIX = "BlackBox/traction/"
 
 # Fitting: an axis is fitted from samples where it turns at least this share of its own
 # 95th-percentile speed, so standing still and encoder noise don't vote.

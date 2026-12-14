@@ -7,7 +7,7 @@ const TABS = {
   shots: [['shots', 'signals']],
   events: [['commands'], ['events']],
 };
-const layoutKey = 'maxscope.layout.v2';
+const layoutKey = 'blackbox.layout.v2';
 const strings = keys => Array.isArray(keys) ? [...new Set(keys.filter(key => typeof key === 'string'))].slice(0, 8) : [];
 
 export function createLayout({seek, preparePlots, onTab}) {

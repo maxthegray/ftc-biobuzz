@@ -1,4 +1,4 @@
-# three.js (vendored for MaxScope 3D)
+# three.js (vendored for Black Box 3D)
 
 three.js r186.1 (MIT, see `LICENSE`), from the npm registry tarball
 `https://registry.npmjs.org/three/-/three-0.186.1.tgz` (sha1

@@ -306,7 +306,7 @@ class LogLibrary:
         for name, (kind, series) in derived.items():
             records[name] = series
             types[name] = kind
-        # MaxScope keeps log time internally and shows op-mode-start time, as the analyzer prints.
+        # Black Box keeps log time internally and shows op-mode-start time, as the analyzer prints.
         report = analyze_wpilog.to_json_dict(raw, from_start=False)
         # The CLI rounds timestamps for readability. The viewer needs full precision.
         if not report.get("empty"):
@@ -498,7 +498,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="biobuzz-viewer-") as uploads:
         library = LogLibrary(args.logs, uploads)
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(library))
-        print(f"MaxScope → http://127.0.0.1:{server.server_port}", flush=True)
+        print(f"Black Box → http://127.0.0.1:{server.server_port}", flush=True)
         print(f"Reading {args.logs}. Ctrl+C to stop. Imported files are temporary.", flush=True)
         try:
             server.serve_forever()

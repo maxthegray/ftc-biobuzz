@@ -297,7 +297,7 @@ view so `goal distance in` reads.
 Gamepad1 (driving as usual): **Cross** intake on/off, **dpad up/down** its
 speed +/-100 rpm; **Square** feeder on/off, **R1/L1** its speed +/-100
 rpm (negative runs backwards; feeder about 2000 rpm (3:1), intake about 6000 rpm (1:1)); **L2** blocker open/closed; **Touchpad**
-notes the latest burst (`SHOT NOTE burst=<n>`, ⚑ in MaxScope). The feeder
+notes the latest burst (`SHOT NOTE burst=<n>`, ⚑ in Black Box). The feeder
 starts at the burst's `feedTps`, the intake at `intakeRpm` (both in
 `ShotCalibrationConfig`). A burst takes over
 all three; afterwards the feeder and intake go back to gamepad1's settings
@@ -310,7 +310,7 @@ if the flywheel never gets to speed, nothing is fed. In Panels,
 `ShotCalibrationConfig` has `openMs`, `feedMs` and `feedTps` (feeder encoder ticks/s;
 the feeder motor's encoder cable must be plugged in).
 
-Every loop of a shot is logged. MaxScope's Shots tab graphs a burst when you
+Every loop of a shot is logged. Black Box's Shots tab graphs a burst when you
 click it. The blocker strip is the command, not a measurement.
 
 1. Pick 4-5 distances across the range you will shoot from.
@@ -328,7 +328,7 @@ click it. The blocker strip is the command, not a measurement.
 ## Logging
 
 Logging is automatic; see [ai/LOGGING.md](LOGGING.md) for WPILOG channels,
-settings and power samples, MaxScope, pulling logs, diagnosis and recorder
+settings and power samples, Black Box, pulling logs, diagnosis and recorder
 validation (including the hardware recording checklist).
 
 ## Physical validation checklist

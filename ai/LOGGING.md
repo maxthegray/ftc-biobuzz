@@ -17,7 +17,7 @@ events, hub power and command history. Ivy remains the only scheduler.
 
 ### Tool lookup contract
 
-Audited against `tools/logs` and `tools/maxscope` (Python plus viewer JavaScript).
+Audited against `tools/logs` and `tools/blackbox` (Python plus viewer JavaScript).
 Alongside arbitrary channels users select, built-in lookups depend on:
 
 - `Drive/motors/power`, `Drive/motors/velocityTps`, and
@@ -32,9 +32,9 @@ Alongside arbitrary channels users select, built-in lookups depend on:
   `events`, `commands/events`, `commands/active`, `commands/lost`.
 - `Shooter/rpm`, `Shooter/targetRpm`, `Transfer/targetTps`, `Transfer/velocityTps`, `Transfer/blockerOpen`,
   and the exact `SHOT FIRED burst=N key=value …` and `SHOT MADE|MISSED burst=N ball=K`
-  and `SHOT NOTE burst=N` events: MaxScope's Shots table and Shooter preset.
+  and `SHOT NOTE burst=N` events: Black Box's Shots table and Shooter preset.
 - Older logs: `loop/<phase>Nanos`, `commands/running`, `Hive/RED/state`, `Hive/BLUE/state`.
-  `MaxScope/traction/*` and `MaxScope/battery/*` are
+  `BlackBox/traction/*` and `BlackBox/battery/*` are
   derived by tools, rather than emitted by the robot.
 
 The analyzer and viewer anchor on the exact `start` event, and the viewer on
@@ -65,7 +65,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `<Subsystem>/…` | any | `SubsystemBase.logState` channels |
 | `Drive/motors/power`, `Drive/motors/velocityTps` | `double[]` | every tick, `[leftFront, rightFront, leftRear, rightRear]` (Pedro's mixer order): the power Pedro commanded (0 once the drivetrain stops) and the encoder velocity in ticks/s from the bulk read |
 | `Drive/motors/<wheel>/currentAmps` | double | one motor sampled every 200 ms round-robin (each every 800 ms), logged once at the next sample; `getCurrent` is a real Lynx transaction |
-| `hubs/<hub>/currentAmps`, `hubs/<hub>/volts` | double | `<hub>` is `control` or `expansion<address>`: each hub's input current and voltage, read back to back by `Robot.hubPower`, one hub every 50 ms round-robin, logged once at the next sample; a 0 V reading (the hub after stop) is dropped. Counts everything the hub powers; MaxScope's battery analysis uses it. The Control Hub's voltage also feeds `battery` |
+| `hubs/<hub>/currentAmps`, `hubs/<hub>/volts` | double | `<hub>` is `control` or `expansion<address>`: each hub's input current and voltage, read back to back by `Robot.hubPower`, one hub every 50 ms round-robin, logged once at the next sample; a 0 V reading (the hub after stop) is dropped. Counts everything the hub powers; Black Box's battery analysis uses it. The Control Hub's voltage also feeds `battery` |
 | `Transfer/targetTps`, `Transfer/velocityTps` | double | feeder motor's velocity target (0 when it runs on `motorPower`) and measured velocity, encoder ticks/s |
 | `Intake/targetTps`, `Intake/velocityTps` | double | intake motor's velocity target (0 when it runs on `power`) and measured velocity, encoder ticks/s |
 | `Transfer/blockerPosition` | double | the **commanded** servo position; the blocker has no position feedback |
@@ -178,11 +178,11 @@ back to back. The Control Hub voltage supplies `battery` and drive voltage
 compensation. Each sample is logged once; 0 V after stop is dropped.
 `hubs/<hub>/currentAmps` includes everything powered by that hub, while drive
 motor current uses a separate 200 ms round-robin (800 ms per motor).
-MaxScope's battery analysis uses hub samples; traction uses drive power,
+Black Box's battery analysis uses hub samples; traction uses drive power,
 encoder velocity and motor current. These slow Lynx transactions stay out
 of student code.
 
-## Review a WPILOG in MaxScope
+## Review a WPILOG in Black Box
 
 Run `make viewer` and open `http://127.0.0.1:8008`. Choose an already-pulled
 run or **Open WPILOG** to inspect another file. Field playback, graphs,
@@ -191,8 +191,8 @@ Pedro `pose` in inches/radians: origin at the audience-left corner, +X right,
 +Y away, heading counterclockwise. No AdvantageScope coordinate conversion
 is needed. Robot logging remains compatible with both viewers.
 
-MaxScope runs locally with Python 3.10+ and no extra dependencies.
-See [MaxScope](../tools/maxscope/README.md) for controls, limits and tests.
+Black Box runs locally with Python 3.10+ and no extra dependencies.
+See [Black Box](../tools/blackbox/README.md) for controls, limits and tests.
 
 ## Download a WPILOG and open it in AdvantageScope
 
@@ -210,20 +210,20 @@ See [MaxScope](../tools/maxscope/README.md) for controls, limits and tests.
 5. **What was the robot trying to do?** Open `commands/events` in a table
    (or drag it onto a line graph) next to `driveMode`, `pose` and motor
    channels, and scrub to the moment in question; `commands/active` shows
-   every traced command running then. MaxScope (`make viewer`) lists each execution
+   every traced command running then. Black Box (`make viewer`) lists each execution
    with start, end and outcome, and failures first.
 
 ## Post-match debugging
 
 `make pull-logs [N]` pulls the newest N (default all 30 the hub keeps);
-`make viewer` opens MaxScope; `python3 tools/logs/analyze_wpilog.py --json`
+`make viewer` opens Black Box; `python3 tools/logs/analyze_wpilog.py --json`
 emits the JSON bundle (default: newest log under `robot-logs/`). It reports `commandHistoryCoverage`:
 `"all scheduled"` (pre-Ivy logs, `commands/running`), `"none"` (Ivy logs before
 command tracing) or `"instrumented"` (current logs, `logged` commands only,
 with `commandExecutions`, `commandFailures`, `commandActive` and
-`commandHistoryIntact`/`commandHistoryLostRecords`). All its times, like MaxScope's, count from the
+`commandHistoryIntact`/`commandHistoryLostRecords`). All its times, like Black Box's, count from the
 op-mode start (`clock`, `opModeStartLogSec`; init is negative), so a time the user reads off
-MaxScope matches the bundle. With no file the analyzer reads the newest log,
+Black Box matches the bundle. With no file the analyzer reads the newest log,
 usually the TeleOp; for an auton problem pass the auto's log
 (`robot-logs/*Auto*.wpilog`) explicitly. A loop crash's stack trace is in
 `events`. When a log doesn't determine the cause, give ranked hypotheses and
@@ -364,7 +364,7 @@ Hardware checks remain unverified.
 - [ ] `pose`, `velocity`, `driveMode`, `follow/*`, `battery`, `gamepad1/*`,
       `loop/*`, `Drive/*`, `Localizer/*` and season subsystem channels plot
       with sensible values; events line up with what happened.
-- [ ] `make pull-logs 2` pulls the newest Auto + TeleOp logs and MaxScope summarises them.
+- [ ] `make pull-logs 2` pulls the newest Auto + TeleOp logs and Black Box summarises them.
 - [ ] A teleop log with a driver takeover shows `Drive teleop` interrupted and
       resumed in `commands/events`, `commands/lost` stays 0, and the analyzer
       reports `instrumented commands only`.

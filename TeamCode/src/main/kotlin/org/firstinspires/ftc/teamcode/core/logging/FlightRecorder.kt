@@ -17,7 +17,7 @@ import org.firstinspires.ftc.teamcode.core.SubsystemBase
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
 
 /**
- * One WPILOG file per op-mode run, for MaxScope and AdvantageScope.
+ * One WPILOG file per op-mode run, for Black Box and AdvantageScope.
  * Pose, gamepads, loop timing, battery and every subsystem's [StateLog]
  * channels are sampled at up to 100 Hz (every loop while [Robot.logEveryLoop]); `events` and the command history keep
  * their own timestamps. A full SD card or other I/O error turns the recorder

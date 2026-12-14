@@ -18,7 +18,7 @@ import math
 import statistics
 
 WHEELS = ("leftFront", "rightFront", "leftRear", "rightRear")
-PREFIX = "MaxScope/battery/"
+PREFIX = "BlackBox/battery/"
 MIN_VALID_VOLTS = 1.0
 BROWNOUT_VOLTS = 8.0
 # Drive motors are read one at a time; a total needs all four read this recent.

@@ -211,7 +211,7 @@ class AnalyzeWpiLogTest(unittest.TestCase):
         self.assertEqual("instrumented", bundle["commandHistoryCoverage"])
         self.assertEqual([], bundle["commandExecutions"])
 
-    def test_times_count_from_op_mode_start_like_maxscope(self):
+    def test_times_count_from_op_mode_start_like_blackbox(self):
         records = {"events": [(500_000, "init TeleOp"), (2_000_000, "start"), (5_500_000, "LOCALIZER FAULT: x")],
                    "battery": [(1_000_000, 12.5), (6_000_000, 12.0)],
                    "commands/events": [(3_000_000, "START #1 Drive"), (4_000_000, "FINISH #1 Drive")]}
