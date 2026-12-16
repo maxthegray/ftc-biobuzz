@@ -67,6 +67,9 @@ class Robot(
     var recorderFaultCount: Int = 0
         private set
 
+    /** Log every loop instead of at most 100 times a second. */
+    var logEveryLoop = false
+
     /** Monotonic tick counter. */
     var loopCount: Long = 0
         private set

@@ -199,6 +199,14 @@ The robot can't drive. Gamepad1: Triangle flywheel on/off (`ShooterConfig`
 default RPM and hood), R1/L1 held intake forward/backward, R2/L2 held feeder
 forward/backward (both full power), Cross blocker open/closed.
 
+### Shot Tuning
+
+The robot can't drive; the turret tracks the goal for the camera's distance.
+Gamepad1: Triangle flywheel on/off, dpad up/down RPM ±100, R1/L1 ±10, dpad
+right/left hood ±0.01, Cross burst, Circle abort. After a burst the screen
+shows the distance, aim error, and each ball's flywheel RPM. Settings are in
+Panels (`ShotTuningConfig`).
+
 ## Logs
 
 Every op-mode records a `.wpilog` on the hub automatically (30 kept).

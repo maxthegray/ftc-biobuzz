@@ -47,7 +47,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 ## Flight recorder and WPILOG channels
 
 `FlightRecorder` writes `/sdcard/FIRST/logs/<OpMode>-<timestamp>-<n>.wpilog`
-(30 files kept). Channels (sampled at ≤ 100 Hz unless noted):
+(30 files kept). Channels (sampled at ≤ 100 Hz unless noted; every loop while `robot.logEveryLoop`, which Shot Tuning sets during a burst):
 
 | Channel | Type | Meaning |
 |---|---|---|

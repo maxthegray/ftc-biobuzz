@@ -291,6 +291,32 @@ move. Gamepad1 only:
 Telemetry shows flywheel target and actual RPM, feeder and intake RPM, and
 the blocker.
 
+## 11. Shot Tuning (data for `shotRpm` and `shotHood`)
+
+The Diagnostics OpMode **Shot Tuning** registers no drive. The turret tracks
+either alliance's goal (left stick X turns it while none is in view), so the
+Limelight gives the distance. Gamepad1: **Triangle** flywheel on/off at the
+test RPM and hood; **dpad up/down** RPM ±100, **R1/L1** ±10; **dpad
+right/left** hood ±0.01; **Cross** burst, **Circle** aborts it.
+
+A burst spins the flywheel up; once `atSpeed` it opens the blocker and runs
+the feeder and intake at full power for `feedMs`, then keeps watching for
+`tailMs`. It gives up after `spinUpTimeoutMs` if never at speed. All in
+`ShotTuningConfig` (Panels), with the ball detector's `dropRpm` and `rearmRpm`.
+
+The report stays on screen until the next burst: set RPM and hood, the
+median camera distance and turret aim error over the 0.5 s before feeding,
+the distance range while feeding, whether the goal stayed in view, and per
+ball the flywheel RPM and aim error just before it hit the wheel. A ball is a
+drop of more than `dropRpm` below the peak since the last one (`BallDips`).
+Logged as `BURST <n> rpm=… hood=… distance=… range=…-… aimError=… inView=… balls=…`
+and `BALL <n> <k> rpm=… aimError=…` events; every loop of a burst is logged.
+Check the first bursts against `Shooter/rpm` in Black Box: merged dips (fewer
+balls than fired) mean `dropRpm`/`rearmRpm` or the feed need changing.
+
+Made/missed is noted off-robot. Fit RPM and hood against distance and put
+the functions in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`).
+
 ## Logging
 
 Logging is automatic; see [ai/LOGGING.md](LOGGING.md) for WPILOG channels,
@@ -302,7 +328,7 @@ validation (including the hardware recording checklist).
 Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
 
 **Install and reload**
-- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Servo Zeroer, Shoot Test, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
+- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Servo Zeroer, Shoot Test, Shot Tuning, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live, stays
