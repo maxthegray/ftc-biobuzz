@@ -68,6 +68,7 @@ class ShooterSubsystemTest {
 
     @Test
     fun feedforwardPlusProportional() {
+        ShooterConfig.kP = 0.0005
         setRpm(2900.0)
         spin { Shot(3000.0, 0.2) }
         tick()
@@ -82,6 +83,7 @@ class ShooterSubsystemTest {
 
     @Test
     fun voltageCompensated() {
+        ShooterConfig.kP = 0.0005
         ShooterConfig.kS = 0.02
         setRpm(2900.0)
         volts = 10.0

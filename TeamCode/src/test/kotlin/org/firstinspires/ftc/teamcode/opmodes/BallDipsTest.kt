@@ -1,10 +1,24 @@
 package org.firstinspires.ftc.teamcode.opmodes
 
+import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
 import org.firstinspires.ftc.teamcode.opmodes.diagnostics.BallDips
+import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 
 class BallDipsTest {
+    private val savedConfig = ConfigSnapshot(ShotTuningConfig)
+
+    @Before
+    fun setUp() {
+        ShotTuningConfig.dropRpm = 150.0
+        ShotTuningConfig.rearmRpm = 50.0
+    }
+
+    @After
+    fun tearDown() = savedConfig.restore()
 
     private fun run(vararg rpms: Double): List<BallDips.Ball> {
         val dips = BallDips()

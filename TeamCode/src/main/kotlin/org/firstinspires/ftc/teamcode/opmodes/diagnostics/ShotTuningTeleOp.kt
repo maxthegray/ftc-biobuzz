@@ -294,7 +294,7 @@ class BallDips {
 @Configurable
 object ShotTuningConfig {
     /** How long the feeder and intake run once the flywheel is at speed. */
-    @JvmField var feedMs = 1500.0
+    @JvmField var feedMs = 900.0
 
     /** Keep spinning and watching this long after the feed stops, for the last ball. */
     @JvmField var tailMs = 400.0
@@ -303,7 +303,7 @@ object ShotTuningConfig {
     @JvmField var spinUpTimeoutMs = 4000.0
 
     /** A drop this far below the peak is a ball. */
-    @JvmField var dropRpm = 150.0
+    @JvmField var dropRpm = 30.0
 
     /** After a ball, the RPM must climb this far above the dip's bottom before the next one counts. */
     @JvmField var rearmRpm = 50.0

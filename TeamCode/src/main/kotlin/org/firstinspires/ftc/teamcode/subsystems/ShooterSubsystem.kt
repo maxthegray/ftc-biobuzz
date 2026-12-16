@@ -176,7 +176,7 @@ object ShooterConfig {
     @JvmField var kS = 0.0
 
     /** Power per RPM of error. */
-    @JvmField var kP = 0.0005
+    @JvmField var kP = 1.0
 
     /** Half-width of the band around the target that counts as up to speed. */
     @JvmField var atSpeedRpm = 100.0
