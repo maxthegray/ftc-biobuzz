@@ -41,13 +41,8 @@ import struct
 import sys
 
 
-def read_varint(data, pos, length):
-    if pos + length > len(data):
-        raise EOFError("truncated varint")
-    value = 0
-    for i in range(length):
-        value |= data[pos + i] << (8 * i)
-    return value
+DOUBLE = struct.Struct("<d")
+INT64 = struct.Struct("<q")
 
 
 def parse_wpilog(path):
@@ -60,37 +55,36 @@ def parse_wpilog(path):
         return {}, {}, True
     extra_len = struct.unpack_from("<I", data, 8)[0]
     pos = 12 + extra_len
-    if pos > len(data):
+    end = len(data)
+    if pos > end:
         return {}, {}, True
 
     entries = {}   # id -> (name, type)
+    channels = {}  # id -> (type, that channel's list in records)
     records = {}   # name -> list[(timestamp_us, value)]
+    arrays = {}    # payload size -> struct for a double[] of that size
     truncated = False
 
-    while pos < len(data):
+    # Hot loop: a long run has millions of records, so headers are decoded inline.
+    while pos < end:
         header = data[pos]
-        pos += 1
         entry_len = (header & 0x3) + 1
         size_len = ((header >> 2) & 0x3) + 1
-        time_len = ((header >> 4) & 0x7) + 1
-
-        try:
-            entry_id = read_varint(data, pos, entry_len)
-            pos += entry_len
-            payload_size = read_varint(data, pos, size_len)
-            pos += size_len
-            timestamp = read_varint(data, pos, time_len)
-            pos += time_len
-        except EOFError:
+        start = pos + 1 + entry_len + size_len + ((header >> 4) & 0x7) + 1
+        if start > end:
             truncated = True
             break
-        if pos + payload_size > len(data):
+        size_at = pos + 1 + entry_len
+        entry_id = int.from_bytes(data[pos + 1:size_at], "little")
+        payload_size = int.from_bytes(data[size_at:size_at + size_len], "little")
+        timestamp = int.from_bytes(data[size_at + size_len:start], "little")
+        pos = start + payload_size
+        if pos > end:
             truncated = True
             break
-        payload = data[pos:pos + payload_size]
-        pos += payload_size
 
         if entry_id == 0:
+            payload = data[start:pos]
             if payload and payload[0] == 0:  # start record
                 try:
                     eid = struct.unpack_from("<I", payload, 1)[0]
@@ -108,37 +102,43 @@ def parse_wpilog(path):
                     truncated = True
                     break
                 entries[eid] = (name, type_name)
+                channels[eid] = (type_name, records.setdefault(name, []))
             continue
 
-        if entry_id not in entries:
+        channel = channels.get(entry_id)
+        if channel is None:
             continue
-        name, type_name = entries[entry_id]
+        type_name, series = channel
         if type_name == "double":
-            if len(payload) != 8:
+            if payload_size != 8:
                 truncated = True
                 break
-            value = struct.unpack("<d", payload)[0]
-        elif type_name == "int64":
-            if len(payload) != 8:
-                truncated = True
-                break
-            value = struct.unpack("<q", payload)[0]
+            value = DOUBLE.unpack_from(data, start)[0]
         elif type_name == "double[]":
-            if len(payload) % 8 != 0:
+            if payload_size % 8 != 0:
                 truncated = True
                 break
-            value = list(struct.unpack(f"<{len(payload) // 8}d", payload))
+            array = arrays.get(payload_size)
+            if array is None:
+                array = arrays[payload_size] = struct.Struct(f"<{payload_size // 8}d")
+            value = list(array.unpack_from(data, start))
+        elif type_name == "int64":
+            if payload_size != 8:
+                truncated = True
+                break
+            value = INT64.unpack_from(data, start)[0]
         elif type_name == "string":
-            value = payload.decode("utf-8", errors="replace")
+            value = data[start:pos].decode("utf-8", errors="replace")
         elif type_name == "boolean":
-            if not payload:
+            if not payload_size:
                 truncated = True
                 break
-            value = payload[0] != 0
+            value = data[start] != 0
         else:
             continue
-        records.setdefault(name, []).append((timestamp, value))
+        series.append((timestamp, value))
 
+    records = {name: series for name, series in records.items() if series}
     channel_types = {name: type_name for name, type_name in entries.values()}
     return records, channel_types, truncated
 

@@ -229,7 +229,10 @@ class LogLibrary:
         self.names = {}
         self.cache = OrderedDict()
         self.found = {}
+        # Guards the library's dicts only. Decoding a run holds that run's lock in self.decoding, so
+        # a long log doesn't stall the run list or other runs.
         self.lock = threading.RLock()
+        self.decoding = {}
         # Run lengths for the library, scanned in the background and keyed by file identity.
         self.summaries = {}
         self.scan_queue = queue.Queue()
@@ -272,12 +275,25 @@ class LogLibrary:
                                       p.stat().st_mtime), reverse=True)
             return [self.register(p) for p in paths]
 
+    def cached(self, ident):
+        with self.lock:
+            if ident not in self.paths:
+                raise KeyError("Unknown log; refresh the run library")
+            if ident in self.cache:
+                self.cache.move_to_end(ident)
+                return self.cache[ident]
+            return None
+
     def load(self, ident):
-        if ident not in self.paths:
-            raise KeyError("Unknown log; refresh the run library")
-        if ident in self.cache:
-            self.cache.move_to_end(ident)
-            return self.cache[ident]
+        run = self.cached(ident)
+        if run:
+            return run
+        with self.lock:
+            decoding = self.decoding.setdefault(ident, threading.Lock())
+        with decoding:
+            return self.cached(ident) or self.decode(ident)
+
+    def decode(self, ident):
         path = self.paths[ident]
         if path.stat().st_size > MAX_UPLOAD:
             raise ValueError("This draft supports logs up to 256 MiB")
@@ -288,10 +304,11 @@ class LogLibrary:
         if len(header) == 8 and header[6:8] != b"\x00\x01":
             raise ValueError("This draft supports WPILOG version 1.0")
         size = path.stat().st_size
-        while self.cache and (len(self.cache) >= CACHE_RUNS
-                              or sum(self.paths[i].stat().st_size for i in self.cache) + size > CACHE_BYTES):
-            evicted, _ = self.cache.popitem(last=False)
-            self.found.pop(evicted, None)
+        with self.lock:
+            while self.cache and (len(self.cache) >= CACHE_RUNS
+                                  or sum(self.paths[i].stat().st_size for i in self.cache) + size > CACHE_BYTES):
+                evicted, _ = self.cache.popitem(last=False)
+                self.found.pop(evicted, None)
         records, types, truncated = analyze_wpilog.parse_wpilog(path)
         for series in records.values():
             if any(series[i][0] < series[i - 1][0] for i in range(1, len(series))):
@@ -313,37 +330,37 @@ class LogLibrary:
             report["commandExecutions"], _ = analyze_wpilog.command_executions(records)
             report["traction"] = raw["traction"]
             report["batteryModel"] = raw["batteryModel"]
-        self.cache[ident] = records, types, report, raw
-        return self.cache[ident]
-
-    def overview(self, ident):
         with self.lock:
-            records, types, report, raw = self.load(ident)
-            timestamps = [series[-1][0] for series in records.values() if series]
-            channels = []
-            for name, series in sorted(records.items()):
-                length = max((len(v) for _, v in series), default=0) if types.get(name) == "double[]" else 0
-                channels.append({"name": name, "type": types.get(name), "count": len(series),
-                                 "components": length})
-            return {"id": ident, "name": self.names[ident], "report": report,
-                    "startSec": raw.get("opModeStartSec"),
-                    "endSec": max(timestamps, default=0) / 1e6,
-                    "fieldLengthIn": field_length(), "channels": channels,
-                    "playback": series_seconds(records, PLAYBACK_CHANNELS),
-                    "commandEvents": [{"tSec": ts / 1e6, "text": value}
-                                      for ts, value in records.get("commands/events", [])]}
+            self.cache[ident] = records, types, report, raw
+            return self.cache[ident]
+
+    # A decoded run is never changed, so it is read without the library lock.
+    def overview(self, ident):
+        records, types, report, raw = self.load(ident)
+        timestamps = [series[-1][0] for series in records.values() if series]
+        channels = []
+        for name, series in sorted(records.items()):
+            length = max((len(v) for _, v in series), default=0) if types.get(name) == "double[]" else 0
+            channels.append({"name": name, "type": types.get(name), "count": len(series),
+                             "components": length})
+        return {"id": ident, "name": self.names[ident], "report": report,
+                "startSec": raw.get("opModeStartSec"),
+                "endSec": max(timestamps, default=0) / 1e6,
+                "fieldLengthIn": field_length(), "channels": channels,
+                "playback": series_seconds(records, PLAYBACK_CHANNELS),
+                "commandEvents": [{"tSec": ts / 1e6, "text": value}
+                                  for ts, value in records.get("commands/events", [])]}
 
     def series(self, ident, names):
         if len(names) > 8:
             raise ValueError("Request at most eight channels at once")
-        with self.lock:
-            records, _, _, _ = self.load(ident)
-            return series_seconds(records, names)
+        records, _, _, _ = self.load(ident)
+        return series_seconds(records, names)
 
     def problems(self, ident):
         # Only scanned when asked for, then kept with the decoded run.
-        with self.lock:
-            records, _, _, raw = self.load(ident)
+        records, _, _, raw = self.load(ident)
+        with self.decoding[ident]:
             if ident not in self.found:
                 found, counts = problems(records, raw)
                 self.found[ident] = {"problems": found, "counts": counts}
@@ -471,6 +488,9 @@ def main():
     parser.add_argument("--port", type=int, default=8008)
     parser.add_argument("--logs", type=Path, default=ROOT / "robot-logs")
     args = parser.parse_args()
+    # Decoding and the run scan hold the GIL for long stretches; at the default 5 ms every stat()
+    # in a request waits that long to resume, so the run list took 16 s while a big run decoded.
+    sys.setswitchinterval(0.0001)
     with tempfile.TemporaryDirectory(prefix="biobuzz-viewer-") as uploads:
         library = LogLibrary(args.logs, uploads)
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(library))
