@@ -297,7 +297,8 @@ The Diagnostics OpMode **Shot Tuning** registers no drive. The turret tracks
 either alliance's goal (left stick X turns it while none is in view), so the
 Limelight gives the distance. Gamepad1: **Triangle** flywheel on/off at the
 test RPM and hood; **dpad up/down** RPM ±50; **dpad right/left** hood
-±0.01; **Cross** burst, **Circle** aborts it; **R1/L1** (held) intake
+±0.01; **Cross** burst, **Circle** aborts it; **Square** marks the last fed burst as all
+four balls in (`MADE <burst> rpm hood distance aimError` event, once per burst); **R1/L1** (held) intake
 forward/backward and **R2/L2** (held) feeder forward/backward, full power,
 blocker closed, for priming balls (a burst overrides them while it runs).
 

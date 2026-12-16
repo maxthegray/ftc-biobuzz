@@ -37,6 +37,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **Cross**: burst. Opens the blocker once the flywheel is at speed and
  *    runs the feeder and intake at full power for [ShotTuningConfig.feedMs].
  *    **Circle**: abort it.
+ *  - **Square**: mark the last burst as all four balls in (`MADE` event).
  *  - **R1 / L1** (held): intake forward / backward at full power.
  *  - **R2 / L2** (held): feeder forward / backward at full power, blocker
  *    closed, to prime balls. A burst overrides these while it runs.
@@ -104,6 +105,7 @@ class ShotTuningTeleOp : OpModeBase() {
         burstCommand = burst()
         driver.button(Button.CROSS).onTrue(burstCommand)
         driver.button(Button.CIRCLE).onTrue(instant { Scheduler.cancel(burstCommand) })
+        driver.button(Button.SQUARE).onTrue(instant(::markMade))
 
         intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
         transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
@@ -178,6 +180,19 @@ class ShotTuningTeleOp : OpModeBase() {
         current = null
     }
 
+    private fun markMade() {
+        val shown = report ?: return
+        if (!shown.fed || shown.made || Scheduler.isScheduled(burstCommand)) return
+        shown.made = true
+        robot.recordEvent(
+            String.format(
+                Locale.US,
+                "MADE %d rpm=%.0f hood=%.3f distance=%.1f aimError=%.2f",
+                shown.burst, shown.rpm, shown.hood, shown.distanceIn, shown.aimErrorDeg,
+            ),
+        )
+    }
+
     override fun onLoop() {
         val now = robot.clock.nanos()
         val distance = turret.goalDistanceIn
@@ -230,6 +245,7 @@ class ShotTuningTeleOp : OpModeBase() {
             put("distance in", String.format(Locale.US, "%.1f (%.1f-%.1f)", shown.distanceIn, shown.minDistanceIn, shown.maxDistanceIn))
             put("aim error deg", shown.aimErrorDeg, decimals = 2)
             put("goal in view", shown.inView)
+            put("all 4 made", if (shown.made) "yes (marked)" else "Square to mark")
             if (shown.balls.isEmpty()) put("balls", "none detected")
             shown.balls.forEachIndexed { i, ball ->
                 put("ball ${i + 1}", String.format(Locale.US, "%.0f rpm  aim %.2f", ball.rpm, ball.aimErrorDeg))
@@ -253,6 +269,7 @@ class ShotTuningTeleOp : OpModeBase() {
         var maxDistanceIn: Double,
         var inView: Boolean,
         val fed: Boolean = true,
+        var made: Boolean = false,
         val balls: MutableList<BallDips.Ball> = mutableListOf(),
     )
 
