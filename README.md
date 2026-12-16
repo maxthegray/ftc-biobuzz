@@ -193,20 +193,12 @@ robot's front; dpad down must face 90° left, else fix
 `encoderReversed`. Touchpad also zeroes the encoder. Cross tracks a tag,
 Square stops. Copy the values into `TurretConfig`.
 
-### Shot functions (Shot Calibration)
+### Shoot Test
 
-Operator: dpad up/down RPM ±100, R1/L1 ±10, dpad right/left hood ±0.005,
-Cross shoots a burst of up to 4, Triangle stops it. Then press Circle (made)
-or Square (missed) once per ball, in the order they fired. The driver's R1
-puts a note (⚑) on the latest burst. Cross
-opens the blocker, spins up the flywheel, then runs the feeder. How long the
-blocker stays open, how long the feeder runs and its speed are in Panels
-(`ShotCalibrationConfig`). Every loop of a shot is logged.
-At 4–5 distances, try RPM/hood pairs, mark every ball, then `make pull-logs`
-and open the **Shots** tab in `make viewer`: one row per burst, click one for its
-graph, the ⊘ icon strikes a bad one out. **Copy for Desmos** gives distance, RPM and hood of the good bursts;
-fit both against distance and put the two functions in
-`shotRpm` and `shotHood` (`ShooterSubsystem.kt`).
+The robot can't drive. Gamepad1: Triangle flywheel on/off (`ShooterConfig`
+default RPM and hood), R1/L1 held intake forward/backward, R2/L2 held feeder
+forward/backward, Cross blocker open/closed. Speeds are in Panels
+(`ShootTestConfig`).
 
 ## Logs
 
@@ -215,7 +207,7 @@ Every op-mode records a `.wpilog` on the hub automatically (30 kept).
 - `make pull-logs 2` downloads the newest two (usually auto + teleop) into
   `robot-logs/`.
 - `make viewer` opens Black Box at `http://127.0.0.1:8008`: field playback,
-  graphs, commands and events on one timeline, and a table of shots.
+  graphs, commands and events on one timeline.
 - AdvantageScope also works: put `Field/Robot` on a 2D FTC field (not `pose`,
   whose inches it reads as metres).
 

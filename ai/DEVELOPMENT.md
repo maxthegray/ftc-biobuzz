@@ -281,13 +281,11 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   - `feed(ready)` is one mag dump: the blocker opens the first time `ready`
     is true and stays open until it ends; the motor runs while `ready`,
     after `blockerTravelMs`;
-  - `openAndFeed(run, tps)` is Shot Calibration's feed: the blocker opens at once and
-    the motor holds `tps` encoder ticks/s (the hub's velocity control) while `run`;
   - `reverse()` runs the motor backwards with the blocker closed;
   - `manual(tps, open)` is for testing: any velocity, blocker as asked.
 - The intake runs on a power (`collect`, `eject`) or a velocity (`spinAt`).
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
-- Match RED / Match BLUE and Shot Calibration register them; `init` fails on a missing device.
+- Match RED / Match BLUE and Shoot Test register them; `init` fails on a missing device.
 
 **Turret tracks with the camera** (`TurretSubsystem.kt`):
 - Two goBILDA 5-turn servos in **positional** mode (names in

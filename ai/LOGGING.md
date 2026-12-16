@@ -30,9 +30,8 @@ Alongside arbitrary channels users select, built-in lookups depend on:
 - `follow/translationalErrorIn`, `follow/headingErrorRad`, `loop/totalNanos`,
   `loop/windowMaxTotalNanos`, `loop/windowMax/<phase>Nanos`;
   `events`, `commands/events`, `commands/active`, `commands/lost`.
-- `Shooter/rpm`, `Shooter/targetRpm`, `Transfer/targetTps`, `Transfer/velocityTps`, `Transfer/blockerOpen`,
-  and the exact `SHOT FIRED burst=N key=value …` and `SHOT MADE|MISSED burst=N ball=K`
-  and `SHOT NOTE burst=N` events: Black Box's Shots table and Shooter preset.
+- `Shooter/rpm`, `Shooter/targetRpm`, `Transfer/targetTps`, `Transfer/velocityTps`, `Transfer/blockerOpen`:
+  Black Box's Shooter preset.
 - Older logs: `loop/<phase>Nanos`, `commands/running`, `Hive/RED/state`, `Hive/BLUE/state`.
   `BlackBox/traction/*` and `BlackBox/battery/*` are
   derived by tools, rather than emitted by the robot.
@@ -48,7 +47,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 ## Flight recorder and WPILOG channels
 
 `FlightRecorder` writes `/sdcard/FIRST/logs/<OpMode>-<timestamp>-<n>.wpilog`
-(30 files kept). Channels (sampled at ≤ 100 Hz unless noted; every loop while `robot.logEveryLoop`, which Shot Calibration sets during a shot):
+(30 files kept). Channels (sampled at ≤ 100 Hz unless noted):
 
 | Channel | Type | Meaning |
 |---|---|---|

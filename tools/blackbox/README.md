@@ -72,8 +72,8 @@ reduced trail; the coordinate readout always uses the full pose series.
 
 ## Controls
 
-- Four tabs with fixed layouts: **Field** (field, graphs, gamepads, run
-  summary; click **Gamepads** to open it), **Signals**, **Shots** (see **Shots**) and **Events** (commands and
+- Three tabs with fixed layouts: **Field** (field, graphs, gamepads, run
+  summary; click **Gamepads** to open it), **Signals** and **Events** (commands and
   the event list). All share playback time and the same graphs. The field is
   as large as the window's height allows; columns stack on narrow windows.
   Graph selections and the field's **View** options are saved in this browser.
@@ -209,26 +209,6 @@ reduced trail; the coordinate readout always uses the full pose series.
   are transferred in full; this is not a streaming large-log database.
 - Run dates come from the filename's hub clock, which may be wrong.
 
-## Shots
-
-One row per Shot Calibration burst, from every `ShotCalibration…` log in the
-library; `shots.py` builds it. Filter to the open run or its day.
-
-- **Set RPM**, hood and distance are from the `SHOT FIRED` event, when Cross was
-  pressed. **RPM at feed** is the measured flywheel speed when the feeder
-  started; **Lowest RPM** is the dip while the feeder ran.
-- **Balls** are the Circle/Square marks in firing order: O is made, X is missed. They say which ball,
-  not when it left, so RPM is per burst.
-- Click a row to open its run and graph that burst with the Shooter preset:
-  flywheel and feeder as lines, the blocker as an open/closed strip.
-- **Copy for Desmos** copies the highlighted rows as three columns (distance,
-  RPM, hood): on target, with a known distance and at least the chosen number
-  of balls made. The download icon saves every row shown as CSV, with all columns.
-- The strike icon (⊘) crosses a bad burst out and leaves it out of both; the same
-  icon restores it. Strikes are saved in this browser, not in the log.
-- **Flags** shows *off target*, and *note* for a burst noted with the driver's R1, with a count
-  when there is more than one. A note excludes nothing; *off target* does.
-
 ## Battery
 
 `battery.py` measures how much the battery sags per amp: the resistance of the
@@ -327,7 +307,7 @@ selection. Green and red only mean made and missed; faults and warnings are
 monospace for values and names from the log.
 
 ```sh
-python3 -m unittest tools/logs/test_analyze_wpilog.py tools/blackbox/test_log_viewer.py tools/blackbox/test_traction.py tools/blackbox/test_battery.py tools/blackbox/test_shots.py
+python3 -m unittest tools/logs/test_analyze_wpilog.py tools/blackbox/test_log_viewer.py tools/blackbox/test_traction.py tools/blackbox/test_battery.py
 node --test tools/blackbox/viewer/core.test.mjs
 ```
 

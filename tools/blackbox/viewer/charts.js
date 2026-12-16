@@ -107,20 +107,6 @@ export function createCharts({seek, saveLayout, onWindow}) {
     preparePlots(); updateWindowControls(); drawCharts(); onWindow();
   }
 
-  // The shooter graph over one stretch of the run: the first graph already showing the flywheel, else a new one.
-  async function showShooter(start, end) {
-    let chart = state.charts.find(chart => chart.keys.some(key => key.startsWith('Shooter/rpm')));
-    if (!chart) {
-      chart = state.charts.length < 8 ? createChart() : state.charts[0];
-      updateChartControls();
-      await applyPreset(chart, 'Shooter');
-    }
-    if (state.focusedChart !== chart && state.charts.length > 1) { state.focusedChart = chart; updateChartControls(); }
-    state.follow = false;
-    state.window = [Math.max(0, start), Math.min(state.run.endSec, end)];
-    preparePlots(); updateWindowControls(); drawCharts(); onWindow();
-  }
-
   function updateWindowControls() {
     const full = !state.run || state.window[1] - state.window[0] >= state.run.endSec - 1e-6;
     for (const button of document.querySelectorAll('[data-window]')) {
@@ -760,5 +746,5 @@ export function createCharts({seek, saveLayout, onWindow}) {
     preparePlots(); drawCharts();
   });
 
-  return {closePicker, renderCharts, loadCharts, applyPreset, preparePlots, drawCharts, syncWindow, follow, updateWindowControls, showShooter};
+  return {closePicker, renderCharts, loadCharts, applyPreset, preparePlots, drawCharts, syncWindow, follow, updateWindowControls};
 }

@@ -4,13 +4,12 @@ import {$, state} from './ui.js';
 const TABS = {
   field: [['field'], ['signals', 'gamepads']],
   signals: [['signals']],
-  shots: [['shots', 'signals']],
   events: [['commands'], ['events']],
 };
 const layoutKey = 'blackbox.layout.v2';
 const strings = keys => Array.isArray(keys) ? [...new Set(keys.filter(key => typeof key === 'string'))].slice(0, 8) : [];
 
-export function createLayout({seek, preparePlots, onTab}) {
+export function createLayout({seek, preparePlots}) {
   const card = key => document.querySelector(`[data-panel="${key}"]`);
 
   function selectTab(name, focus = false) {
@@ -26,7 +25,6 @@ export function createLayout({seek, preparePlots, onTab}) {
       $(tab.getAttribute('aria-controls')).hidden = !selected;
       if (selected && focus) tab.focus();
     }
-    onTab(name);
     preparePlots();
     if (state.run) seek(state.time);
   }

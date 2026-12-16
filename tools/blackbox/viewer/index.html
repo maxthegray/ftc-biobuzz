@@ -19,7 +19,6 @@
       <nav class="view-tabs" role="tablist" aria-label="Log views">
         <button id="tab-field" role="tab" aria-controls="panel-field" aria-selected="true" tabindex="0" data-view="field">Field</button>
         <button id="tab-signals" role="tab" aria-controls="panel-signals" aria-selected="false" tabindex="-1" data-view="signals">Signals</button>
-        <button id="tab-shots" role="tab" aria-controls="panel-shots" aria-selected="false" tabindex="-1" data-view="shots">Shots</button>
         <button id="tab-events" role="tab" aria-controls="panel-events" aria-selected="false" tabindex="-1" data-view="events">Events</button>
       </nav>
       <div class="header-actions"><span id="run-status" class="tag" hidden></span>
@@ -36,7 +35,6 @@
       </section>
       <section id="panel-field" class="view-panel" role="tabpanel" aria-labelledby="tab-field"><div class="view-columns two"><div class="view-column"></div><div class="view-column"></div></div><section id="metrics" class="metrics" aria-label="Run summary"></section></section>
       <section id="panel-signals" class="view-panel" role="tabpanel" aria-labelledby="tab-signals" hidden><div class="view-columns"><div class="view-column"></div></div></section>
-      <section id="panel-shots" class="view-panel" role="tabpanel" aria-labelledby="tab-shots" hidden><div class="view-columns"><div class="view-column"></div></div></section>
       <section id="panel-events" class="view-panel" role="tabpanel" aria-labelledby="tab-events" hidden><div class="view-columns two"><div class="view-column"></div><div class="view-column"></div></div></section>
       <section id="view-storage" hidden>
         <section data-panel="field" class="card"><div class="card-heading"><div id="field-activity" class="field-activity"><div id="field-active-commands" aria-label="Active commands on field"></div></div>
@@ -59,12 +57,6 @@
           <span class="segmented" role="group" aria-label="Graph window"><button data-window="5" aria-pressed="false">5 s</button><button data-window="10" aria-pressed="true">10 s</button><button data-window="30" aria-pressed="false">30 s</button><button data-window="all" aria-pressed="false">All</button></span><button id="follow" class="button" title="Put the graphs back on the playback cursor (F)" hidden>Follow</button></div>
           <div id="charts"></div>
         </section>
-        <section data-panel="shots" class="card"><div class="card-heading"><h3 title="One row per Shot Calibration burst. RPM at feed is the flywheel when the feeder started; lowest is the dip while feeding. Click a row for its graph. A flag is a note from the driver's R1.">Shots</h3>
-          <select id="shots-scope" aria-label="Runs to show"><option value="all">All runs</option><option value="day">This day</option><option value="run">This run</option></select>
-          <label class="shots-option">Fit bursts with at least <select id="shots-made" aria-label="Balls made"><option>1</option><option>2</option><option selected>3</option><option>4</option></select> made</label>
-          <button id="shots-copy" class="button primary" title="Distance, RPM and hood of the highlighted bursts"></button><button id="shots-csv" class="icon-button framed" title="Download the shown bursts as CSV" aria-label="Download the shown bursts as CSV"><svg class="icon" aria-hidden="true"><use href="/icons.svg#download"/></svg></button></div>
-          <div class="shots-scroll"><table id="shots-table" class="shots"><thead><tr><th>Burst</th><th>Distance, in</th><th>Set RPM</th><th>RPM at feed</th><th>Lowest RPM</th><th>Hood</th><th class="shots-balls-head">Balls</th><th>Made</th><th aria-label="Strike"></th><th class="shots-flags-head">Flags</th></tr></thead><tbody id="shots-body"></tbody></table></div>
-          <p id="shots-empty" class="empty" hidden></p></section>
         <section data-panel="commands" class="card"><div class="card-heading"><h3>Commands</h3><span id="coverage" class="tag"></span></div><p id="coverage-note" class="section-note"></p><div id="active" class="active-commands"></div><div id="commands" class="commands"></div></section>
         <section data-panel="events" class="card"><div class="card-heading"><h3>Events</h3><select id="event-filter" aria-label="Event filter"><option value="all">All events</option><option value="faults">Faults only</option></select></div><div id="events" class="events"></div></section>
         <section data-panel="problems" class="card"><div class="card-heading"><h3 title="Flagged from logged channels: battery under 9.5 V, loops over 50 ms, disconnects, localizer faults, pose jumps over 3 in, fault events and failed commands. [ and ] step between them.">Faults</h3><span id="problem-count" class="tag"></span><span class="problem-nav"><button id="problem-prev" class="icon-button" title="Previous fault ( [ )" aria-label="Previous fault"><svg class="icon" aria-hidden="true"><use href="/icons.svg#previous"/></svg></button><button id="problem-next" class="icon-button" title="Next fault ( ] )" aria-label="Next fault"><svg class="icon" aria-hidden="true"><use href="/icons.svg#next"/></svg></button></span></div>

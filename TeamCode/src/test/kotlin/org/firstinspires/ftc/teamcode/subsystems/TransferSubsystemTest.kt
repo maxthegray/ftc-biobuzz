@@ -181,31 +181,9 @@ class TransferSubsystemTest {
     }
 
     @Test
-    fun openAndFeedOpensAtOnceAndRunsAtTheVelocityOnlyWhileAsked() {
-        var run = false
-        val feed = transfer.openAndFeed({ run }) { 1500.0 }
-        Scheduler.schedule(feed)
-        tick(0.0)
-        tick(TransferConfig.blockerTravelMs)
-        assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
-        assertEquals(DcMotor.RunMode.RUN_WITHOUT_ENCODER, motor.mode)
-
-        run = true
-        tick()
-        assertEquals(DcMotor.RunMode.RUN_USING_ENCODER, motor.mode)
-        assertEquals(1500.0, motor.targetVelocity, 0.0)
-
-        Scheduler.cancel(feed)
-        transfer.writeHardware()
-        assertEquals(DcMotor.RunMode.RUN_WITHOUT_ENCODER, motor.mode)
-        assertSafe()
-    }
-
-    @Test
     fun stopEndsAVelocityFeed() {
-        Scheduler.schedule(transfer.openAndFeed({ true }) { 1500.0 })
-        tick(0.0)
-        tick(TransferConfig.blockerTravelMs)
+        Scheduler.schedule(transfer.manual(tps = { 1500.0 }, open = { true }))
+        tick()
         assertEquals(DcMotor.RunMode.RUN_USING_ENCODER, motor.mode)
         transfer.stop()
         assertEquals(DcMotor.RunMode.RUN_WITHOUT_ENCODER, motor.mode)

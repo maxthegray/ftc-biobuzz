@@ -203,13 +203,13 @@ canvas { display: block; width: 100%; height: 100%; }
 /* Values, and names that come from the log */
 .time, .duration, .run-length, .run-clock, .metric strong, .pose-readouts strong, .turret-status, .field-mouse, .pad-data, .overlay-length, .overlay-poses,
 .overlay-option-date, .overlay-option-length, .metric-overlays, .chart-value, .chart-overlay-values, .layer-name, .layer-extremes, .discrete-name, .discrete-value,
-.channel-name, .channel-unit, .channel-folder summary, .shots td, .event, .problem time, .command-label, .active-command, .active-commands, .tick, input[type="number"] {
+.channel-name, .channel-unit, .channel-folder summary, .event, .problem time, .command-label, .active-command, .active-commands, .tick, input[type="number"] {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
 
 /* Small quiet headings: table columns, readout names, groups */
-.metric .label, .overlay-group, .shots thead th, .pad-name {
+.metric .label, .overlay-group, .pad-name {
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: var(--regular);
@@ -655,7 +655,6 @@ summary.card-heading::before { content: ""; width: 0; border: solid transparent;
 .chart > canvas { height: 220px; }
 #charts.single-graph .chart > canvas { height: clamp(280px, 45dvh, 600px); }
 /* Short enough that the table, the graph and its blocker strip fit together. */
-#panel-shots #charts.single-graph .chart > canvas { height: 240px; }
 .chart canvas { cursor: crosshair; touch-action: pan-y; }
 .chart canvas.panning { cursor: grabbing; }
 
@@ -682,41 +681,6 @@ summary.card-heading::before { content: ""; width: 0; border: solid transparent;
 .discrete-value { min-width: 0; max-width: 55%; margin-left: auto; overflow: hidden; font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
 .discrete-overlay-values { max-width: 45%; overflow: hidden; white-space: nowrap; }
 .discrete-lane canvas { height: 42px; }
-
-/* Shots */
-.shots-option { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
-.shots-option select { color: var(--ink); }
-.shots-scroll { max-height: max(220px, 42dvh); overflow: auto; }
-.shots { width: 100%; border-collapse: separate; border-spacing: 0; }
-
-.shots th, .shots td {
-  height: var(--row);
-  padding: 0 var(--space-3);
-  border-bottom: 1px solid var(--hairline);
-  text-align: right;
-  white-space: nowrap;
-}
-
-.shots thead th { position: sticky; z-index: 1; top: 0; background: var(--surface); }
-.shots .shot-balls, .shots .shots-balls-head { text-align: left; }
-/* The last column takes the spare width, so the numbers stay close together. */
-.shots .shot-flags, .shots .shots-flags-head { width: 100%; padding-left: 0; text-align: left; }
-.shots .shot-flags { color: var(--warning); }
-.shots .shot-action { padding: 0; }
-.shots .shots-run th { height: 36px; padding-bottom: 6px; background: none; font-size: var(--text-md); font-weight: var(--regular); text-align: left; vertical-align: bottom; }
-.shots-run time { margin-left: var(--space-2); color: var(--muted); font-size: var(--text-sm); }
-.shot { color: var(--muted); cursor: pointer; }
-.shot.fit { color: var(--ink); }
-.shot:hover td { background: var(--raised); }
-.shot.current td { background: var(--selected); }
-.shot:focus-visible { outline-offset: -2px; }
-.shot .none { color: var(--muted); font-style: italic; }
-.ball { display: inline-block; width: 13px; color: var(--failure); font-weight: var(--strong); }
-.ball.made { color: var(--success); }
-.shot.struck td:not(.shot-action, .shot-balls, .shot-flags) { text-decoration: line-through; }
-.shot.struck .ball { opacity: .5; }
-.shot-flags span { display: inline-flex; align-items: center; gap: 3px; margin-right: var(--space-3); vertical-align: middle; }
-#shots-empty { padding: 0 var(--space-3) var(--space-3); }
 
 /* Commands, events and faults */
 .active-commands { min-height: 20px; margin: 0 var(--space-3) var(--space-2); white-space: pre-line; }

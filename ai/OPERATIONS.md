@@ -278,52 +278,19 @@ stick is ignored. Hold R3 (press the stick in) while turning to override it.
 With the stick centred and no goal, `Turret/aimMode` is `HOLD`: spin the
 robot and the turret should keep pointing the same way on the field.
 
-## 10. Shot Calibration (shooter and feeder testing, shot data)
+## 10. Shoot Test (shooter, feeder, intake and blocker by hand)
 
-The Diagnostics OpMode **Shot Calibration** splits the gamepads: gamepad2 runs
-the shooter, gamepad1 drives and runs the feeder and intake.
+The Diagnostics OpMode **Shoot Test** registers no drive: the robot cannot
+move. Gamepad1 only:
 
-Gamepad2: **left stick X** turns the turret; **Cross** turns camera tracking
-on/off (off at start; the stick overrides it while held); **Triangle** turns
-the flywheel on/off at the test RPM and hood; **dpad up/down** test RPM
-+/-100, **R1/L1** +/-10; **dpad right/left** hood +/-0.05; **R2** shoots a
-burst of up to 4 balls, **L2** stops it; tapping the **Touchpad**'s left / right half shortens /
-lengthens its feed by 250 ms (`burst length ms`; `openMs` keeps its margin
-for the spin-up); then **Circle** (made) or **Square**
-(missed) once per ball, in the order they fired. Presses before the first
-burst or after the fourth ball are ignored. Turn tracking on with the HIVE in
-view so `goal distance in` reads.
+- **Triangle**: flywheel on/off at `ShooterConfig.defaultRpm` and `defaultHood`.
+- **R1 / L1** (held): intake forward / backward at `ShootTestConfig.intakeRpm`.
+- **R2 / L2** (held): feeder forward / backward at `ShootTestConfig.feederRpm`
+  (velocity control; the feeder motor's encoder cable must be plugged in).
+- **Cross**: blocker open / closed.
 
-Gamepad1 (driving as usual): **Cross** intake on/off, **dpad up/down** its
-speed +/-100 rpm; **Square** feeder on/off, **R1/L1** its speed +/-100
-rpm (negative runs backwards; feeder about 2000 rpm (3:1), intake about 6000 rpm (1:1)); **L2** blocker open/closed; **Touchpad**
-notes the latest burst (`SHOT NOTE burst=<n>`, ⚑ in Black Box). The feeder
-starts at the burst's `feedTps`, the intake at `intakeRpm` (both in
-`ShotCalibrationConfig`). A burst takes over
-all three; afterwards the feeder and intake go back to gamepad1's settings
-and the flywheel stops.
-
-R2 opens the blocker and spins the flywheel up from rest. Once `atSpeed`,
-the feeder (at a velocity) and intake run for `feedMs`, without pausing
-between balls. Everything stops and the blocker closes `openMs` after R2;
-if the flywheel never gets to speed, nothing is fed. In Panels,
-`ShotCalibrationConfig` has `openMs`, `feedMs` and `feedTps` (feeder encoder ticks/s;
-the feeder motor's encoder cable must be plugged in).
-
-Every loop of a shot is logged. Black Box's Shots tab graphs a burst when you
-click it. The blocker strip is the command, not a measurement.
-
-1. Pick 4-5 distances across the range you will shoot from.
-2. At each, try several RPM / hood pairs. Press R2, then mark each ball
-   in order with Circle or Square. Mark a burst before the next R2.
-3. `make pull-logs`, `make viewer`, **Shots** tab. It comes from the events: each `SHOT FIRED burst=<n> distance=<in>
-   rpm=<target> hood=<pos> feedTps=<t> openMs=<ms> feedMs=<ms> onTarget=<b>`
-   followed by a `SHOT MADE burst=<n> ball=<1-4>` or `SHOT MISSED …` per ball.
-4. **Copy for Desmos** copies distance, RPM and hood of the highlighted bursts:
-   `onTarget`, with a distance, enough balls made and not struck out (⊘ in its row). Fit RPM and hood against
-   distance and put the two functions
-   in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`), with the distance
-   clamped to the range you measured.
+Telemetry shows flywheel target and actual RPM, feeder and intake RPM, and
+the blocker.
 
 ## Logging
 
@@ -336,7 +303,7 @@ validation (including the hardware recording checklist).
 Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
 
 **Install and reload**
-- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Servo Zeroer, Shot Calibration, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
+- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Servo Zeroer, Shoot Test, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live, stays

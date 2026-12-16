@@ -31,7 +31,7 @@ build: ## Compile + type-check, no install
 test: ## Run all host tests (TeamCode, log tools, Black Box)
 	$(GRADLE) :TeamCode:testDebugUnitTest
 	python3 -m unittest tools/logs/test_analyze_wpilog.py tools/blackbox/test_log_viewer.py \
-		tools/blackbox/test_traction.py tools/blackbox/test_battery.py tools/blackbox/test_shots.py
+		tools/blackbox/test_traction.py tools/blackbox/test_battery.py
 	@if command -v node >/dev/null 2>&1; then node --test tools/blackbox/viewer/core.test.mjs; \
 	else echo "node not found; skipping Black Box JS tests"; fi
 

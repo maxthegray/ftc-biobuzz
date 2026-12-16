@@ -3,21 +3,13 @@ import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, refreshColor
 import {createOverlays, shownOverlays, MAX_OVERLAYS} from './overlays.js';
 import {createCharts} from './charts.js';
 import {createLayout} from './layout.js';
-import {createShots} from './shots.js';
 import {drawField, fieldInches} from './field.js';
 
 // Whole words, so "schedule default Drive" isn't a FAULT. Matches the server's problem rule.
 const faultPattern = /\b(?:FAULT|CRASH|FAIL(?:ED|URE)?|LOST|INCOMPLETE|DISABLED|OVERRUN)\b/i;
 const themeKey = 'blackbox.theme';
-const {closePicker, renderCharts, loadCharts, applyPreset, preparePlots, drawCharts, syncWindow, follow, updateWindowControls, showShooter} = createCharts({seek, saveLayout: () => saveLayout(), onWindow: () => drawField()});
-const {initializeLayout, saveLayout, selectTab} = createLayout({seek, preparePlots, onTab: name => { if (name === 'shots') shots.load(); }});
-const shots = createShots({openBurst: async row => {
-  stop();
-  if (row.runId !== state.run?.id) await openRun(row.runId);
-  if (row.runId !== state.run?.id) return;
-  seek(row.feedSec ?? row.firedSec);
-  await showShooter(row.firedSec - 0.5, row.firedSec + (row.openMs ?? 4000) / 1000 + 0.5);
-}});
+const {closePicker, renderCharts, loadCharts, applyPreset, preparePlots, drawCharts, syncWindow, follow, updateWindowControls} = createCharts({seek, saveLayout: () => saveLayout(), onWindow: () => drawField()});
+const {initializeLayout, saveLayout, selectTab} = createLayout({seek, preparePlots});
 // Everything that shows overlays redraws when one is added, removed, hidden, shifted or realigned;
 // `reload` also fetches their samples for the graphs.
 const overlays = createOverlays({downsample: poses => downsample(poses), onChange: (reload = true) => {
@@ -88,7 +80,7 @@ async function refresh() {
     if (state.knownIds) for (const log of logs) if (!state.knownIds.has(log.id)) state.newIds.add(log.id);
     state.knownIds = new Set([...(state.knownIds || []), ...logs.map(log => log.id)]);
     state.logs = [...state.logs.filter(log => log.uploaded), ...logs];
-    if (changed) { renderLibrary(); if (state.activeTab === 'shots') shots.load(); }
+    if (changed) renderLibrary();
     const newest = newestRun();
     if (newest && !state.openedOnce) openRun(newest.id);
     else if (newest && state.following && newest.id !== state.run?.id) { await openRun(newest.id); notice(`Opened the newest run, ${runLabel(newest.name)} · ${runDate(newest)}.`); }
@@ -162,7 +154,6 @@ async function openRun(id) {
     renderGamepads();
     renderCharts();
     renderLibrary();
-    shots.render();
     // Op-mode start, or the first pose after it: the start event lands a loop before any sample.
     seek(Math.max(state.run.startSec ?? 0, run.loggedPose[0]?.[0] ?? 0));
     const warnings = [];

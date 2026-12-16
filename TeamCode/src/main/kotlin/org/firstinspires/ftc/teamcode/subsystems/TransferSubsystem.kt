@@ -23,8 +23,6 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
  *  - [feed]: one mag dump. The blocker opens the first time `ready` is true
  *    and stays open until the command ends; the motor runs while `ready`, once
  *    it has had [TransferConfig.blockerTravelMs] to swing clear.
- *  - [openAndFeed]: Shot Calibration's feed. The blocker opens at once and the motor
- *    runs at a velocity instead of a power.
  *  - [reverse]: blocker closed, motor backwards.
  *  - [manual]: a test op-mode's motor velocity and blocker, set separately.
  * Every command closes the blocker and stops the motor when it ends.
@@ -115,15 +113,6 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
         val go = ready()
         if (go) openBlocker()
         motorPower = if (go && blockerSettled) TransferConfig.feedPower else 0.0
-    }
-
-    /**
-     * Opens the blocker at once and keeps it open until interrupted, running
-     * the motor at [tps] encoder ticks/s while [run] and the blocker is clear.
-     */
-    fun openAndFeed(run: () -> Boolean, tps: () -> Double): Command = transferCommand("Transfer open and feed") {
-        openBlocker()
-        targetTps = if (run() && blockerSettled) tps().coerceAtLeast(0.0) else 0.0
     }
 
     /** Runs the middle motor backwards with the blocker closed until interrupted. */
