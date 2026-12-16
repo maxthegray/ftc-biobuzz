@@ -305,19 +305,17 @@ blocker closed, for priming balls (a burst overrides them while it runs).
 A burst spins the flywheel up; once `atSpeed` it opens the blocker and runs
 the feeder and intake at full power for `feedMs`, then keeps watching for
 `tailMs`. It gives up after `spinUpTimeoutMs` if never at speed. All in
-`ShotTuningConfig` (Panels), with the ball detector's `dropRpm` and `rearmRpm`.
+`ShotTuningConfig` (Panels).
 
 The report stays on screen until the next burst: set RPM and hood, the
 median camera distance and turret aim error over the 0.5 s before feeding,
-the distance range while feeding, whether the goal stayed in view, and per
-ball the flywheel RPM and aim error just before it hit the wheel. A ball is a
-drop of more than `dropRpm` below the peak since the last one (`BallDips`).
-Logged as `BURST <n> rpm=… hood=… distance=… range=…-… aimError=… inView=… balls=…`
-and `BALL <n> <k> rpm=… aimError=…` events; every loop of a burst is logged.
-Check the first bursts against `Shooter/rpm` in Black Box: merged dips (fewer
-balls than fired) mean `dropRpm`/`rearmRpm` or the feed need changing.
+the distance range while feeding, and whether the goal stayed in view.
+Logged as a `BURST <n> rpm=… hood=… distance=… range=…-… aimError=… inView=…`
+event; every loop of a burst is logged. There is no per-ball detection: the
+flywheel encoder reads in ~43 rpm steps (20 ticks/s at 28 ticks/rev) and four
+balls make one shallow dip, so the set RPM is the shot's RPM.
 
-Made/missed is noted off-robot. Fit RPM and hood against distance and put
+A burst without a `MADE <n>` event missed or was partial. Fit RPM and hood against distance and put
 the functions in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`).
 
 ## Logging

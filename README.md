@@ -206,7 +206,7 @@ Gamepad1: Triangle flywheel on/off, dpad up/down RPM ±50, dpad right/left
 hood ±0.01, Cross burst, Circle abort, Square marks the last burst as all 4
 in (a `MADE` event in the log), R1/L1 (held) intake forward/backward,
 R2/L2 (held) feeder forward/backward (blocker stays closed). After a burst the screen
-shows the distance, aim error, and each ball's flywheel RPM. Settings are in
+shows the distance and aim error. Settings are in
 Panels (`ShotTuningConfig`).
 
 ## Logs

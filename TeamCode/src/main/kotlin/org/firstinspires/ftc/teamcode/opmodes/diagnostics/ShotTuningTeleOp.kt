@@ -45,10 +45,9 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *
  * After a burst the screen shows its report until the next one: the camera's
  * distance and the turret's aim error in the half second before feeding,
- * the distance range while feeding, whether the goal stayed in view, and each
- * ball's flywheel RPM and aim error just before it hit the flywheel (see
- * [BallDips]). The same goes into the log as `BURST` and `BALL` events, and
- * every loop of a burst is logged.
+ * the distance range while feeding, and whether the goal stayed in view. The
+ * same goes into the log as a `BURST` event, and every loop of a burst is
+ * logged.
  */
 @TeleOp(name = "Shot Tuning", group = "Diagnostics")
 class ShotTuningTeleOp : OpModeBase() {
@@ -67,7 +66,6 @@ class ShotTuningTeleOp : OpModeBase() {
     private var burst = 0
     private var startNs = 0L
     private var feedNs: Long? = null
-    private var dips = BallDips()
     private val before = ArrayDeque<Sample>()
     private var report: Report? = null
     private var current: Report? = null
@@ -134,7 +132,6 @@ class ShotTuningTeleOp : OpModeBase() {
                 burst++
                 startNs = robot.clock.nanos()
                 feedNs = null
-                dips = BallDips()
                 current = null
             },
             race(
@@ -172,9 +169,9 @@ class ShotTuningTeleOp : OpModeBase() {
         robot.recordEvent(
             String.format(
                 Locale.US,
-                "BURST %d rpm=%.0f hood=%.3f distance=%.1f range=%.1f-%.1f aimError=%.2f inView=%b balls=%s",
+                "BURST %d rpm=%.0f hood=%.3f distance=%.1f range=%.1f-%.1f aimError=%.2f inView=%b",
                 done.burst, done.rpm, done.hood, done.distanceIn, done.minDistanceIn, done.maxDistanceIn,
-                done.aimErrorDeg, done.inView, done.balls.joinToString(",") { "%.0f".format(Locale.US, it.rpm) },
+                done.aimErrorDeg, done.inView,
             ),
         )
         current = null
@@ -213,12 +210,6 @@ class ShotTuningTeleOp : OpModeBase() {
                     live.minDistanceIn = if (live.minDistanceIn.isNaN()) distance else minOf(live.minDistanceIn, distance)
                     live.maxDistanceIn = if (live.maxDistanceIn.isNaN()) distance else maxOf(live.maxDistanceIn, distance)
                 }
-                dips.update(shooter.rpm, aimError)?.let { ball ->
-                    live.balls += ball
-                    robot.recordEvent(
-                        String.format(Locale.US, "BALL %d %d rpm=%.0f aimError=%.2f", burst, live.balls.size, ball.rpm, ball.aimErrorDeg),
-                    )
-                }
             }
         }
         show()
@@ -246,10 +237,6 @@ class ShotTuningTeleOp : OpModeBase() {
             put("aim error deg", shown.aimErrorDeg, decimals = 2)
             put("goal in view", shown.inView)
             put("all 4 made", if (shown.made) "yes (marked)" else "Square to mark")
-            if (shown.balls.isEmpty()) put("balls", "none detected")
-            shown.balls.forEachIndexed { i, ball ->
-                put("ball ${i + 1}", String.format(Locale.US, "%.0f rpm  aim %.2f", ball.rpm, ball.aimErrorDeg))
-            }
         }
     }
 
@@ -270,7 +257,6 @@ class ShotTuningTeleOp : OpModeBase() {
         var inView: Boolean,
         val fed: Boolean = true,
         var made: Boolean = false,
-        val balls: MutableList<BallDips.Ball> = mutableListOf(),
     )
 
     private companion object {
@@ -283,56 +269,15 @@ class ShotTuningTeleOp : OpModeBase() {
     }
 }
 
-/**
- * Finds each ball in the flywheel's RPM: a ball hitting the wheel drops it by
- * more than [ShotTuningConfig.dropRpm] below the highest RPM since it was
- * armed. The ball's RPM is that peak, the speed just before the hit, with the
- * aim error at that moment. It re-arms once the RPM climbs
- * [ShotTuningConfig.rearmRpm] above the dip's lowest point.
- */
-class BallDips {
-    data class Ball(val rpm: Double, val aimErrorDeg: Double)
-
-    private var armed = true
-    private var peakRpm = Double.NaN
-    private var peakAimErrorDeg = Double.NaN
-    private var troughRpm = Double.NaN
-
-    fun update(rpm: Double, aimErrorDeg: Double): Ball? {
-        if (!rpm.isFinite()) return null
-        if (!armed) {
-            troughRpm = minOf(troughRpm, rpm)
-            if (rpm < troughRpm + ShotTuningConfig.rearmRpm) return null
-            armed = true
-            peakRpm = Double.NaN
-        }
-        if (peakRpm.isNaN() || rpm >= peakRpm) {
-            peakRpm = rpm
-            peakAimErrorDeg = aimErrorDeg
-            return null
-        }
-        if (rpm >= peakRpm - ShotTuningConfig.dropRpm) return null
-        armed = false
-        troughRpm = rpm
-        return Ball(peakRpm, peakAimErrorDeg)
-    }
-}
-
 /** Shot Tuning settings, live-editable in Panels. Not tuned yet. */
 @Configurable
 object ShotTuningConfig {
     /** How long the feeder and intake run once the flywheel is at speed. */
     @JvmField var feedMs = 900.0
 
-    /** Keep spinning and watching this long after the feed stops, for the last ball. */
+    /** Keep spinning and watching this long after the feed stops. */
     @JvmField var tailMs = 400.0
 
     /** Give up if the flywheel isn't at speed this long after Cross. */
     @JvmField var spinUpTimeoutMs = 4000.0
-
-    /** A drop this far below the peak is a ball. */
-    @JvmField var dropRpm = 30.0
-
-    /** After a ball, the RPM must climb this far above the dip's bottom before the next one counts. */
-    @JvmField var rearmRpm = 50.0
 }
