@@ -204,7 +204,7 @@ forward/backward (both full power), Cross blocker open/closed.
 The robot can't drive; the turret tracks the goal for the camera's distance.
 Gamepad1: Triangle flywheel on/off, dpad up/down RPM ±50, dpad right/left
 hood ±0.01, Cross burst, Circle abort, R1/L1 (held) intake forward/backward,
-R2/L2 (held) feeder forward/backward (forward opens the blocker). After a burst the screen
+R2/L2 (held) feeder forward/backward (blocker stays closed). After a burst the screen
 shows the distance, aim error, and each ball's flywheel RPM. Settings are in
 Panels (`ShotTuningConfig`).
 

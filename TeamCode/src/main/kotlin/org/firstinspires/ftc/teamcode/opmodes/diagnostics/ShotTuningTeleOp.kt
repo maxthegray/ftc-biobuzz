@@ -38,8 +38,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    runs the feeder and intake at full power for [ShotTuningConfig.feedMs].
  *    **Circle**: abort it.
  *  - **R1 / L1** (held): intake forward / backward at full power.
- *  - **R2 / L2** (held): feeder forward / backward at full power; forward
- *    opens the blocker. A burst overrides these while it runs.
+ *  - **R2 / L2** (held): feeder forward / backward at full power, blocker
+ *    closed, to prime balls. A burst overrides these while it runs.
  *  - **Left stick X**: turn the turret while no goal is in view.
  *
  * After a burst the screen shows its report until the next one: the camera's
@@ -106,7 +106,7 @@ class ShotTuningTeleOp : OpModeBase() {
         driver.button(Button.CIRCLE).onTrue(instant { Scheduler.cancel(burstCommand) })
 
         intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
-        transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { driver.r2 > 0.5 })
+        transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
     }
 
     private fun direction(forward: Boolean, backward: Boolean): Double = when {
