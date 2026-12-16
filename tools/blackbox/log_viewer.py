@@ -2,6 +2,7 @@
 """Serve the offline flight-log viewer on loopback using only Python's stdlib."""
 
 import argparse
+import gc
 import gzip
 import hashlib
 import json
@@ -9,6 +10,7 @@ import math
 import queue
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -240,13 +242,15 @@ class LogLibrary:
         threading.Thread(target=self.scan_worker, daemon=True).start()
 
     def scan_worker(self):
+        # In its own process: scanning a big library is a minute of pure Python, and on this
+        # process's GIL it doubled how long opening a run took. It exits when this process does.
+        scanner = subprocess.Popen([sys.executable, __file__, "--scan"], stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, text=True)
         while True:
             identity, path = self.scan_queue.get()
-            try:
-                summary = scan_run(path)
-            except (OSError, struct.error):
-                summary = {"endSec": None, "startSec": None}
-            self.summaries[identity] = summary
+            scanner.stdin.write(f"{path}\n")
+            scanner.stdin.flush()
+            self.summaries[identity] = json.loads(scanner.stdout.readline())
 
     def register(self, path, name=None):
         path = path.resolve()
@@ -330,6 +334,9 @@ class LogLibrary:
             report["commandExecutions"], _ = analyze_wpilog.command_executions(records)
             report["traction"] = raw["traction"]
             report["batteryModel"] = raw["batteryModel"]
+        # A decoded run is millions of objects without cycles: kept out of the collector's scans
+        # (refcounting still frees it on eviction), which otherwise cost several seconds per request.
+        gc.freeze()
         with self.lock:
             self.cache[ident] = records, types, report, raw
             return self.cache[ident]
@@ -483,7 +490,19 @@ def handler_for(library):
     return Handler
 
 
+def scan_paths():
+    for line in sys.stdin:
+        try:
+            summary = scan_run(Path(line.rstrip("\n")))
+        except (OSError, struct.error):
+            summary = {"endSec": None, "startSec": None}
+        print(json.dumps(summary), flush=True)
+
+
 def main():
+    if sys.argv[1:] == ["--scan"]:
+        scan_paths()
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8008)
     parser.add_argument("--logs", type=Path, default=ROOT / "robot-logs")
@@ -491,6 +510,8 @@ def main():
     # Decoding and the run scan hold the GIL for long stretches; at the default 5 ms every stat()
     # in a request waits that long to resume, so the run list took 16 s while a big run decoded.
     sys.setswitchinterval(0.0001)
+    # Decoding allocates millions of objects; collecting every 700 rescans them over and over.
+    gc.set_threshold(100_000, 50, 1000)
     with tempfile.TemporaryDirectory(prefix="biobuzz-viewer-") as uploads:
         library = LogLibrary(args.logs, uploads)
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(library))
