@@ -69,27 +69,18 @@ class IntakeSubsystemTest {
     }
 
     @Test
-    fun spinAtHoldsAVelocityUntilInterrupted() {
-        val spin = intake.spinAt { 800.0 }
-        Scheduler.schedule(spin)
+    fun manualRunsAtThePowerAskedUntilInterrupted() {
+        var power = 1.0
+        val manual = intake.manual { power }
+        Scheduler.schedule(manual)
         tick()
-        assertEquals(800.0, motor.targetVelocity, 0.0)
-        assertEquals(DcMotor.RunMode.RUN_USING_ENCODER, motor.mode)
-        motor.velocity = 750.0
-        intake.periodic()
-        assertEquals(750.0, intake.velocityTps, 0.0)
+        assertEquals(1.0, motor.power, 0.0)
+        power = -1.0
+        tick()
+        assertEquals(-1.0, motor.power, 0.0)
 
-        Scheduler.cancel(spin)
+        Scheduler.cancel(manual)
         intake.writeHardware()
-        assertEquals(DcMotor.RunMode.RUN_WITHOUT_ENCODER, motor.mode)
         assertEquals(0.0, motor.power, 0.0)
-
-        Scheduler.schedule(intake.spinAt { -300.0 })
-        tick()
-        assertEquals(-300.0, motor.targetVelocity, 0.0)
-        Scheduler.schedule(intake.collect())
-        tick()
-        assertEquals(DcMotor.RunMode.RUN_WITHOUT_ENCODER, motor.mode)
-        assertEquals(IntakeConfig.collectPower, motor.power, 0.0)
     }
 }

@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
-import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.instant
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
@@ -17,10 +16,9 @@ import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 /**
  * Shooter, feeder, intake and blocker by hand; the robot cannot drive. Gamepad1:
  *  - **Triangle**: flywheel on / off at [ShooterConfig.defaultRpm] and [ShooterConfig.defaultHood].
- *  - **R1 / L1** (held): intake forward / backward.
- *  - **R2 / L2** (held): feeder forward / backward.
+ *  - **R1 / L1** (held): intake forward / backward at full power.
+ *  - **R2 / L2** (held): feeder forward / backward at full power.
  *  - **Cross**: blocker open / closed.
- * Speeds are in [ShootTestConfig].
  */
 @TeleOp(name = "Shoot Test", group = "Diagnostics")
 class ShootTestTeleOp : OpModeBase() {
@@ -44,13 +42,8 @@ class ShootTestTeleOp : OpModeBase() {
         )
         driver.button(Button.CROSS).onTrue(instant { blockerOpen = !blockerOpen })
 
-        intake.defaultCommand = intake.spinAt {
-            direction(driver.held(Button.R1), driver.held(Button.L1)) * ShootTestConfig.intakeRpm * RobotConfig.Intake.TICKS_PER_REV / 60.0
-        }
-        transfer.defaultCommand = transfer.manual(
-            tps = { direction(driver.r2 > 0.5, driver.l2 > 0.5) * ShootTestConfig.feederRpm * RobotConfig.Transfer.TICKS_PER_REV / 60.0 },
-            open = { blockerOpen },
-        )
+        intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
+        transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { blockerOpen })
     }
 
     override fun onLoop() {
@@ -73,11 +66,4 @@ class ShootTestTeleOp : OpModeBase() {
         forward -> 1.0
         else -> -1.0
     }
-}
-
-/** Shoot Test speeds, live-editable in Panels. */
-@Configurable
-object ShootTestConfig {
-    @JvmField var intakeRpm = 1000.0
-    @JvmField var feederRpm = 1500.0
 }

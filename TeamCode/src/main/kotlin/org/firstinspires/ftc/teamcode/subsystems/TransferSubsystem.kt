@@ -24,7 +24,7 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
  *    and stays open until the command ends; the motor runs while `ready`, once
  *    it has had [TransferConfig.blockerTravelMs] to swing clear.
  *  - [reverse]: blocker closed, motor backwards.
- *  - [manual]: a test op-mode's motor velocity and blocker, set separately.
+ *  - [manual]: a test op-mode's motor power and blocker, set separately.
  * Every command closes the blocker and stops the motor when it ends.
  *
  * Collecting while staging is `parallel(intake.collect(), transfer.stage())`.
@@ -37,15 +37,9 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
     var motorPower: Double = 0.0
         private set
 
-    /** Motor velocity target in encoder ticks/s, held by the hub; 0 means the motor runs at [motorPower]. */
-    var targetTps: Double = 0.0
-        private set
-
     /** Measured motor velocity, encoder ticks/s. */
     var velocityTps: Double = 0.0
         private set
-
-    private var writtenTps = 0.0
 
     /** Blocker target; the servo gets it at the next `writeHardware()`. */
     var blockerOpen: Boolean = false
@@ -80,12 +74,7 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
     }
 
     override fun writeHardware() {
-        if (targetTps != writtenTps) {
-            // setVelocity switches the motor to RUN_USING_ENCODER; power needs it switched back.
-            if (targetTps != 0.0) motor?.velocity = targetTps else motor?.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
-            writtenTps = targetTps
-        }
-        if (targetTps == 0.0) motor?.power = motorPower
+        motor?.power = motorPower
         blocker?.position = if (blockerOpen) TransferConfig.blockerOpenPosition else TransferConfig.blockerClosedPosition
         if (blockerOpen && blockerOpenedAtNs == null) {
             blockerOpenedAtNs = clock.nanos()
@@ -122,14 +111,13 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
     }
 
     /**
-     * Runs the motor at [tps] encoder ticks/s (negative is backwards, 0 off)
-     * with the blocker open while [open], until interrupted. For testing: it
-     * will feed into a closed blocker if asked.
+     * Runs the motor at [power] (negative is backwards, 0 off) with the
+     * blocker open while [open], until interrupted. For testing: it will feed
+     * into a closed blocker if asked.
      */
-    fun manual(tps: () -> Double, open: () -> Boolean): Command = transferCommand("Transfer manual") {
+    fun manual(power: () -> Double, open: () -> Boolean): Command = transferCommand("Transfer manual") {
         if (open()) openBlocker() else blockerOpen = false
-        motorPower = 0.0
-        targetTps = tps()
+        motorPower = power()
     }
 
     private fun transferCommand(name: String, apply: () -> Unit): Command =
@@ -143,7 +131,6 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
 
     private fun makeSafe() {
         motorPower = 0.0
-        targetTps = 0.0
         blockerOpen = false
         blockerOpenedAtNs = null
     }
@@ -152,7 +139,6 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
 
     override fun stop() {
         makeSafe()
-        motor?.mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
         motor?.power = 0.0
     }
 }

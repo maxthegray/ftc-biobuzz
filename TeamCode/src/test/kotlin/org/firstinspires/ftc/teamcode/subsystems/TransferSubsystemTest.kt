@@ -181,16 +181,6 @@ class TransferSubsystemTest {
     }
 
     @Test
-    fun stopEndsAVelocityFeed() {
-        Scheduler.schedule(transfer.manual(tps = { 1500.0 }, open = { true }))
-        tick()
-        assertEquals(DcMotor.RunMode.RUN_USING_ENCODER, motor.mode)
-        transfer.stop()
-        assertEquals(DcMotor.RunMode.RUN_WITHOUT_ENCODER, motor.mode)
-        assertEquals(0.0, motor.power, 0.0)
-    }
-
-    @Test
     fun faultsAndStopMakeTheTransferSafe() {
         Scheduler.schedule(transfer.feed())
         tick(0.0)
@@ -208,17 +198,17 @@ class TransferSubsystemTest {
     }
 
     @Test
-    fun manualRunsTheMotorAtAVelocityWithTheBlockerAsAsked() {
+    fun manualRunsTheMotorAtThePowerWithTheBlockerAsAsked() {
         var open = false
-        val manual = transfer.manual(tps = { -500.0 }, open = { open })
+        val manual = transfer.manual(power = { -1.0 }, open = { open })
         Scheduler.schedule(manual)
         tick()
-        assertEquals(-500.0, motor.targetVelocity, 0.0)
+        assertEquals(-1.0, motor.power, 0.0)
         assertEquals(TransferConfig.blockerClosedPosition, blocker.position, 0.0)
         open = true
         tick()
         assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
-        assertEquals(-500.0, motor.targetVelocity, 0.0)
+        assertEquals(-1.0, motor.power, 0.0)
 
         Scheduler.cancel(manual)
         transfer.writeHardware()

@@ -197,8 +197,7 @@ Square stops. Copy the values into `TurretConfig`.
 
 The robot can't drive. Gamepad1: Triangle flywheel on/off (`ShooterConfig`
 default RPM and hood), R1/L1 held intake forward/backward, R2/L2 held feeder
-forward/backward, Cross blocker open/closed. Speeds are in Panels
-(`ShootTestConfig`).
+forward/backward (both full power), Cross blocker open/closed.
 
 ## Logs
 

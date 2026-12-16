@@ -466,7 +466,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       Overview: ['battery', 'loop/totalNanos'],
       Drive: ['velocity::0', 'velocity::1', 'velocity::2'],
       Timing: ['loop/totalNanos', 'loop/windowMaxTotalNanos', 'loop/windowMax/recordNanos'],
-      Shooter: ['Shooter/rpm', 'Shooter/targetRpm', 'Transfer/velocityTps', 'Transfer/targetTps'],
+      Shooter: ['Shooter/rpm', 'Shooter/targetRpm', 'Transfer/velocityTps'],
       Turret: ['Turret/angleDeg', 'Turret/targetDeg', 'Turret/goalAngleDeg', 'Turret/aimErrorDeg', 'Turret/goalTxDeg'],
       Vision: ['Limelight/frameAgeMs', 'Limelight/frameIntervalMs'],
     }[preset];

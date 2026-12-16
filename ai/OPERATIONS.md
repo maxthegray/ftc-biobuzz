@@ -284,9 +284,8 @@ The Diagnostics OpMode **Shoot Test** registers no drive: the robot cannot
 move. Gamepad1 only:
 
 - **Triangle**: flywheel on/off at `ShooterConfig.defaultRpm` and `defaultHood`.
-- **R1 / L1** (held): intake forward / backward at `ShootTestConfig.intakeRpm`.
-- **R2 / L2** (held): feeder forward / backward at `ShootTestConfig.feederRpm`
-  (velocity control; the feeder motor's encoder cable must be plugged in).
+- **R1 / L1** (held): intake forward / backward at full power.
+- **R2 / L2** (held): feeder forward / backward at full power.
 - **Cross**: blocker open / closed.
 
 Telemetry shows flywheel target and actual RPM, feeder and intake RPM, and

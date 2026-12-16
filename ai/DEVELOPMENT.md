@@ -283,7 +283,7 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
     after `blockerTravelMs`;
   - `reverse()` runs the motor backwards with the blocker closed;
   - `manual(tps, open)` is for testing: any velocity, blocker as asked.
-- The intake runs on a power (`collect`, `eject`) or a velocity (`spinAt`).
+- The intake runs on a power (`collect`, `eject`, `manual`).
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
 - Match RED / Match BLUE and Shoot Test register them; `init` fails on a missing device.
 
