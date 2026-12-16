@@ -32,11 +32,14 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * turret tracks either alliance's goal so the camera gives the distance.
  * Gamepad1:
  *  - **Triangle**: flywheel on / off at the test RPM and hood.
- *  - **Dpad up / down**: RPM +/- 100. **R1 / L1**: +/- 10.
+ *  - **Dpad up / down**: RPM +/- 50.
  *  - **Dpad right / left**: hood +/- 0.01.
  *  - **Cross**: burst. Opens the blocker once the flywheel is at speed and
  *    runs the feeder and intake at full power for [ShotTuningConfig.feedMs].
  *    **Circle**: abort it.
+ *  - **R1 / L1** (held): intake forward / backward at full power.
+ *  - **R2 / L2** (held): feeder forward / backward at full power; forward
+ *    opens the blocker. A burst overrides these while it runs.
  *  - **Left stick X**: turn the turret while no goal is in view.
  *
  * After a burst the screen shows its report until the next one: the camera's
@@ -93,16 +96,23 @@ class ShotTuningTeleOp : OpModeBase() {
         driver.button(Button.TRIANGLE).onTrue(
             instant { if (Scheduler.isScheduled(flywheel)) Scheduler.cancel(flywheel) else Scheduler.schedule(flywheel) },
         )
-        driver.button(Button.DPAD_UP).onTrue(instant { testRpm += 100.0 })
-        driver.button(Button.DPAD_DOWN).onTrue(instant { testRpm = (testRpm - 100.0).coerceAtLeast(0.0) })
-        driver.button(Button.R1).onTrue(instant { testRpm += 10.0 })
-        driver.button(Button.L1).onTrue(instant { testRpm = (testRpm - 10.0).coerceAtLeast(0.0) })
+        driver.button(Button.DPAD_UP).onTrue(instant { testRpm += RPM_STEP })
+        driver.button(Button.DPAD_DOWN).onTrue(instant { testRpm = (testRpm - RPM_STEP).coerceAtLeast(0.0) })
         driver.button(Button.DPAD_RIGHT).onTrue(instant { nudgeHood(HOOD_STEP) })
         driver.button(Button.DPAD_LEFT).onTrue(instant { nudgeHood(-HOOD_STEP) })
 
         burstCommand = burst()
         driver.button(Button.CROSS).onTrue(burstCommand)
         driver.button(Button.CIRCLE).onTrue(instant { Scheduler.cancel(burstCommand) })
+
+        intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
+        transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { driver.r2 > 0.5 })
+    }
+
+    private fun direction(forward: Boolean, backward: Boolean): Double = when {
+        forward == backward -> 0.0
+        forward -> 1.0
+        else -> -1.0
     }
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
@@ -248,6 +258,7 @@ class ShotTuningTeleOp : OpModeBase() {
 
     private companion object {
         const val HOOD_STEP = 0.01
+        const val RPM_STEP = 50.0
         const val BEFORE_MS = 500.0
 
         fun median(values: List<Double>): Double =

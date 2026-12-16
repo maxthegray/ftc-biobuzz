@@ -296,8 +296,10 @@ the blocker.
 The Diagnostics OpMode **Shot Tuning** registers no drive. The turret tracks
 either alliance's goal (left stick X turns it while none is in view), so the
 Limelight gives the distance. Gamepad1: **Triangle** flywheel on/off at the
-test RPM and hood; **dpad up/down** RPM ±100, **R1/L1** ±10; **dpad
-right/left** hood ±0.01; **Cross** burst, **Circle** aborts it.
+test RPM and hood; **dpad up/down** RPM ±50; **dpad right/left** hood
+±0.01; **Cross** burst, **Circle** aborts it; **R1/L1** (held) intake
+forward/backward and **R2/L2** (held) feeder forward/backward, full power,
+feeder forward opening the blocker (a burst overrides them while it runs).
 
 A burst spins the flywheel up; once `atSpeed` it opens the blocker and runs
 the feeder and intake at full power for `feedMs`, then keeps watching for
