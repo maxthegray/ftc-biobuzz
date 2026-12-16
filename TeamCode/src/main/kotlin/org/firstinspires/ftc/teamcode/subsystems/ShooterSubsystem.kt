@@ -178,8 +178,11 @@ object ShooterConfig {
     /** Power per RPM of error. */
     @JvmField var kP = 1.0
 
-    /** Half-width of the band around the target that counts as up to speed. */
-    @JvmField var atSpeedRpm = 100.0
+    /**
+     * Half-width of the band around the target that counts as up to speed. The
+     * RPM reads in ~43 rpm steps, so below ~22 some targets can never be in it.
+     */
+    @JvmField var atSpeedRpm = 25.0
 
     /** How long the RPM must stay inside the band before [ShooterSubsystem.atSpeed]. */
     @JvmField var atSpeedMs = 100.0
