@@ -409,10 +409,10 @@ implements the fault policy in lifecycle rule 5.
   the middle from any angle. Tag **rotations** are never used: the
   Limelight's angle order is unverified. In teleop the operator aims roughly
   with the right stick until the camera sees the goal, which then takes over
-  (R3 + stick overrides). Only Super Drive touches x/y: the HIVE tags correct
+  (R3 + stick overrides). Only Red Teleop touches x/y: the HIVE tags correct
   it (`TagFix`), and it remembers where the camera saw the goal
   (`OdometryGoalSubsystem`) to aim there when the goal is out of view. Never
-  shoot without a goal, except Super Drive with the Limelight disconnected.
+  shoot without a goal, except Red Teleop with the Limelight disconnected.
   The full HIVE estimator is at git tag `vision-full`.
 - **The turret is positional servos checked by an encoder.** It commands an
   angle; the servos land on it and hold it, so a stopped turret is at its
@@ -462,7 +462,7 @@ overrides `initialAlliance` only. Start delay on dpad in init, as in the example
 
 ## Naming op-modes
 
-Currently enabled: Super Drive only; every other op-mode is `@Disabled` while Super Drive becomes the match teleop (2026-12-16).
+Currently enabled: Red Teleop only (`opmodes/RedTeleOp.kt`, the match teleop, formerly Super Drive); every other op-mode is `@Disabled` while it is finalized (2026-12-16).
 AutoTune is a web page, not a Driver Station op-mode. `opmodes/skeletons/` holds `@Disabled` op-modes; keep them disabled unless the
 user asks.
 

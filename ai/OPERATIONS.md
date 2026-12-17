@@ -321,13 +321,13 @@ fit against it, not `target`.
 A burst without a `MADE <n>` event is unknown, not a miss (a bounce-out, a short load, a forgotten press): fit only the `MADE` bursts. Fit RPM and hood against distance and put
 the functions in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`).
 
-### Super Drive (testing the fit)
+### Red Teleop
 
-The Diagnostics OpMode **Super Drive** drives field-centric on gamepad1 with
+The match teleop **Red Teleop** (`opmodes/RedTeleOp.kt`) drives field-centric on gamepad1 with
 **Triangle** heading reset and **Circle** field-centric toggle, but no precision
 mode (`precisionOnR2 = false`), and
 shoots with the fitted `shotRpm`/`shotHood` for the camera's goal distance;
-the turret tracks either alliance's goal, and while it sees none sweeps back
+the turret tracks our alliance's goal, and while it sees none sweeps back
 and forth over ±180° (inside its reach) at `TurretConfig.scanDegPerS` across
 the field (the robot's turn is taken out; the
 sweep is fed to `track` as a manual stick, so a sighting takes over at once).
@@ -375,7 +375,7 @@ validation (including the hardware recording checklist).
 Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
 
 **Install and reload**
-- [ ] Full APK install succeeds; Driver Station shows only Super Drive (no Pedro Tuning op-mode).
+- [ ] Full APK install succeeds; Driver Station shows only Red Teleop (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live, stays

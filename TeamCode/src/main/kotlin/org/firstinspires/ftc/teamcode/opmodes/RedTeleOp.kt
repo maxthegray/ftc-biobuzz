@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.opmodes.diagnostics
+package org.firstinspires.ftc.teamcode.opmodes
 
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.Scheduler
@@ -13,12 +13,10 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sign
 import org.firstinspires.ftc.teamcode.RobotConfig
-import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
 import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
-import org.firstinspires.ftc.teamcode.opmodes.TeleOpBase
-import org.firstinspires.ftc.teamcode.opmodes.feedWhile
+import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.AimMode
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
@@ -36,11 +34,11 @@ import org.firstinspires.ftc.teamcode.vision.Cell
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
- * One person drives and tests the fitted `shotRpm` / `shotHood`. Field-centric
- * driving with [TeleOpBase]'s sticks, **Triangle** heading reset and **Circle**
- * field-centric toggle, but no precision mode; the turret tracks either
- * alliance's goal, and while it sees none sweeps back and forth over ±180° at
- * [TurretConfig.scanDegPerS] to find one. Gamepad1:
+ * The match teleop for RED, one driver. Field-centric driving with
+ * [TeleOpBase]'s sticks, **Triangle** heading reset and **Circle**
+ * field-centric toggle, but no precision mode; the turret tracks our
+ * alliance's goal, and with nothing seen or remembered sweeps back and forth
+ * over ±180° at [TurretConfig.scanDegPerS] to find one. Gamepad1:
  *  - **R1 / L1** (held): intake forward / backward at full power.
  *  - **R2 / L2** (held): feeder forward / backward at full power, blocker closed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
@@ -62,8 +60,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * the turret is on the remembered goal, and only with a known pose. Once the
  * pose is known, Cross does nothing outside [RobotConfig.Match.SHOOT_ZONES].
  */
-@TeleOp(name = "Super Drive", group = "Diagnostics")
-class SuperDriveTeleOp : TeleOpBase() {
+@TeleOp(name = "Red Teleop", group = "Match")
+class RedTeleOp : TeleOpBase() {
 
     override val precisionOnR2: Boolean get() = false
 
@@ -98,12 +96,10 @@ class SuperDriveTeleOp : TeleOpBase() {
         intake = robot.register(IntakeSubsystem())
         tagFix = robot.register(TagFixSubsystem(limelight, turret, drive, localizer, robot.clock) { headingKnown })
         odometryGoal = robot.register(OdometryGoalSubsystem(turret, drive, tagFix) { lockedCell })
-        val goalLocks = Alliance.entries.map { GoalLock(it, robot.clock) }
+        val goalLock = GoalLock(alliance, robot.clock)
 
         turret.defaultCommand = trackGoal(turret, limelight, { tags, yaw ->
-            val (goal, cell) = goalLocks.map { it.goal(tags, yaw) to it.locked }.firstOrNull { it.second != null } ?: (null to null)
-            lockedCell = cell
-            goal
+            goalLock.goal(tags, yaw).also { lockedCell = goalLock.locked }
         }, manual = ::scan, odometryGoal = ::odometryAim)
         intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
         transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
@@ -124,7 +120,7 @@ class SuperDriveTeleOp : TeleOpBase() {
      * The stick that sweeps the turret across the field at
      * [TurretConfig.scanDegPerS], reversing near ±180° or the end of its reach.
      * It holds the goal's last direction for [SCAN_DELAY_MS] after losing it,
-     * and while a swing hasn't landed.
+     * while a swing hasn't landed, and while odometry remembers the goal.
      */
     private fun scan(): Double {
         if (turret.goalTxDeg.isFinite()) goalSeenNs = robot.clock.nanos()
@@ -167,7 +163,7 @@ class SuperDriveTeleOp : TeleOpBase() {
         ?: (msSince(startNs) >= ShotTuningConfig.spinUpTimeoutMs)
 
     private fun burst(): Command = logged(
-        "Super Drive burst",
+        "Burst",
         sequential(
             instant {
                 burst++

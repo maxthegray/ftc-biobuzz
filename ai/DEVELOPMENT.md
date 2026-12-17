@@ -454,7 +454,7 @@ decides where to aim:
   HIVE by hand. Auto knows its pose, so it can face our HIVE's pivot
   (`GoalAim.pivotBearingRad`); both CELLs are near it, so whichever is raised
   comes into view. Never shoot without a goal.
-- **Tag fix (Super Drive):** `TagFix` turns each HIVE tag's Full 3D centre
+- **Tag fix (Red Teleop):** `TagFix` turns each HIVE tag's Full 3D centre
   into a robot x/y through the turret angle and odometry heading. A tag's
   field x is fixed (the HIVE pivots about an axis along x); its y and height
   depend on whether its CELL is raised, told by the measured height (48.9 /

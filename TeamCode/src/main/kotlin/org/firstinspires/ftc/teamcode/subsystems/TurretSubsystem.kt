@@ -686,7 +686,7 @@ object TurretConfig {
     /** Operator stick curve: 1 linear, 2 squared (fine control near centre), 3 cubic. */
     @JvmField var manualExponent = 2.0
 
-    /** Super Drive's search sweep while no goal is in view, degrees/second. */
+    /** Red Teleop's search sweep while no goal is in view, degrees/second. */
     @JvmField var scanDegPerS = 60.0
 
     /** Operator stick below this leaves the turret to the camera. */

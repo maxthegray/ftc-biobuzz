@@ -209,13 +209,16 @@ R2/L2 (held) feeder forward/backward (blocker stays closed). After a burst the s
 shows the distance and aim error. Settings are in
 Panels (`ShotTuningConfig`).
 
-### Super Drive
+### Red Teleop
 
-Drive (field-centric) and test the fitted shot; with no goal in view the turret
-sweeps slowly back and forth to find one. Gamepad1: sticks drive,
-Triangle heading reset, Circle field-centric toggle, R1/L1 intake, R2/L2 feeder
-(blocker closed), Cross burst at the fitted RPM and hood for the goal distance,
-then dpad right made, dpad up too high, dpad down too low.
+The match teleop for RED, one driver, field-centric. The turret tracks our
+goal; with it out of view it aims where odometry remembers it, and sweeps only
+with nothing remembered. The HIVE tags correct the odometry's x/y. Gamepad1:
+sticks drive, Triangle heading reset (square up facing the blue wall first),
+Circle field-centric toggle, R1/L1 intake, R2/L2 feeder (blocker closed),
+Cross burst at the fitted RPM and hood for the goal distance (only in the
+36 in strips along the audience and far walls once the pose is known), then
+dpad right made, dpad up too high, dpad down too low.
 
 ## Logs
 
