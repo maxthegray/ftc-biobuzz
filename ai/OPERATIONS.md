@@ -317,7 +317,7 @@ flywheel encoder reads in ~43 rpm steps (20 ticks/s at 28 ticks/rev) and four
 balls make one shallow dip, so the RPM at feed start (`rpm`) is the shot's RPM;
 fit against it, not `target`.
 
-A burst without a `MADE <n>` event missed or was partial. Fit RPM and hood against distance and put
+A burst without a `MADE <n>` event is unknown, not a miss (a bounce-out, a short load, a forgotten press): fit only the `MADE` bursts. Fit RPM and hood against distance and put
 the functions in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`).
 
 ## Logging
