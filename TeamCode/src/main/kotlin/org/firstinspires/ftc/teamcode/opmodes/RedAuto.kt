@@ -36,8 +36,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * The match auto for RED: shoot the preload, sweep the GARDEN, shoot, drive
  * into the far FLOWER, shoot, park in the LOADING ZONE. Pickup paths run the
  * intake and stage the balls; each place holds four, so a pickup is done when
- * its path is. Each shot drives to its shooting position, settles and fires
- * a [Burst], the same command as teleop's Cross: it feeds once
+ * its path is. Each shot settles where its pickup (or the start) ends and
+ * fires a [Burst], the same command as teleop's Cross: it feeds once
  * `readyToFire` (camera on a centred goal, at speed), or ends unfed after
  * `spinUpTimeoutMs` when the raised CELL can't be seen from there.
  *
@@ -74,11 +74,6 @@ class RedAuto : OpModeBase() {
     // Not 129: the FLOWER stopped the old test chassis at y ≈ 128.8, short of where Pedro ends the path.
     private val intoFarFlower get() = poses.of(48.0, 128.0, 90.0)
     private val parkInLoadingZone get() = alliance.mirror(RobotConfig.Match.PARK_RED)
-
-    // Shooting positions. Placeholders: where each pickup ends.
-    private val shootPreload get() = start
-    private val shootGarden get() = gardenSweep
-    private val shootFlower get() = intoFarFlower
 
     override fun configure() {
         val follower = Constants.create(hardwareMap) { robot.hubPower.batteryVolts }
@@ -118,38 +113,31 @@ class RedAuto : OpModeBase() {
         hypot(pivot.x() - drive.pose.x(), pivot.y() - drive.pose.y())
     }
 
-    private fun gardenSweepPath(): Path = line(shootPreload, gardenSweep).linear(shootPreload, gardenSweep)
+    private fun gardenSweepPath(): Path = line(start, gardenSweep).linear(start, gardenSweep)
 
     private fun crossToFarSidePath(): Path = curve(
-        shootGarden,
+        gardenSweep,
         poses.of(26.0, 40.0, 0.0),
         poses.of(24.0, 108.0, 0.0),
         crossToFarSide,
-    ).linear(shootGarden, crossToFarSide)
+    ).linear(gardenSweep, crossToFarSide)
 
     private fun intoFarFlowerPath(): Path = line(crossToFarSide, intoFarFlower).linear(crossToFarSide, intoFarFlower)
 
     private fun parkInLoadingZonePath(): Path = curve(
-        shootFlower,
+        intoFarFlower,
         poses.of(30.0, 126.0, 0.0),
         parkInLoadingZone,
-    ).linear(shootFlower, parkInLoadingZone)
+    ).linear(intoFarFlower, parkInLoadingZone)
 
     /** Follows [path] with the intake collecting and the transfer staging, ending with the path. */
     private fun collecting(path: Path, name: String): Command =
         deadline(drive.followCommand(path, name = name), parallel(intake.collect(), transfer.stage()))
 
-    /** Drives from [from] to the shooting position [at] (or just settles there), then fires a burst. */
-    private fun shootAt(from: Pose, at: Pose, name: String): Command = logged(
+    /** Settles at [at], where a pickup (or the start) ended, and fires a burst. */
+    private fun shootAt(at: Pose, name: String): Command = logged(
         "Shoot $name",
-        sequential(
-            if (hypot(at.x() - from.x(), at.y() - from.y()) < 1.0) {
-                drive.holdCommand(at, name = "Settle to shoot $name")
-            } else {
-                drive.followCommand(line(from, at).linear(from, at), holdEnd = true, name = "To shoot $name")
-            },
-            burst.command(),
-        ),
+        sequential(drive.holdCommand(at, name = "Settle to shoot $name"), burst.command()),
     )
 
     private fun buildRoutine(): Command = logged(
@@ -157,12 +145,12 @@ class RedAuto : OpModeBase() {
         race(
             sequential(
                 logged("Start delay", waitMs(startDelaySec * 1000.0)),
-                shootAt(start, shootPreload, "preload"),
+                shootAt(start, "preload"),
                 collecting(gardenSweepPath(), "Sweep GARDEN"),
-                shootAt(gardenSweep, shootGarden, "GARDEN"),
+                shootAt(gardenSweep, "GARDEN"),
                 drive.followCommand(crossToFarSidePath(), name = "Cross to far side"),
                 collecting(intoFarFlowerPath(), "Into far FLOWER"),
-                shootAt(intoFarFlower, shootFlower, "FLOWER"),
+                shootAt(intoFarFlower, "FLOWER"),
                 drive.followCommand(parkInLoadingZonePath(), name = "Park in LOADING ZONE"),
                 drive.holdCommand(parkInLoadingZone, name = "Settle in LOADING ZONE"),
                 instant { robot.recordEvent("AUTO: complete") },

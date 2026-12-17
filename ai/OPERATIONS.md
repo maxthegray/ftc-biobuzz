@@ -85,7 +85,7 @@ a field: place the robot at its start pose (48, 9, facing the audience-left
 wall, 180°) with four preloads before INIT, and keep a hand on stop. It
 shoots the preload, sweeps the GARDEN (intake on), shoots, crosses into the
 far FLOWER (intake on), shoots, then parks in the LOADING ZONE. Each shot
-drives to its shooting position and fires a `Burst`, the same command as
+settles where its pickup (or the start) ends and fires a `Burst`, the same command as
 teleop's Cross, so the log shows the same `BURST <n> …` events. It fires
 only on the camera's goal; with the raised CELL out of sight it ends unfed
 after `spinUpTimeoutMs` (`BURST <n> not fed`) and the balls are kept.
