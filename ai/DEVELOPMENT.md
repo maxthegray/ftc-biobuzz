@@ -367,9 +367,11 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   stayed within `atSpeedRpm` of the target for `atSpeedMs`: wait for it before
   feeding. `kV`, `kS`, `kP` are not tuned yet (use Panels).
 - `shotRpm(distanceIn)` and `shotHood(distanceIn)` are plain functions fitted
-  to measured shots. The input is `GoalSighting.distanceIn`. They are
-  placeholders returning `defaultRpm` / `defaultHood` until then. Clamp the
-  distance to the fitted range inside them.
+  to measured shots (Shot Tuning, `MADE` bursts only). The input is
+  `GoalSighting.distanceIn`. RPM is a quadratic over 26–70 in (distance
+  clamped); the hood is 0 from 35 in out and ramps up closer in (0.23 at 26 in),
+  clamped to its travel by the subsystem. Refit when far (64–70 in) or close
+  (< 35 in) shots are added.
 - `forDistance { distanceIn }` is `spin` at those two for the goal distance
   (logged as "Shooter for distance"); a NaN distance keeps the last shot. `readyToFire(shooter, turret)`
   is `atSpeed && turret.onTarget && turret.goalCentred`: the gate for feeding a
