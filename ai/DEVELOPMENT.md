@@ -346,8 +346,8 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   where the goal is then.
 - **Lead** (`leadDeg`): the turret trails a moving goal by about `leadMs`, so
   the servos are sent that far ahead: the goal's angular speed × `leadMs`, at
-  most `maxLeadDeg` each way (60° at 190 ms: faster than 316°/s still trails).
-  The 2026-12-16 logs showed it trailing about 190 ms.
+  most `maxLeadDeg` each way (60° at 210 ms: faster than 286°/s still trails).
+  Tuned 2026-12-16: 210 ms keeps it on a goal up to about 200°/s of turn.
   The speed comes from `drive.liveVelocity`: minus the robot's turn, plus, in
   `CAMERA` with a `goalDistanceIn`, the turret axis's speed across the line to
   the goal over that distance. `HOLD` leads the turn only; `MANUAL` and `aim`

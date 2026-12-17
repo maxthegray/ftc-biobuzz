@@ -662,10 +662,10 @@ object TurretConfig {
     /** Send the servos ahead of a moving goal ([leadMs]); off, the turret trails it. */
     @JvmField var leadEnabled = true
 
-    /** How far behind a moving goal the turret runs, ms: raise it if it still trails in a steady turn, lower it if it runs ahead. Starting value from the 2026-12-16 logs, where it trailed about 190 ms. */
-    @JvmField var leadMs = 190.0
+    /** How far behind a moving goal the turret runs, ms: raise it if it still trails in a steady turn, lower it if it runs ahead. Tuned 2026-12-16: no trail up to 200°/s. */
+    @JvmField var leadMs = 210.0
 
-    /** The lead's limit each way, degrees: 60° at 190 ms is a goal moving 316°/s; it trails one that moves faster. */
+    /** The lead's limit each way, degrees: 60° at 210 ms is a goal moving 286°/s, about the turret's top speed; it trails one that moves faster. */
     @JvmField var maxLeadDeg = 60.0
 
     @JvmField var onTargetDeg = 1.5
