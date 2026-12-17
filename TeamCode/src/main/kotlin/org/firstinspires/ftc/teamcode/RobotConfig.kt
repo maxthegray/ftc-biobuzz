@@ -121,14 +121,14 @@ object RobotConfig {
 
         /**
          * The only places the shoot button works, for both alliances: the
-         * 24 in strips along the audience and far walls. Which one can score
+         * 36 in strips along the audience and far walls. Which one can score
          * depends on which CELL is raised; from the other the camera doesn't
          * see the goal, so it doesn't fire. Checked against the robot's
          * centre, only once the pose is known (a tag fix or auto's handoff).
          */
         val SHOOT_ZONES: List<Box> = listOf(
-            Box(0.0, 0.0, Field.LENGTH_INCHES, 24.0),
-            Box(0.0, Field.LENGTH_INCHES - 24.0, Field.LENGTH_INCHES, Field.LENGTH_INCHES),
+            Box(0.0, 0.0, Field.LENGTH_INCHES, 36.0),
+            Box(0.0, Field.LENGTH_INCHES - 36.0, Field.LENGTH_INCHES, Field.LENGTH_INCHES),
         )
     }
 

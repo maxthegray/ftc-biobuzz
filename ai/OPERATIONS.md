@@ -361,7 +361,7 @@ distance; only with the Limelight disconnected do they use the remembered
 goal's distance and fire once the turret is on it (`source=odometry` in the
 `BURST` event), and only with a known pose. Once the pose is known (tag fix
 or auto handoff), **Cross** works only in `RobotConfig.Match.SHOOT_ZONES`:
-the 24 in strips along the audience and far walls, robot centre inside. Compare `Turret/goalDistanceIn` with `OdometryGoal/distanceIn`
+the 36 in strips along the audience and far walls, robot centre inside. Compare `Turret/goalDistanceIn` with `OdometryGoal/distanceIn`
 in a log to see how far odometry distances wander.
 
 ## Logging
