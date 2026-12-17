@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
+import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.Servo
 import org.firstinspires.ftc.teamcode.RobotConfig
@@ -15,6 +16,7 @@ import org.firstinspires.ftc.teamcode.subsystems.TransferConfig
  * Its gear turns counterclockwise to close and clockwise to open. Copy the
  * two saved numbers into [TransferConfig].
  */
+@Disabled
 @TeleOp(name = "Blocker Test", group = "Diagnostics")
 class BlockerTestTeleOp : LinearOpMode() {
     override fun runOpMode() {

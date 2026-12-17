@@ -58,6 +58,11 @@ abstract class TeleOpBase : OpModeBase() {
     protected lateinit var localizer: LocalizerSubsystem
         private set
 
+    /** The heading came from auto or a diagnostic start, or Triangle reset it; not the park guess. */
+    protected val headingKnown: Boolean get() = localizer.poseSource != PoseSource.ASSUMED_PARK || headingReset
+
+    private var headingReset = false
+
     final override fun configure() {
         val follower = Constants.create(hardwareMap) { robot.hubPower.batteryVolts }
         drive = robot.register(MecanumDriveSubsystem(follower))
@@ -99,6 +104,7 @@ abstract class TeleOpBase : OpModeBase() {
                     val jumpRad = heading - drive.pose.heading()
                     localizer.setPose(drive.pose.withHeading(heading))
                     robot.subsystems().filterIsInstance<TurretSubsystem>().forEach { it.headingReset(jumpRad) }
+                    headingReset = true
                 }.requiring(drive),
             ),
         )

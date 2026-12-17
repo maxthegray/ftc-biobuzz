@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.instant
+import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
@@ -20,6 +21,7 @@ import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
  *  - **R2 / L2** (held): feeder forward / backward at full power.
  *  - **Cross**: blocker open / closed.
  */
+@Disabled
 @TeleOp(name = "Shoot Test", group = "Diagnostics")
 class ShootTestTeleOp : OpModeBase() {
 

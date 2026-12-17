@@ -7,6 +7,7 @@ import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitUntil
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
+import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.AnalogInput
 import java.util.Locale
@@ -50,6 +51,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * same goes into the log as a `BURST` event, and every loop of a burst is
  * logged.
  */
+@Disabled
 @TeleOp(name = "Shot Tuning", group = "Diagnostics")
 class ShotTuningTeleOp : OpModeBase() {
 

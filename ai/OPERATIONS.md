@@ -339,6 +339,19 @@ feeder as in Shot Tuning; **Cross** burst (feeds once `readyToFire`, for
 `<n> distance rpm target hood aimError`; the latest mark counts). A fed burst
 logs `BURST <n> …` at feed start with the measured `rpm`.
 
+The HIVE tags correct the odometry's x/y (`TagFixSubsystem`, channels
+`TagFix/*`) while the robot is under 10 in/s, turning under 15°/s and the
+turret is still. On the park guess (no auto handoff) square up and press
+**Triangle** first: Pose shows `press Triangle first` until then. The first
+fix waits for 5 agreeing frames and snaps; later ones pull 10% of the way.
+Only raised CELLs correct (`TagFixConfig.useLowered` off); the lowered fix is
+logged as `loweredResidualIn`. To check it: park on a tape-measured spot
+facing the HIVE and compare Pose's tag fix with the tape; then drive around,
+and `residualIn` should stay within an inch or two. A raised row too far from
+or too close to the pivot (`raisedRowFromPivotIn`, 12.5 in, not measured)
+shows as a y error that flips sign between the two HIVE sides. `heading off
+by °` is the camera's view of the heading + turret error, not corrected.
+
 ## Logging
 
 Logging is automatic; see [ai/LOGGING.md](LOGGING.md) for WPILOG channels,
@@ -350,7 +363,7 @@ validation (including the hardware recording checklist).
 Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
 
 **Install and reload**
-- [ ] Full APK install succeeds; Driver Station shows Drive Only, Vision Test, Turret Test, Servo Zeroer, Shoot Test, Shot Tuning, Super Drive, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED (no Pedro Tuning op-mode).
+- [ ] Full APK install succeeds; Driver Station shows only Super Drive (no Pedro Tuning op-mode).
 - [ ] AutoTune page loads at `http://192.168.43.1:10158` and lists Mecanum
       Tuner, Pinpoint Tuner, Foresight Tuner and Tests (Sloth 0.2.4 runtime).
 - [ ] Panels loads at `:8001`; a `DriveConfig` edit applies live, stays

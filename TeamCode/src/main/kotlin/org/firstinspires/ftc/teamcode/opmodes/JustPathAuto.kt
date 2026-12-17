@@ -9,6 +9,7 @@ import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.pedropathing.paths.Path
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous
+import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
@@ -25,6 +26,7 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
  * Every path turns along its length (`.linear`). The robot settles in the
  * LOADING ZONE with a hold, then the op-mode stops.
  */
+@Disabled
 @Autonomous(name = "Just Path RED", group = "Diagnostics")
 class JustPathAutoRed : OpModeBase() {
 

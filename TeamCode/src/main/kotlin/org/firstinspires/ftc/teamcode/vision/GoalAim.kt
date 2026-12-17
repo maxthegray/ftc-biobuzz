@@ -123,7 +123,7 @@ object GoalAim {
      * Tag centres along the row from its middle, inches, in ID order within a
      * CELL (manual Figure 9-15; the same as `BiobuzzAprilTags` at `vision-full`).
      */
-    private val ROW_OFFSETS_IN = doubleArrayOf(-6.5, -2.75, 2.75, 6.5)
+    internal val ROW_OFFSETS_IN = doubleArrayOf(-6.5, -2.75, 2.75, 6.5)
 
     /** The CELL opening's centre from the tag row: along the sticker away from its label band, and behind its face (SDK cluster). */
     private const val OPENING_ALONG_FACE_IN = 7.1874

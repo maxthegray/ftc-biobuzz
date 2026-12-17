@@ -6,6 +6,7 @@ import com.pedropathing.ivy.commands.Commands.waitMs
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.pedropathing.math.Pose
+import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.AnalogInput
 import kotlin.math.abs
@@ -46,6 +47,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * The screen shows the calibration numbers, or error and lead while tracking.
  * Everything else is in the log under `Turret/` and `Limelight/`.
  */
+@Disabled
 @TeleOp(name = "Turret Test", group = "Diagnostics")
 class TurretTestTeleOp : TeleOpBase() {
 

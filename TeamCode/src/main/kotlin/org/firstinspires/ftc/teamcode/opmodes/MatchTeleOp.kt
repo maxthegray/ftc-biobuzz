@@ -8,6 +8,7 @@ import com.pedropathing.ivy.groups.Groups.loop
 import com.pedropathing.ivy.groups.Groups.parallel
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
+import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
@@ -42,6 +43,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    between balls. R1 or L1 replace it (newest command wins), so press R2
  *    again afterwards.
  */
+@Disabled
 @TeleOp(name = "Match RED", group = "Match")
 open class MatchTeleOp : TeleOpBase() {
 
@@ -112,6 +114,7 @@ open class MatchTeleOp : TeleOpBase() {
     }
 }
 
+@Disabled
 @TeleOp(name = "Match BLUE", group = "Match")
 class MatchTeleOpBlue : MatchTeleOp() {
     override val initialAlliance: Alliance get() = Alliance.BLUE

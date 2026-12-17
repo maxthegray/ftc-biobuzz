@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
+import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.Servo
 import org.firstinspires.ftc.teamcode.RobotConfig
@@ -12,6 +13,7 @@ import org.firstinspires.ftc.teamcode.RobotConfig
  * Nothing else runs: no aiming, no encoder. Disengage the servos first: a
  * meshed turret swings.
  */
+@Disabled
 @TeleOp(name = "Servo Zeroer", group = "Diagnostics")
 class ServoZeroerTeleOp : LinearOpMode() {
     override fun runOpMode() {

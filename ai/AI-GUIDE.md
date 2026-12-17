@@ -409,7 +409,8 @@ implements the fault policy in lifecycle rule 5.
   the middle from any angle. Tag **rotations** are never used: the
   Limelight's angle order is unverified. In teleop the operator aims roughly
   with the right stick until the camera sees the goal, which then takes over
-  (R3 + stick overrides); teleop never uses x/y. Never shoot without a goal.
+  (R3 + stick overrides). Only Super Drive touches x/y: the HIVE tags correct
+  it (`TagFix`), and nothing aims with it yet. Never shoot without a goal.
   The full HIVE estimator is at git tag `vision-full`.
 - **The turret is positional servos checked by an encoder.** It commands an
   angle; the servos land on it and hold it, so a stopped turret is at its
@@ -421,7 +422,7 @@ implements the fault policy in lifecycle rule 5.
   corrections only ever touch the un-led aim. Past the end of its reach
   `track` swings a whole turn back to the same direction. Without a
   working encoder it falls back to the servo model. The old
-  continuous-rotation tracker, quadrature zero, its unwind and the tag pose fix
+  continuous-rotation tracker, quadrature zero and its unwind
   are in git history (861f67f and before); don't bring them back unless
   asked.
 
@@ -459,7 +460,7 @@ overrides `initialAlliance` only. Start delay on dpad in init, as in the example
 
 ## Naming op-modes
 
-Currently enabled: Drive Only, Vision Test, Turret Test, Servo Zeroer, Shoot Test, Shot Tuning, Super Drive, Servo Test, Blocker Test, Loop Time Test, Match RED, Match BLUE, Just Path RED.
+Currently enabled: Super Drive only; every other op-mode is `@Disabled` while Super Drive becomes the match teleop (2026-12-16).
 AutoTune is a web page, not a Driver Station op-mode. `opmodes/skeletons/` holds `@Disabled` op-modes; keep them disabled unless the
 user asks.
 

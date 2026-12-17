@@ -22,6 +22,7 @@ import org.firstinspires.ftc.teamcode.opmodes.feedWhile
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.TagFixSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretConfig
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
@@ -45,6 +46,10 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *
  * Each fed burst logs `BURST <n> distance rpm target hood aimError` at feed
  * start, with `rpm` measured; every loop of a burst is logged.
+ *
+ * The HIVE tags correct the odometry's x/y ([TagFixSubsystem]) whenever the
+ * robot and turret are nearly still. On the park guess (no auto handoff),
+ * square up and press Triangle first.
  */
 @TeleOp(name = "Super Drive", group = "Diagnostics")
 class SuperDriveTeleOp : TeleOpBase() {
@@ -56,6 +61,7 @@ class SuperDriveTeleOp : TeleOpBase() {
     private lateinit var shooter: ShooterSubsystem
     private lateinit var transfer: TransferSubsystem
     private lateinit var intake: IntakeSubsystem
+    private lateinit var tagFix: TagFixSubsystem
     private lateinit var burstCommand: Command
 
     private var burst = 0
@@ -76,6 +82,7 @@ class SuperDriveTeleOp : TeleOpBase() {
         shooter = robot.register(ShooterSubsystem(robot.clock) { robot.hubPower.batteryVolts })
         transfer = robot.register(TransferSubsystem(robot.clock))
         intake = robot.register(IntakeSubsystem())
+        tagFix = robot.register(TagFixSubsystem(limelight, turret, drive, localizer, robot.clock) { headingKnown })
         val goalLocks = Alliance.entries.map { GoalLock(it, robot.clock) }
 
         turret.defaultCommand = trackGoal(turret, limelight, { tags, yaw ->
@@ -169,6 +176,15 @@ class SuperDriveTeleOp : TeleOpBase() {
             put("actual rpm", shooter.rpm, decimals = 0)
             put("ready to fire", readyToFire(shooter, turret))
             put("turret", turret.aimMode.name)
+        }
+        telemetryBag.section("Pose") {
+            val pose = drive.pose
+            put("odometry", String.format(Locale.US, "(%.1f, %.1f) %.1f°", pose.x(), pose.y(), Math.toDegrees(pose.heading())))
+            put("tag fix", if (tagFix.x.isFinite()) String.format(Locale.US, "(%.1f, %.1f) from %d tags", tagFix.x, tagFix.y, tagFix.tags) else "none")
+            put("tag fix status", tagFix.status)
+            put("off by in", tagFix.residualIn, decimals = 1)
+            put("lowered off by in", tagFix.loweredResidualIn, decimals = 1)
+            put("heading off by °", tagFix.headingErrorDeg, decimals = 1)
         }
         telemetryBag.section("Last burst") {
             put("burst", fed ?: if (burst == 0) "none" else "$burst not fed")

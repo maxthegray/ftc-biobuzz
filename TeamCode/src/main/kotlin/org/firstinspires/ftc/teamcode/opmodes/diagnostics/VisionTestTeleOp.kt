@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
 import com.qualcomm.hardware.limelightvision.Limelight3A
+import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import java.util.Locale
 import org.firstinspires.ftc.teamcode.RobotConfig
@@ -15,6 +16,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalAim
  * the goal [GoalAim] picks for each alliance. Use it to confirm that `ty` grows
  * as a tag moves up the image, and whether a lowered CELL's tags are ever seen.
  */
+@Disabled
 @TeleOp(name = "Vision Test", group = "Diagnostics")
 class VisionTestTeleOp : OpModeBase() {
 

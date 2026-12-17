@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import org.firstinspires.ftc.teamcode.opmodes.TeleOpBase
 import org.firstinspires.ftc.teamcode.subsystems.DriveConfig
@@ -8,6 +9,7 @@ import org.firstinspires.ftc.teamcode.subsystems.DriveConfig
  * Drivetrain and odometry only, for checking motor directions, stick signs and
  * the Pinpoint. Starts robot-centric; Circle switches to field-centric.
  */
+@Disabled
 @TeleOp(name = "Drive Only", group = "Diagnostics")
 class DriveOnlyTeleOp : TeleOpBase() {
 

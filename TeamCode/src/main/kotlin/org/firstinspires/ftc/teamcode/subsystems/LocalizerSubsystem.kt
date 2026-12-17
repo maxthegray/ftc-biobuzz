@@ -9,6 +9,7 @@ import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver.DeviceStatus
 import com.qualcomm.robotcore.hardware.HardwareMap
 import kotlin.math.PI
 import kotlin.math.abs
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.Clock
@@ -246,6 +247,16 @@ class LocalizerSubsystem(
     /** Hard-set the field pose (relocalization, e.g. a wall snap). */
     fun setPose(p: Pose) {
         follower.setPose(p)
+    }
+
+    /**
+     * Move the field x/y, keeping the heading: [setPose] would also write back
+     * the heading read this loop and lose any turn since. Read back next loop.
+     */
+    fun setXY(x: Double, y: Double) {
+        val pinpoint = rawPinpoint ?: return follower.setPose(pose.withX(x).withY(y))
+        pinpoint.setPosX(x, DistanceUnit.INCH)
+        pinpoint.setPosY(y, DistanceUnit.INCH)
     }
 
     private companion object {
