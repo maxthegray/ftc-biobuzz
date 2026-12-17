@@ -50,16 +50,14 @@ driver, reset heading (Triangle) and confirm stick forward is +x.
 
 **Pose handoff drill.** Teleop starts where this alliance's auto ended, or
 assumes the park pose (16, 106, 90°) and says so.
-1. Run Just Path RED to the end, then init Match RED within a minute.
+1. Run Red Auto to the end, then init Red Teleop within a minute.
    Health shows `Localizer: ok` (no ASSUMED AT PARK), `poseSource` is AUTO and
    the pose matches where the robot parked. Stick forward drives away from the
    driver.
-2. Stop and init Match RED again: the handoff is used once, so Health
+2. Stop and init Red Teleop again: the handoff is used once, so Health
    shows `POSE ASSUMED AT PARK` and the events show
    `TELEOP POSE: assumed park (no healthy auto pose saved)`.
-3. Run Just Path RED, then init Match BLUE: falls back (`auto was RED`).
-4. In Match BLUE, square the robot up facing away from the blue wall and
-   press Triangle: stick forward drives away from the driver (−x).
+3. (Once a BLUE teleop exists) run Red Auto, then init it: falls back (`auto was RED`).
 
 ## 5. AutoTune (clear carpet, full battery)
 
@@ -80,11 +78,16 @@ chassis in a comment next to pasted values. Foresight and Tests drive through
 `NOMINAL_VOLTS` / battery volts, so the tuning holds on any battery; keep
 `NOMINAL_VOLTS` at 12.0 when tuning and don't change it afterwards.
 
-## 6. First framework path
+## 6. Red Auto
 
-After AutoTune's Tests (Hold, Line, Curve) look right, run **Just Path RED** on
-a clear field: place the robot at its start pose before INIT and keep a hand on
-stop. It drives at full speed to the GARDEN, the far FLOWER and the LOADING ZONE.
+After AutoTune's Tests (Hold, Line, Curve) look right, run **Red Auto** on
+a field: place the robot at its start pose (48, 9, facing the audience-left
+wall, 180°) with four preloads before INIT, and keep a hand on stop. It
+shoots the preload, sweeps the GARDEN (intake on) and shoots, crosses into
+the far FLOWER (intake on) and shoots, then parks in the LOADING ZONE. A shot
+fires only on the camera's goal; with the raised CELL out of sight it is
+skipped after 2.5 s (`SHOT <n> skipped: never ready`) and the balls are kept.
+Each fed shot logs `SHOT <n> distance rpm target aimError`.
 Endpoint drift with low `follow/translationalErrorIn` is localization; high
 error is following or battery.
 
