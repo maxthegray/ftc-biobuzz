@@ -359,9 +359,9 @@ turret aims there (`ODOMETRY` aim mode); it sweeps only with nothing
 remembered. A tag fix snap or Triangle forgets it. Bursts use the camera's
 distance; only with the Limelight disconnected do they use the remembered
 goal's distance and fire once the turret is on it (`source=odometry` in the
-`BURST` event), and only with a known pose. **Cross** does nothing inside
-`RobotConfig.Match.NO_SHOOT_RED` boxes once the pose is known (tag fix or
-auto handoff). Compare `Turret/goalDistanceIn` with `OdometryGoal/distanceIn`
+`BURST` event), and only with a known pose. Once the pose is known (tag fix
+or auto handoff), **Cross** works only in `RobotConfig.Match.SHOOT_ZONES`:
+the 24 in strips along the audience and far walls, robot centre inside. Compare `Turret/goalDistanceIn` with `OdometryGoal/distanceIn`
 in a log to see how far odometry distances wander.
 
 ## Logging

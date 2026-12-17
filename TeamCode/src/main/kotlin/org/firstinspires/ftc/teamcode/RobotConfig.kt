@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode
 
 import com.pedropathing.math.Pose
-import org.firstinspires.ftc.teamcode.core.Alliance
 
 /**
  * Central list of hardware-map names, wiring-level knobs, and season constants.
@@ -121,20 +120,16 @@ object RobotConfig {
         val PARK_RED = Pose(16.0, 106.0, Math.PI / 2)
 
         /**
-         * Where the shoot button does nothing, RED coordinates (Pedro inches;
-         * `noShoot` mirrors them for BLUE). Checked against the robot's
+         * The only places the shoot button works, for both alliances: the
+         * 24 in strips along the audience and far walls. Which one can score
+         * depends on which CELL is raised; from the other the camera doesn't
+         * see the goal, so it doesn't fire. Checked against the robot's
          * centre, only once the pose is known (a tag fix or auto's handoff).
          */
-        val NO_SHOOT_RED: List<Box> = emptyList()
-
-        fun noShoot(alliance: Alliance): List<Box> = NO_SHOOT_RED.map { box ->
-            if (alliance == Alliance.RED) {
-                box
-            } else {
-                val length = Field.LENGTH_INCHES
-                Box(length - box.xMax, length - box.yMax, length - box.xMin, length - box.yMin)
-            }
-        }
+        val SHOOT_ZONES: List<Box> = listOf(
+            Box(0.0, 0.0, Field.LENGTH_INCHES, 24.0),
+            Box(0.0, Field.LENGTH_INCHES - 24.0, Field.LENGTH_INCHES, Field.LENGTH_INCHES),
+        )
     }
 
     /** A field rectangle, Pedro inches. */

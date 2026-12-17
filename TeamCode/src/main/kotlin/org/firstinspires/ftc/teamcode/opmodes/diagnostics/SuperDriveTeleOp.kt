@@ -59,8 +59,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * the goal out of view for [SCAN_DELAY_MS] the turret aims there instead of
  * sweeping (it sweeps only with nothing remembered). Only with the Limelight
  * disconnected does a burst shoot by odometry: its distance, and ready once
- * the turret is on the remembered goal, and only with a known pose. Cross does
- * nothing inside [RobotConfig.Match.noShoot] once the pose is known.
+ * the turret is on the remembered goal, and only with a known pose. Once the
+ * pose is known, Cross does nothing outside [RobotConfig.Match.SHOOT_ZONES].
  */
 @TeleOp(name = "Super Drive", group = "Diagnostics")
 class SuperDriveTeleOp : TeleOpBase() {
@@ -111,7 +111,7 @@ class SuperDriveTeleOp : TeleOpBase() {
         burstCommand = burst()
         driver.button(Button.CROSS).onTrue(
             instant {
-                if (inNoShootZone()) robot.recordEvent("BURST refused: no-shoot zone") else Scheduler.schedule(burstCommand)
+                if (outsideShootZones()) robot.recordEvent("BURST refused: outside the shoot zones") else Scheduler.schedule(burstCommand)
             },
         )
         driver.button(Button.TRIANGLE).onTrue(instant { odometryGoal.forget() })
@@ -148,12 +148,12 @@ class SuperDriveTeleOp : TeleOpBase() {
     /** A tag fix has placed the robot, or auto handed its pose over: the field position can be trusted. */
     private val poseKnown: Boolean get() = tagFix.snapped || localizer.poseSource == PoseSource.AUTO
 
-    private fun inNoShootZone(): Boolean = poseKnown && RobotConfig.Match.noShoot(alliance).any { drive.pose in it }
+    private fun outsideShootZones(): Boolean = poseKnown && RobotConfig.Match.SHOOT_ZONES.none { drive.pose in it }
 
     private fun shotDistance(): Double = if (cameraOff) odometryGoal.distanceIn else turret.goalDistanceIn
 
     private fun ready(): Boolean = when {
-        inNoShootZone() -> false
+        outsideShootZones() -> false
         cameraOff -> poseKnown && shooter.atSpeed && turret.aimMode == AimMode.ODOMETRY && turret.onTarget && odometryGoal.distanceIn.isFinite()
         else -> readyToFire(shooter, turret)
     }
@@ -215,7 +215,7 @@ class SuperDriveTeleOp : TeleOpBase() {
             put("from", if (cameraOff) "odometry (camera off)" else "camera")
             put("camera / odometry in", String.format(Locale.US, "%.1f / %.1f", turret.goalDistanceIn, odometryGoal.distanceIn))
             put("remembered goal", odometryGoal.cell)
-            put("no-shoot zone", if (!poseKnown) "pose not known" else inNoShootZone().toString())
+            put("in a shoot zone", if (!poseKnown) "pose not known" else (!outsideShootZones()).toString())
             put("fitted rpm", if (distance.isFinite()) shotRpm(distance) else Double.NaN, decimals = 0)
             put("fitted hood", if (distance.isFinite()) shotHood(distance) else Double.NaN, decimals = 3)
             put("actual rpm", shooter.rpm, decimals = 0)
