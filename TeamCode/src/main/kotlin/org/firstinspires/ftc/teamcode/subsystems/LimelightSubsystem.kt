@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.subsystems
 
+import com.qualcomm.hardware.limelightvision.LLResultTypes
 import com.qualcomm.hardware.limelightvision.Limelight3A
+import kotlin.math.atan2
 import com.qualcomm.robotcore.hardware.HardwareMap
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
@@ -73,7 +75,7 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
             else -> captureNanos
         }
         tags = result?.fiducialResults?.map {
-            TagSighting(it.fiducialId, it.targetXDegrees, it.targetYDegrees, tagCentre(it.targetPoseCameraSpace?.position))
+            TagSighting(it.fiducialId, it.targetXDegrees, it.targetYDegrees, tagCentre(it.targetPoseCameraSpace?.position), diagonalDeg(it))
         } ?: emptyList()
     }
 
@@ -93,6 +95,7 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
         log.put("tags/xInches", DoubleArray(tags.size) { tags[it].centre?.x ?: Double.NaN })
         log.put("tags/yInches", DoubleArray(tags.size) { tags[it].centre?.y ?: Double.NaN })
         log.put("tags/zInches", DoubleArray(tags.size) { tags[it].centre?.z ?: Double.NaN })
+        log.put("tags/diagonalDeg", DoubleArray(tags.size) { tags[it].diagonalDeg })
     }
 
     override fun stop() {
@@ -110,6 +113,13 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
         fun tagCentre(position: Position?): CameraPoint? {
             val p = position?.toUnit(DistanceUnit.INCH) ?: return null
             return CameraPoint(p.x, p.y, p.z).takeIf { p.x.isFinite() && p.y.isFinite() && p.z > 0.0 }
+        }
+
+        /** Image direction of the tag's corner 0 → corner 2 diagonal, degrees (atan2 of pixel dy, dx; image y down); NaN without corners. */
+        fun diagonalDeg(tag: LLResultTypes.FiducialResult): Double {
+            val corners = tag.targetCorners ?: return Double.NaN
+            if (corners.size < 3 || corners[0].size < 2 || corners[2].size < 2) return Double.NaN
+            return Math.toDegrees(atan2(corners[2][1] - corners[0][1], corners[2][0] - corners[0][0]))
         }
     }
 }

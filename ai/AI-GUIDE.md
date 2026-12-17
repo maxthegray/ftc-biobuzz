@@ -399,7 +399,7 @@ implements the fault policy in lifecycle rule 5.
   Never write Xbox names (A/B/X/Y, Back/Start). Never bind Create or Options,
   alone or in a chord; Options+Cross/Circle are the Driver Station's re-bind chords.
 - **Vision aims at the raised CELL's opening.** Our alliance's tag IDs only;
-  lowered CELLs can be seen too, so `GoalLock` picks the higher CELL in view
+  lowered CELLs can be seen too. A lowered CELL's tags are upside down in the image, so `GoalAim` drops tags whose corner diagonal is more than 90° from `GoalAimConfig.uprightDiagonalDeg` (`dropUpsideDown`, unverified on the field yet); of what is left `GoalLock` picks the higher CELL in view
   every frame (one alone is aimed at, raised or not, but only once the locked
   CELL has been out of view for 250 ms). With two or more of its tags located in 3D (Full 3D), the aim
   point is the centre of the CELL's opening (the SDK cluster's origin, 9 in

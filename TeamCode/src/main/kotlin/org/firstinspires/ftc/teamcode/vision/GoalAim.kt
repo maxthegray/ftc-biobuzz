@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.vision
 
+import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.math.Pose
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -37,9 +39,41 @@ data class CameraPoint(val x: Double, val y: Double, val z: Double) {
 /**
  * One AprilTag in one Limelight result, degrees from the crosshair: tx positive
  * right, ty positive up. [centre] is the tag centre from the Limelight's Full 3D
- * solve, or null when the pipeline doesn't provide one.
+ * solve, or null when the pipeline doesn't provide one. [diagonalDeg] is the
+ * image direction of its corner 0 → 2 diagonal, NaN without corners.
  */
-data class TagSighting(val id: Int, val txDeg: Double, val tyDeg: Double, val centre: CameraPoint? = null)
+data class TagSighting(
+    val id: Int,
+    val txDeg: Double,
+    val tyDeg: Double,
+    val centre: CameraPoint? = null,
+    val diagonalDeg: Double = Double.NaN,
+) {
+    /**
+     * Upside down in the image, as a lowered CELL's tags are: the diagonal
+     * points more than 90° from [GoalAimConfig.uprightDiagonalDeg]. False
+     * without corners.
+     */
+    val upsideDown: Boolean
+        get() = diagonalDeg.isFinite() &&
+            abs(shortestAngleDelta(Math.toRadians(GoalAimConfig.uprightDiagonalDeg), Math.toRadians(diagonalDeg))) > PI / 2
+}
+
+/** Goal picking, live-editable in Panels. */
+@Configurable
+object GoalAimConfig {
+    /**
+     * Where an upright tag's corner 0 → 2 diagonal points in the image,
+     * degrees, image y down: −45 if the corners start bottom-left and run
+     * counter-clockwise (AprilTag's order). Unverified: if
+     * `Limelight/tags/diagonalDeg` reads near 135 or −135 for a raised CELL,
+     * set it to that.
+     */
+    @JvmField var uprightDiagonalDeg = -45.0
+
+    /** Ignore upside-down tags (a lowered CELL) when picking the goal. */
+    @JvmField var dropUpsideDown = true
+}
 
 /**
  * The raised CELL as the camera sees it. [centred]: tx/ty point at the
@@ -113,7 +147,7 @@ object GoalAim {
     /** Every CELL of either alliance with tags in view, in [Cell] order, each as [goal] would see it. */
     fun goals(tags: List<TagSighting>): List<Pair<Cell, GoalSighting>> =
         Cell.entries
-            .map { cell -> cell to tags.filter { it.id in cell.ids } }
+            .map { cell -> cell to tags.filter { it.id in cell.ids && !(GoalAimConfig.dropUpsideDown && it.upsideDown) } }
             .filter { it.second.isNotEmpty() }
             .map { (cell, seen) -> cell to cellFit(seen).sighting }
 

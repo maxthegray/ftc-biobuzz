@@ -70,6 +70,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `Transfer/blockerPosition` | double | the **commanded** servo position; the blocker has no position feedback |
 | `Limelight/tags/id`, `tags/txDegrees`, `tags/tyDegrees` | `double[]` | every AprilTag in the latest fresh result (empty when stale) |
 | `Limelight/tags/xInches`, `tags/yInches`, `tags/zInches` | `double[]` | each tag's centre from the Full 3D solve, camera space (+x right, +y down, +z out); NaN without Full 3D |
+| `Limelight/tags/diagonalDeg` | `double[]` | each tag's corner 0 → 2 diagonal in the image, degrees (image y down); far from `GoalAimConfig.uprightDiagonalDeg` means upside down (a lowered CELL) |
 | `Limelight/frameAgeMs`, `Limelight/frameIntervalMs` | double | age of the latest frame's image (capture + processing latency + time since it arrived; NaN when stale) and the time between the last two new frames |
 | `Turret/config/<name>` | double | the `TurretConfig` calibration in use (forwardPosition, degPerPosition, maxTurretDegPerS, servoLagMs, cameraDeadbandDeg, goalStillDegPerS, leadEnabled, leadMs, maxLeadDeg, encoderReversed) and `encoderFullScaleVolts` (`RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS`), so a log shows what Panels had set |
 | `Turret/targetDeg`, `Turret/angleDeg`, `Turret/servoPosition` | double | commanded angle (CCW from the robot's front, includes `leadDeg`), the real angle the aim uses (`measuredDeg`, or the servo model without a working encoder), and the first servo's commanded position |

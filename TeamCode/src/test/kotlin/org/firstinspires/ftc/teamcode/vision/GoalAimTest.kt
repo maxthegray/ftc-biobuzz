@@ -32,6 +32,16 @@ class GoalAimTest {
     }
 
     @Test
+    fun upsideDownTagsAreNotTheGoal() {
+        val upright = GoalAimConfig.uprightDiagonalDeg
+        val lowered = listOf(TagSighting(30, -5.0, 0.0, diagonalDeg = upright + 175.0), TagSighting(31, 5.0, 0.0, diagonalDeg = upright - 170.0))
+        assertNull(GoalAim.goal(Alliance.RED, lowered))
+        val raised = TagSighting(34, 0.0, 10.0, diagonalDeg = upright + 20.0)
+        assertEquals(listOf(34), GoalAim.goal(Alliance.RED, lowered + raised)!!.tagIds)
+        assertEquals(listOf(30), GoalAim.goal(Alliance.RED, listOf(TagSighting(30, 0.0, 0.0)))!!.tagIds)
+    }
+
+    @Test
     fun hivePivotsSitEitherSideOfTheFieldCentre() {
         assertEquals(58.0, GoalAim.pivot(Alliance.RED).x(), eps)
         assertEquals(83.5, GoalAim.pivot(Alliance.BLUE).x(), eps)
