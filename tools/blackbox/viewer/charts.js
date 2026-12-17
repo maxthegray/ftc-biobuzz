@@ -1,4 +1,4 @@
-import {finite, indexAt, sampleAt, scalarSeries, extremes, plotPoints, plotBounds, plotMargins, OUTER_AXIS_WIDTH, channelTree, discreteSeries, discreteIntervals, buttonNames, shiftSeries, followWindow} from './core.mjs';
+import {finite, indexAt, sampleAt, scalarSeries, extremes, plotPoints, plotBounds, plotMargins, OUTER_AXIS_WIDTH, channelTree, discreteSeries, discreteIntervals, activeCommandSpans, buttonNames, shiftSeries, followWindow} from './core.mjs';
 import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, context, colors, icon, setIcon, iconButton} from './ui.js';
 import {OVERLAY_DASHES, shownOverlays} from './overlays.js';
 
@@ -211,6 +211,12 @@ export function createCharts({seek, saveLayout, onWindow}) {
       wireTimeCanvas(lane.canvas, chart, null);
       lane.canvas.onmousemove = event => {
         const time = timeAt(lane.canvas, chart, event.clientX);
+        const row = lane.rows?.[Math.floor((event.offsetY - LANE_PAD) / ROW_STEP)];
+        if (row) {
+          const span = row.spans.find(span => span.startSec <= time && time < span.endSec);
+          lane.canvas.title = `${fmtTime(time, 3)} · ${row.name}${span ? ` · running ${fmtTime(span.startSec, 1)}–${fmtTime(span.endSec, 1)}` : ' · not running'}`;
+          return;
+        }
         const others = shownStrips(lane).map(strip => ` · ${strip.overlay.letter}: ${discreteLabel(sampleAt(strip.data, time), lane.option)}`).join('');
         lane.canvas.title = `${fmtTime(time, 3)} · ${state.overlays.length ? 'A: ' : ''}${discreteLabel(sampleAt(lane.data, time), lane.option)}${others}`;
       };
@@ -220,6 +226,33 @@ export function createCharts({seek, saveLayout, onWindow}) {
 
   // Overlay strips are drawn under the open run's strip, one per shown overlay.
   const LANE_HEIGHT = 42, STRIP_HEIGHT = 14, STRIP_GAP = 4;
+  // The Commands lane draws a row per command name, its runs as bars, instead of one strip of sets.
+  const ROW_HEIGHT = 14, ROW_STEP = 16, LANE_PAD = 5;
+  const mainHeight = lane => lane.rows ? Math.max(LANE_HEIGHT, LANE_PAD * 2 + lane.rows.length * ROW_STEP - 2) : LANE_HEIGHT;
+  function commandRows(data, end) {
+    const rows = new Map();
+    for (const span of activeCommandSpans(data, end)) {
+      if (!rows.has(span.name)) rows.set(span.name, {name: span.name, spans: []});
+      rows.get(span.name).spans.push(span);
+    }
+    return [...rows.values()];
+  }
+
+  function drawCommandRows(ctx, x, rows, left, right) {
+    const [start, end] = state.window, palette = colors.lanes;
+    rows.forEach((row, i) => {
+      const top = LANE_PAD + i * ROW_STEP;
+      let hash = 0;
+      for (const char of row.name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+      ctx.fillStyle = palette[hash % palette.length];
+      for (const span of row.spans) {
+        if (span.endSec <= start || span.startSec >= end) continue;
+        const a = x(Math.max(start, span.startSec)), b = x(Math.min(end, span.endSec));
+        ctx.fillRect(a, top, Math.max(1, b - a), ROW_HEIGHT);
+      }
+      ctx.fillStyle = colors['lane-ink']; ctx.fillText(row.name, left + 6, top + ROW_HEIGHT / 2);
+    });
+  }
   const shownStrips = lane => (lane.strips || []).filter(strip => strip.overlay.visible);
 
   // A run of state blocks between `top` and `top + height`: the same value gets the same color in
@@ -247,13 +280,15 @@ export function createCharts({seek, saveLayout, onWindow}) {
   function drawDiscrete(chart) {
     for (const lane of chart.discrete) {
       const strips = shownStrips(lane);
-      const canvasHeight = `${LANE_HEIGHT + strips.length * (STRIP_HEIGHT + STRIP_GAP)}px`;
+      const main = mainHeight(lane);
+      const canvasHeight = `${main + strips.length * (STRIP_HEIGHT + STRIP_GAP)}px`;
       if (lane.canvas.style.height !== canvasHeight) lane.canvas.style.height = canvasHeight;
       const {ctx, width, height} = context(lane.canvas);
       const [start, end] = state.window, [left, marginRight] = margins(chart), right = width - marginRight;
       const x = time => left + (time - start) / (end - start) * (right - left);
-      lane.value.textContent = chart.loading ? 'Loading…' : discreteLabel(sampleAt(lane.data, state.time), lane.option);
-      lane.value.title = lane.value.textContent;
+      lane.value.title = chart.loading ? 'Loading…' : discreteLabel(sampleAt(lane.data, state.time), lane.option);
+      lane.value.textContent = lane.rows && !chart.loading
+        ? `${lane.rows.filter(row => row.spans.some(span => span.startSec <= state.time && state.time < span.endSec)).length} running` : lane.value.title;
       lane.overlayValues.replaceChildren(...(chart.loading ? [] : strips.map(strip => {
         const value = node('span', 'chart-overlay-value', discreteLabel(sampleAt(strip.data, state.time), lane.option));
         value.style.setProperty('--run', `var(--overlay-${strip.overlay.slot})`);
@@ -265,19 +300,22 @@ export function createCharts({seek, saveLayout, onWindow}) {
       // Run letters in the left margin, once there is more than one run to tell apart.
       if (strips.length) {
         ctx.textAlign = 'right';
-        ctx.fillStyle = colors['run-a']; ctx.fillText('A', left - 8, LANE_HEIGHT / 2);
+        ctx.fillStyle = colors['run-a']; ctx.fillText('A', left - 8, main / 2);
         strips.forEach((strip, i) => {
           ctx.fillStyle = colors.overlays[strip.overlay.slot];
-          ctx.fillText(strip.overlay.letter, left - 8, LANE_HEIGHT + i * (STRIP_HEIGHT + STRIP_GAP) + STRIP_HEIGHT / 2);
+          ctx.fillText(strip.overlay.letter, left - 8, main + i * (STRIP_HEIGHT + STRIP_GAP) + STRIP_HEIGHT / 2);
         });
       }
-      ctx.fillStyle = colors.lane; ctx.fillRect(left, 5, right - left, LANE_HEIGHT - 10);
-      strips.forEach((strip, i) => { ctx.fillStyle = colors.lane; ctx.fillRect(left, LANE_HEIGHT + i * (STRIP_HEIGHT + STRIP_GAP), right - left, STRIP_HEIGHT); });
+      ctx.fillStyle = colors.lane;
+      if (lane.rows) lane.rows.forEach((_, i) => ctx.fillRect(left, LANE_PAD + i * ROW_STEP, right - left, ROW_HEIGHT));
+      else ctx.fillRect(left, 5, right - left, LANE_HEIGHT - 10);
+      strips.forEach((strip, i) => { ctx.fillStyle = colors.lane; ctx.fillRect(left, main + i * (STRIP_HEIGHT + STRIP_GAP), right - left, STRIP_HEIGHT); });
       ctx.save(); ctx.beginPath(); ctx.rect(left, 0, right - left, height); ctx.clip();
       ctx.textAlign = 'left';
-      drawStrip(ctx, x, lane.intervals, lane.option, 5, LANE_HEIGHT - 10, true);
+      if (lane.rows) drawCommandRows(ctx, x, lane.rows, left, right);
+      else drawStrip(ctx, x, lane.intervals, lane.option, 5, LANE_HEIGHT - 10, true);
       strips.forEach((strip, i) => {
-        const top = LANE_HEIGHT + i * (STRIP_HEIGHT + STRIP_GAP);
+        const top = main + i * (STRIP_HEIGHT + STRIP_GAP);
         drawStrip(ctx, x, strip.intervals, lane.option, top, STRIP_HEIGHT, false);
         ctx.fillStyle = colors.overlays[strip.overlay.slot]; ctx.fillRect(left, top, 2, STRIP_HEIGHT);
       });
@@ -535,6 +573,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
         for (const lane of chart.discrete) {
           lane.data = discreteSeries(state.series.get(lane.option?.source) || [], lane.option?.bit);
           lane.intervals = discreteIntervals(lane.data, state.run.endSec);
+          if (lane.key === '@commands') lane.rows = commandRows(lane.data, state.run.endSec);
           // Each overlay's own samples of the same field, on this run's clock and ending where its run
           // ends. Commands come from whichever command channel that run recorded.
           lane.strips = lane.option ? overlays.map(overlay => {

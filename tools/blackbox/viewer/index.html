@@ -26,7 +26,7 @@
     <div id="notice" class="notice" role="status" hidden></div>
     <section id="welcome" class="welcome"><p>Select a run on the left, or open a WPILOG file.</p></section>
     <div id="workspace" hidden>
-      <section class="transport" aria-label="Playback controls"><button id="play" class="button primary play" aria-label="Play" title="Play (Space)" disabled><svg class="icon" aria-hidden="true"><use href="/icons.svg#play"/></svg></button><span id="time" class="time">0.00 s</span><div class="scrub-wrap"><div id="ticks" class="ticks" aria-hidden="true"></div><input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Playback time"><div id="scrub-markers" class="scrub-markers" aria-hidden="true"></div></div><span id="duration" class="duration">0.00 s</span><select id="speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><button id="problems-toggle" class="button" aria-pressed="false">Check faults</button></section>
+      <section class="transport" aria-label="Playback controls"><button id="play" class="button primary play" aria-label="Play" title="Play (Space)" disabled><svg class="icon" aria-hidden="true"><use href="/icons.svg#play"/></svg></button><span id="time" class="time">0.00 s</span><div class="scrub-wrap"><div id="ticks" class="ticks" aria-hidden="true"></div><input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Playback time"><div id="scrub-markers" class="scrub-markers" aria-hidden="true"></div><div id="scrub-activity" class="scrub-activity" aria-hidden="true"></div></div><span id="duration" class="duration">0.00 s</span><select id="speed" aria-label="Playback speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select><button id="problems-toggle" class="button" aria-pressed="false">Check faults</button></section>
       <section id="overlay-bar" class="overlay-bar" aria-label="Overlay runs" hidden>
         <span class="overlay-this"><span class="overlay-swatch this-run">A</span>This run</span>
         <div id="overlay-chips" class="overlay-chips"></div>
@@ -37,10 +37,11 @@
       <section id="panel-signals" class="view-panel" role="tabpanel" aria-labelledby="tab-signals" hidden><div class="view-columns"><div class="view-column"></div></div></section>
       <section id="panel-events" class="view-panel" role="tabpanel" aria-labelledby="tab-events" hidden><div class="view-columns two"><div class="view-column"></div><div class="view-column"></div></div></section>
       <section id="view-storage" hidden>
-        <section data-panel="field" class="card"><div class="card-heading"><div id="field-activity" class="field-activity"><div id="field-active-commands" aria-label="Active commands on field"></div></div>
+        <section data-panel="field" class="card"><div class="card-heading">
           <details class="menu"><summary class="button">View</summary><div class="menu-panel">
             <label class="check" title="BIOBUZZ field elements: HIVES, FLOWERS, LOADING ZONES, GARDENS and tile names (2026-27 manual, ±1 in.)"><input id="field-elements-toggle" type="checkbox" checked aria-label="Show BIOBUZZ field elements">BIOBUZZ</label>
-            <label class="check"><input id="field-commands-toggle" type="checkbox" checked aria-label="Show active commands on field">Commands</label>
+            <label class="check" title="Show only the last 3 s of the played path, fading behind the robot, and the rest of the run ahead in grey"><input id="field-fade-toggle" type="checkbox" checked aria-label="Fade the played path">Fade path</label>
+            <label class="check" title="Each subsystem's status: drive, intake, feeder, shooter, turret"><input id="field-activity-toggle" type="checkbox" checked aria-label="Show subsystem status on field">Status</label>
             <label id="field-turret-option" class="check" hidden title="Turret camera direction (the servo model's angle) and, while it sees the goal, where the goal is"><input id="field-turret-toggle" type="checkbox" checked aria-label="Show turret camera and goal on field">Turret</label>
             <div class="start-pose menu-group" title="Where the run started. Change it when the robot began somewhere other than the op-mode assumed: the whole path moves rigidly with it.">Start
             <label>X <input id="start-x" type="number" step="1" aria-label="Start X, inches"></label>
@@ -51,6 +52,8 @@
           <a id="field-3d" class="button" href="/3d" target="blackbox-3d" title="Experimental: this run on a 3D field, in its own tab">3D ↗</a></div>
           <div class="field-wrap"><canvas id="field" aria-label="Robot field playback in native Pedro coordinates"></canvas><span id="pose-status" class="field-status"></span><span id="field-mouse" class="field-status field-mouse"></span><span id="field-hint" class="field-status field-hint" role="status" hidden></span><span id="field-zoom" class="field-status field-zoom" hidden><span id="field-zoom-label"></span><button id="field-zoom-reset" class="text-button">Follow playback</button></span><span id="turret-status" class="field-status turret-status" hidden></span></div>
           <div class="pose-readouts"><div>X <strong id="pose-x">—</strong><small>in</small></div><div>Y <strong id="pose-y">—</strong><small>in</small></div><div>Heading <strong id="pose-h">—</strong><small>°</small></div></div>
+          <div id="field-activity" class="field-activity" aria-label="Subsystem status"></div>
+          <div id="field-alerts" class="field-alerts" role="status" hidden></div>
           <div id="overlay-poses" class="overlay-poses" hidden></div>
         </section>
         <section data-panel="signals" class="card"><div class="card-heading"><button id="add-graph" class="text-button"><svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Graph</button>

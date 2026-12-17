@@ -1,4 +1,4 @@
-import {finite, indexAt, sampleAt, fieldPoint, ROBOT_HALF_IN, TURRET_AXIS_FORWARD_IN, turretAim, tagSightings} from './core.mjs';
+import {finite, indexAt, sampleAt, fieldPoint, ROBOT_HALF_IN, TRAIL_SECONDS, TURRET_AXIS_FORWARD_IN, turretAim, tagSightings} from './core.mjs';
 import {$, state, fmt, fmtTime, context, colors} from './ui.js';
 import {shownOverlays} from './overlays.js';
 import {drawBiobuzz, drawTileNames, hiveStates} from './field-elements.js';
@@ -34,23 +34,47 @@ export function drawField() {
     drawTileNames(ctx, {length, at, colors});
   }
   drawAxes(ctx, point => fieldPoint(point, view, left, top, size));
-  const drawTrail = (trail, past, color) => {
-    ctx.strokeStyle = color; ctx.lineWidth = past ? 2 : 1.5; ctx.beginPath();
+  // part: 'past' up to the playhead, 'future' from it (joined to the robot), 'all' the whole run.
+  const drawTrail = (trail, part, color) => {
+    ctx.strokeStyle = color; ctx.lineWidth = part === 'past' ? 2 : 1.5; ctx.beginPath();
     let connected = false;
-    for (const [t, pose] of trail) {
-      if (!Array.isArray(pose) || !pose.slice(0, 2).every(finite) || (past && t > state.time)) { connected = false; continue; }
+    const from = part === 'future' ? Math.max(0, indexAt(trail, state.time)) : 0;
+    for (let i = from; i < trail.length; i++) {
+      const [t, pose] = trail[i];
+      if (!Array.isArray(pose) || !pose.slice(0, 2).every(finite) || (part === 'past' && t > state.time)) { connected = false; continue; }
       const [x, y] = fieldPoint(pose, view, left, top, size);
       if (connected) ctx.lineTo(x, y); else ctx.moveTo(x, y);
       connected = true;
     }
     ctx.stroke();
   };
+  // The played part: all of it, or with Fade only the last TRAIL_SECONDS of driving (parked time
+  // doesn't count, so a tail always shows), fading behind the robot.
+  const fade = $('field-fade-toggle').checked;
+  // With Fade the grey path is only where the robot goes next; without, the whole run under the played part.
+  const unplayed = fade ? 'future' : 'all';
+  const drawPlayed = (trail, color, opacity = 1) => {
+    if (!fade) { ctx.globalAlpha = opacity; drawTrail(trail, 'past', color); ctx.globalAlpha = 1; return; }
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    let driven = 0, next = null;
+    for (let i = indexAt(trail, state.time); i >= 0 && driven < TRAIL_SECONDS; i--) {
+      const [t, pose] = trail[i];
+      if (!Array.isArray(pose) || !pose.slice(0, 2).every(finite)) { next = null; continue; }
+      if (next) {
+        if (Math.hypot(pose[0] - next.pose[0], pose[1] - next.pose[1]) > 0.05) driven += next.t - t;
+        ctx.globalAlpha = opacity * Math.max(0, 1 - driven / TRAIL_SECONDS);
+        ctx.beginPath(); ctx.moveTo(...fieldPoint(pose, view, left, top, size)); ctx.lineTo(...fieldPoint(next.pose, view, left, top, size)); ctx.stroke();
+      }
+      next = {t, pose};
+    }
+    ctx.globalAlpha = 1; ctx.lineCap = 'butt';
+  };
   // Overlay runs under the open one, each in its own color: faint whole path, stronger played part.
   const overlays = shownOverlays();
   for (const overlay of overlays) {
     const color = colors.overlays[overlay.slot];
-    ctx.globalAlpha = 0.18; drawTrail(overlay.trail, false, color);
-    ctx.globalAlpha = 0.6; drawTrail(overlay.trail, true, color); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.18; drawTrail(overlay.trail, unplayed, color); ctx.globalAlpha = 1;
+    drawPlayed(overlay.trail, color, 0.6);
   }
   // When the graphs are detached on part of the run, a soft band under the path marks the stretch
   // they show, labelled in the corner; the trail's own played/unplayed colors stay on top. While
@@ -75,7 +99,7 @@ export function drawField() {
     }
     ctx.stroke(); ctx.restore();
   }
-  drawTrail(state.trail || [], false, colors['trail-future']); drawTrail(state.trail || [], true, colors['run-a']);
+  drawTrail(state.trail || [], unplayed, colors['trail-future']); drawPlayed(state.trail || [], colors['run-a']);
 
   const series = state.run.playback.pose || [];
   if (state.problemsOn) {

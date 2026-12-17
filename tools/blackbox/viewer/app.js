@@ -1,5 +1,5 @@
 import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, channelTree, discreteOptions, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, minutes, posePasses, nextPass} from './core.mjs';
-import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, refreshColors, runLabel, runDay, runClock, runDate, setIcon, iconButton} from './ui.js';
+import {$, state, fmt, fmtTime, node, api, notice, refreshColors, runLabel, runDay, runClock, runDate, setIcon, iconButton} from './ui.js';
 import {createOverlays, shownOverlays, MAX_OVERLAYS} from './overlays.js';
 import {createCharts} from './charts.js';
 import {createLayout} from './layout.js';
@@ -146,6 +146,7 @@ async function openRun(id) {
     $('overlay-open').hidden = false;
     overlays.render();
     renderTimeline();
+    renderActivity();
     renderMetrics();
     renderProblems();
     if (state.problemsOn) loadProblems();
@@ -277,6 +278,44 @@ function renderProblems() {
   if (!problems.length) $('problems').append(node('p', 'empty', state.problemsScanning ? 'Checking this run…' : 'None found. Checked battery, loop time, connections, localizer, pose jumps, fault events and commands.'));
   for (const [kind, count] of truncated) $('problems').append(node('p', 'empty', `${kind}: showing the first ${kinds.get(kind) || 0} of ${count}.`));
   renderMarkers();
+}
+
+// Each subsystem's status (server-derived spans), in the field header and as a row per subsystem
+// under the timeline. No span means off; the color comes from the status.
+const STATUS_COLORS = {Pushed: 'warning', Driving: 'neutral', 'Following path': 'layer-6', 'Holding pose': 'layer-2', Intaking: 'layer-5', Ejecting: 'layer-7',
+  Feeding: 'layer-0', Reversing: 'layer-7', Firing: 'layer-4', 'Spinning up': 'layer-3', Ready: 'layer-5', Shooting: 'layer-4',
+  Locked: 'layer-5', 'Locked (odometry)': 'layer-5', 'Camera aim': 'layer-0', 'Odometry aim': 'layer-6', Seeking: 'layer-3', Holding: 'neutral'};
+const statusColor = status => `var(--${STATUS_COLORS[status] || 'neutral'})`;
+
+function renderActivity() {
+  const length = Math.max(state.run.endSec, 0.001), {subsystems = [], spans = []} = state.run.status || {};
+  document.querySelector('.scrub-wrap').style.setProperty('--rows', String(subsystems.length));
+  $('scrub-activity').replaceChildren(...spans.map(span => {
+    const bar = node('span', 'activity-span');
+    bar.style.setProperty('--start', String(span.startSec / length));
+    bar.style.setProperty('--span', String((span.endSec - span.startSec) / length));
+    bar.style.setProperty('--row', String(subsystems.indexOf(span.subsystem)));
+    bar.style.setProperty('--activity', statusColor(span.status));
+    bar.title = `${fmtTime(span.startSec)} · ${span.subsystem}: ${span.status} · ${fmt(span.endSec - span.startSec, 1)} s`;
+    bar.onclick = () => { stop(); seek(span.startSec); };
+    return bar;
+  }));
+}
+
+function renderStatus() {
+  const {subsystems = [], spans = []} = state.run.status || {};
+  const now = subsystems.map(subsystem => [subsystem, spans.find(span => span.subsystem === subsystem && span.startSec <= state.time && state.time < span.endSec)?.status]);
+  // Teleop's drive status is only Pushed; otherwise it's fine, not still.
+  const teleop = (state.run.playback.driveMode || []).some(([, mode]) => mode === 'TELEOP');
+  const text = now.map(pair => pair.join(':')).join('\n');
+  if ($('field-activity').dataset.value === text) return;
+  $('field-activity').dataset.value = text;
+  $('field-activity').replaceChildren(...now.map(([subsystem, status]) => {
+    const item = node('span', `activity${status ? '' : ' off'}`);
+    if (status) item.style.setProperty('--activity', statusColor(status));
+    item.append(node('small', '', subsystem), node('span', 'activity-value', status || (subsystem !== 'Drive' ? 'Off' : teleop ? 'OK' : 'Still')));
+    return item;
+  }));
 }
 
 // Fault spans on the timeline.
@@ -417,17 +456,33 @@ function renderGamepads() {
   });
 }
 
+// Hardware trouble at the playhead, under the field: [channel, bad value, label]. The camera reads
+// unconnected while it boots, so it counts as unplugged only once it has connected, or if it never does.
+const ALERTS = [['Limelight/connected', false, 'Camera unplugged'], ['Localizer/faulted', true, 'Odometry fault'],
+  ['Drive/odometryFallback', true, 'Robot-centric fallback: no odometry'], ['Turret/encoderFault', true, 'Turret not following (jam?)']];
+
+function renderAlerts() {
+  const playback = state.run.playback;
+  const alerts = ALERTS.filter(([channel, bad]) => {
+    const series = playback[channel] || [];
+    if (sampleAt(series, state.time) !== bad) return false;
+    const connected = bad === false && series.find(([, value]) => value === true);
+    return !connected || connected[0] <= state.time;
+  }).map(([, , label]) => label);
+  const text = alerts.join('\n');
+  if ($('field-alerts').dataset.value === text) return;
+  $('field-alerts').dataset.value = text;
+  $('field-alerts').hidden = !alerts.length;
+  $('field-alerts').replaceChildren(...alerts.map(label => node('span', 'field-alert', label)));
+}
+
 function updateDetails() {
+  renderAlerts();
   const playback = state.run.playback;
   const active = sampleAt(playback['commands/active']?.length ? playback['commands/active'] : playback['commands/running'], state.time);
   const mode = sampleAt(playback.driveMode, state.time);
-  $('field-activity').hidden = !$('field-commands-toggle').checked;
-  $('field-activity').title = `Command coverage: ${commandCoverage()}`;
-  const commandText = active === null ? 'No command sample at this time' : active || 'No active logged commands';
-  if ($('field-active-commands').dataset.value !== commandText) {
-    $('field-active-commands').dataset.value = commandText;
-    $('field-active-commands').replaceChildren(...commandText.split('\n').map(name => node('span', 'active-command', name)));
-  }
+  $('field-activity').hidden = !$('field-activity-toggle').checked;
+  renderStatus();
   $('active').textContent = `${mode || 'No drive mode recorded'}${active ? '\n' + active : ''}`;
   const progress = state.run.endSec ? state.time / state.run.endSec * 100 : 0;
   state.commandCursors.forEach(cursor => { cursor.style.left = `${progress}%`; });
@@ -484,7 +539,7 @@ $('play').onclick = () => {
 };
 $('scrub').oninput = () => { stop(); seek(Number($('scrub').value)); };
 $('event-filter').onchange = () => { renderEvents(); updateDetails(); };
-$('field-commands-toggle').onchange = () => { saveLayout(); if (state.run) updateDetails(); };
+$('field-activity-toggle').onchange = () => { saveLayout(); if (state.run) updateDetails(); };
 $('field-turret-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
 $('gamepads-card').ontoggle = () => saveLayout();
 document.addEventListener('pointerdown', event => {
@@ -494,6 +549,7 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') for (const menu of document.querySelectorAll('.menu[open]')) menu.open = false;
 });
 $('field-elements-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
+$('field-fade-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
 // The experimental 3D page lives in its own tab: it opens on this run and time, then follows
 // every seek through the 'blackbox' channel. Nothing else here knows it exists.
 const field3d = new BroadcastChannel('blackbox');

@@ -67,8 +67,12 @@ the log has it, otherwise the match setup (red audience, blue far), dashed.
 Without it the grid is season-neutral. The robot is a 16 in marker (chassis outline,
 wheel pods, heading line from the centre to the front), not a measured
 footprint. The faint trail is the recorded run and
-the darker trail is its elapsed portion, not a planned path. Drawing uses a
-reduced trail; the coordinate readout always uses the full pose series.
+the solid trail its elapsed portion, not a planned path; with View → Fade path
+(on by default) only its last 3 s of driving show (parked time
+doesn't count), fading behind the robot, and the faint trail only the run still
+ahead
+(`TRAIL_SECONDS` in `core.mjs`). Drawing uses a reduced trail; the coordinate readout always uses the full
+pose series.
 
 ## Controls
 
@@ -114,9 +118,25 @@ reduced trail; the coordinate readout always uses the full pose series.
   states, or individual gamepad buttons. Commands appears under the first
   graph by default. Each lane shares the graph's time axis, zoom, and cursor;
   click to seek and hover to inspect a state. Lane selections are saved.
-- Field shows active commands above the replay. **Commands** in
-  **View** toggles this display. Multiple active commands and suspended states are
-  shown as recorded; this is only the command coverage available in the log.
+- Under the field, a warning names hardware trouble at the playhead: Camera
+  unplugged (`Limelight/connected` false after it first connected, or never
+  connected), Odometry fault (`Localizer/faulted`), Robot-centric fallback
+  (`Drive/odometryFallback`) and Turret not following (`Turret/encoderFault`).
+- Under the field, a column per subsystem shows its status, and the timeline has
+  a row per subsystem for the whole run (click a bar to jump there).
+  `status()` in `log_viewer.py` derives them from each subsystem's own channels:
+  Drive (Following path, Holding pose from `driveMode`; Driving over 2 in/s or
+  0.3 rad/s from `velocity`; else Still; Pushed when it moves over 5 in/s or
+  0.5 rad/s after 0.75 s with no drive power, longer than it coasts, which needs
+  no wheel encoders; in teleop, where `driveMode` is TELEOP, only Pushed, else
+  OK), Intake (Intaking, Ejecting from
+  `Intake/power`), Feeder (Feeding; Firing with the blocker open; Reversing),
+  Shooter (Spinning up, Ready from `Shooter/atSpeed`, Shooting while the
+  blocker is open, from `Shooter/targetRpm`) and Turret (Camera aim, Odometry
+  aim, Seeking, Holding from `Turret/aimMode`; Locked when `Turret/onTarget`).
+  Seeking is `MANUAL`: Red Teleop's scan, another op-mode's operator stick.
+  **Status** in **View** toggles the columns. Commands stay in the graph's
+  Commands lane.
 - **Turret** (shown when the log has turret channels) draws the turret on the
   robot and a solid ray from its axis (26 mm ahead of the robot's centre)
   where the camera points. The angle comes from what the servos were told:
@@ -187,8 +207,9 @@ reduced trail; the coordinate readout always uses the full pose series.
   overlays. Events, commands and gamepads show the open run only.
 - Current command logs show instrumented commands only. Missing commands
   may be unlogged; lost-record counts and incomplete log tails are surfaced.
-  Discrete command lanes show the recorded active set, including concurrent
-  commands; they do not infer activity for unlogged commands. Event messages
+  The Commands lane has a row per command name, its runs drawn as bars, from
+  the recorded active set (concurrent commands each on their own row); hover a
+  row for its run. It does not infer activity for unlogged commands. Event messages
   stay in Events rather than being drawn as continuously active states.
 - Legacy logs show sampled active commands without lifecycle bars. A command
   finishing does not prove physical arrival. Suspensions are visible in the

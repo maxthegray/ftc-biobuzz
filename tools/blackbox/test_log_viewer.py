@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from log_viewer import LogLibrary, ThreadingHTTPServer, handler_for, json_safe, problems, scan_run
+from log_viewer import LogLibrary, ThreadingHTTPServer, handler_for, json_safe, problems, scan_run, status
 
 
 def fixture(truncated=False):
@@ -202,6 +202,45 @@ class ProblemTest(unittest.TestCase):
         self.assertEqual([("Command failed", "fault", 3.5, 3.5, "#2 Lift up: timeout"),
                           ("Log ends early", "warn", 4, 4, "the last record was cut off")],
                          self.kinds({"battery": seconds((4, 12.0))}, report))
+
+
+class StatusTest(unittest.TestCase):
+    def spans(self, records):
+        return [(a["subsystem"], a["status"], a["startSec"], a["endSec"]) for a in status(records)["spans"]]
+
+    def test_driving_merges_short_stops_and_the_intake_runs_beside_it(self):
+        records = {"velocity": seconds((0, [0.0, 0.0, 0.0]), (1, [20.0, 0.0, 0.0]), (2, [0.0, 0.0, 0.0]),
+                                       (2.2, [0.0, 0.0, 1.0]), (3, [1.0, 0.0, 0.0]), (6, [0.0, 0.0, 0.0])),
+                   "driveMode": seconds((0, "IDLE")),
+                   "Intake/power": seconds((0, 0.0), (1.5, 1.0), (4, 0.0), (5, -1.0), (5.5, 0.0))}
+        records["driveMode"] = seconds((0, "IDLE"), (4, "FOLLOWING"), (5, "IDLE"))
+        self.assertEqual([("Drive", "Driving", 1, 3), ("Intake", "Intaking", 1.5, 4), ("Drive", "Following path", 4, 5),
+                          ("Intake", "Ejecting", 5, 5.5)], self.spans(records))
+        self.assertEqual(["Drive", "Intake"], status(records)["subsystems"])
+
+    def test_teleop_drive_shows_only_pushes_past_the_coast(self):
+        stopped, on = [0.0] * 4, [0.5] * 4
+        records = {"driveMode": seconds((0, "TELEOP")),
+                   "Drive/motors/power": seconds((0, on), (1, stopped), (1.5, stopped), (2, stopped), (3, stopped), (4, stopped)),
+                   "velocity": seconds((0, [20.0, 0.0, 0.0]), (1, [15.0, 0.0, 0.0]), (1.5, [3.0, 0.0, 0.0]),
+                                       (2, [0.0, 0.0, 0.0]), (3, [10.0, 0.0, 0.0]), (4, [0.0, 0.0, 0.0]))}
+        self.assertEqual(["Drive"], status(records)["subsystems"])
+        self.assertEqual([("Drive", "Pushed", 3, 4)], self.spans(records))
+
+    def test_a_shot_spins_up_readies_and_fires_through_the_open_blocker(self):
+        records = {"Shooter/targetRpm": seconds((0, 0.0), (1, 2400.0), (4, 0.0)),
+                   "Shooter/atSpeed": seconds((0, False), (1.5, True)),
+                   "Transfer/blockerOpen": seconds((0, False), (2, True), (3.5, False)),
+                   "Transfer/motorPower": seconds((0, 0.0), (0.5, 1.0), (0.7, 0.0), (2.2, 1.0), (3.5, 0.0))}
+        self.assertEqual([("Feeder", "Feeding", 0.5, 0.7), ("Shooter", "Spinning up", 1, 1.5), ("Shooter", "Ready", 1.5, 2),
+                          ("Shooter", "Shooting", 2, 3.5), ("Feeder", "Firing", 2.2, 3.5), ("Shooter", "Ready", 3.5, 4)],
+                         self.spans(records))
+
+    def test_the_turret_locks_on_target_and_seeks_on_the_stick(self):
+        records = {"Turret/aimMode": seconds((0, "MANUAL"), (1, "CAMERA"), (3, "ODOMETRY"), (4, "NONE")),
+                   "Turret/onTarget": seconds((0, False), (2, True), (3.5, True))}
+        self.assertEqual([("Turret", "Seeking", 0, 1), ("Turret", "Camera aim", 1, 2), ("Turret", "Locked", 2, 3),
+                          ("Turret", "Locked (odometry)", 3, 4)], self.spans(records))
 
 
 class RunSummaryTest(unittest.TestCase):

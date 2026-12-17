@@ -203,7 +203,7 @@ canvas { display: block; width: 100%; height: 100%; }
 /* Values, and names that come from the log */
 .time, .duration, .run-length, .run-clock, .metric strong, .pose-readouts strong, .turret-status, .field-mouse, .pad-data, .overlay-length, .overlay-poses,
 .overlay-option-date, .overlay-option-length, .metric-overlays, .chart-value, .chart-overlay-values, .layer-name, .layer-extremes, .discrete-name, .discrete-value,
-.channel-name, .channel-unit, .channel-folder summary, .event, .problem time, .command-label, .active-command, .active-commands, .tick, input[type="number"] {
+.channel-name, .channel-unit, .channel-folder summary, .event, .problem time, .command-label, .activity, .active-commands, .tick, input[type="number"] {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
 }
@@ -481,7 +481,7 @@ body:has(#workspace[hidden]) .view-tabs { visibility: hidden; }
   position: relative;
   flex: 1;
   min-width: 40px;
-  height: 38px;
+  height: calc(40px + var(--rows, 0) * 4px);
   border-radius: var(--radius-control);
 }
 
@@ -520,7 +520,7 @@ body:has(#workspace[hidden]) .view-tabs { visibility: hidden; }
   clip-path: polygon(0 0, 100% 0, 100% 6px, 6.5px 11px, 6.5px 100%, 4.5px 100%, 4.5px 11px, 0 6px);
 }
 
-.ticks, .scrub-markers { position: absolute; right: 5.5px; left: 5.5px; }
+.ticks, .scrub-markers, .scrub-activity { position: absolute; right: 5.5px; left: 5.5px; }
 .ticks { top: 0; height: 36px; border-bottom: 1px solid var(--neutral); }
 .tick { position: absolute; bottom: 0; left: calc(var(--at) * 100%); width: 1px; height: 5px; background: var(--neutral); }
 .tick.major { height: 20px; background: var(--muted); }
@@ -542,6 +542,11 @@ body:has(#workspace[hidden]) .view-tabs { visibility: hidden; }
 }
 
 .scrub-marker.fault { background: var(--warning); }
+
+/* Subsystem status under the timeline, a row per subsystem; the field header shows the same. */
+.scrub-activity { z-index: 3; top: 39px; height: calc(var(--rows, 0) * 4px); }
+.activity-span { position: absolute; top: calc(var(--row) * 4px); left: calc(var(--start) * 100%); width: max(2px, calc(var(--span) * 100%)); height: 3px; background: var(--activity); cursor: pointer; }
+.activity-span:hover { outline: 1px solid var(--ink); }
 .scrub-marker:hover { outline: 1px solid var(--ink); }
 
 /* Tabs and panels */
@@ -620,11 +625,18 @@ summary.card-heading::before { content: ""; width: 0; border: solid transparent;
 .field-hint { bottom: 40px; left: 50%; white-space: nowrap; transform: translateX(-50%); }
 .field-zoom { display: flex; align-items: center; gap: var(--space-2); }
 
-.field-activity { flex: 1; min-width: 0; }
-.field-activity[hidden] + .menu { margin-left: auto; }
-#field-active-commands { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); }
-.active-command { overflow-wrap: anywhere; }
+[data-panel="field"] .card-heading > .menu { margin-left: auto; }
+/* A fixed column per subsystem, so a status changing never moves the others. */
+.field-activity { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--space-3); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--hairline); }
+.activity { display: flex; flex-direction: column; gap: 2px; min-width: 0; white-space: nowrap; }
+.activity small { color: var(--muted); }
+.activity-value { display: inline-flex; align-items: center; gap: 5px; }
+.activity-value::before { width: 8px; height: 8px; border-radius: 2px; background: var(--activity); content: ""; }
+.activity.off .activity-value { color: var(--muted); }
+.activity.off .activity-value::before { background: var(--hover); }
 
+.field-alerts { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-1) var(--space-3) var(--space-2); }
+.field-alert { padding: 2px var(--space-2); border-radius: var(--radius-control); background: var(--warning); color: var(--bg); font-weight: var(--strong); }
 .pose-readouts { display: grid; grid-template-columns: repeat(3, 1fr); padding: var(--space-1) var(--space-3); color: var(--muted); }
 .pose-readouts > div { display: flex; align-items: baseline; gap: 6px; }
 .pose-readouts strong { color: var(--ink); font-size: var(--text-xl); font-weight: var(--regular); }

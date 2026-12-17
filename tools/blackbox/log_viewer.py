@@ -34,6 +34,7 @@ CACHE_BYTES = 64 * 1024 * 1024
 PLAYBACK_CHANNELS = ("pose", "driveMode", "gamepad1/axes", "gamepad1/buttons",
                      "gamepad2/axes", "gamepad2/buttons", "commands/active", "commands/running",
                      "Hive/RED/state", "Hive/BLUE/state",
+                     "Limelight/connected", "Localizer/faulted", "Drive/odometryFallback", "Turret/encoderFault",
                      "Turret/angleDeg", "Turret/targetDeg", "Turret/goalAngleDeg", "Turret/goalDistanceIn",
                      "Turret/servoPosition", "Turret/config/forwardPosition", "Turret/config/degPerPosition",
                      "Turret/config/servoLagMs", "Turret/config/maxTurretDegPerS",
@@ -80,6 +81,83 @@ def spans(series, predicate, gap_us=MERGE_GAP_SEC * 1e6):
     if since is not None:
         current[3] += current[1] - since
     return result
+
+
+# Each subsystem's status over the run, for the field header and the timeline's status strip, from
+# its own channels. No span means off (the drive: still). Same-status spans closer than
+# STATUS_GAP_SEC merge, so one-sample flickers don't split them.
+DRIVING_IN_PER_S = 2.0
+TURNING_RAD_PER_S = 0.3
+STATUS_GAP_SEC = 0.3
+# Pushed: moving with no drive power for longer than the robot coasts after a stop (at most 0.57 s
+# in the 2028-06-13 match logs). It needs no wheel encoders, so it works where traction.py can't.
+PUSHED_IN_PER_S = 5.0
+PUSHED_RAD_PER_S = 0.5
+COAST_SEC = 0.75
+STATUS_CHANNELS = {"Drive": ("driveMode", "velocity", "Drive/motors/power"), "Intake": ("Intake/power",),
+                   "Feeder": ("Transfer/motorPower", "Transfer/blockerOpen"),
+                   "Shooter": ("Shooter/targetRpm", "Shooter/atSpeed", "Transfer/blockerOpen"),
+                   "Turret": ("Turret/aimMode", "Turret/onTarget")}
+# MANUAL is the stick input; Red Teleop feeds it the scan that looks for the goal.
+TURRET_STATUS = {"CAMERA": "Camera aim", "ODOMETRY": "Odometry aim", "MANUAL": "Seeking", "HOLD": "Holding"}
+
+
+def subsystem_status(now, coasted, teleop):
+    number = lambda v: v if isinstance(v, (int, float)) and math.isfinite(v) else 0.0
+    vx, vy, omega = (list(map(number, now.get("velocity") or [])) + [0.0] * 3)[:3]
+    intake, feeder = number(now.get("Intake/power")), number(now.get("Transfer/motorPower"))
+    blocker_open = now.get("Transfer/blockerOpen") is True
+    mode, aim, locked = now.get("driveMode"), now.get("Turret/aimMode"), now.get("Turret/onTarget") is True
+    moving = math.hypot(vx, vy) > DRIVING_IN_PER_S or abs(omega) > TURNING_RAD_PER_S
+    pushed = coasted and (math.hypot(vx, vy) > PUSHED_IN_PER_S or abs(omega) > PUSHED_RAD_PER_S)
+    # In teleop the drive is only ever Driving or Still, which the field already shows: only a push counts.
+    return {"Drive": "Pushed" if pushed else None if teleop else "Following path" if mode == "FOLLOWING"
+            else "Holding pose" if mode == "HOLDING" else "Driving" if moving else None,
+            "Intake": "Intaking" if intake > 0 else "Ejecting" if intake < 0 else None,
+            "Feeder": ("Firing" if blocker_open else "Feeding") if feeder > 0 else "Reversing" if feeder < 0 else None,
+            "Shooter": None if number(now.get("Shooter/targetRpm")) <= 0 else "Shooting" if blocker_open
+            else "Ready" if now.get("Shooter/atSpeed") is True else "Spinning up",
+            "Turret": ("Locked (odometry)" if aim == "ODOMETRY" else "Locked") if locked and aim in ("CAMERA", "ODOMETRY")
+            else TURRET_STATUS.get(aim)}
+
+
+def status(records):
+    """{"subsystems": those the log has channels for, "spans": [{"subsystem", "status", "startSec", "endSec"}]}."""
+    names = {name for channels in STATUS_CHANNELS.values() for name in channels}
+    samples = sorted(((ts, name, value) for name in names for ts, value in records.get(name, [])), key=lambda s: s[0])
+    now, current, spans, last, unpowered_since = {}, {}, [], {}, None
+    teleop = any(value == "TELEOP" for _, value in records.get("driveMode", []))
+
+    def close(subsystem, ts):
+        state, start = current.pop(subsystem)
+        previous = last.get(subsystem)
+        if previous and previous["status"] == state and start - previous["endUs"] <= STATUS_GAP_SEC * 1e6:
+            previous["endUs"] = ts
+        else:
+            last[subsystem] = {"subsystem": subsystem, "status": state, "startUs": start, "endUs": ts}
+            spans.append(last[subsystem])
+
+    for i, (ts, name, value) in enumerate(samples):
+        now[name] = value
+        if i + 1 < len(samples) and samples[i + 1][0] == ts:
+            continue
+        power = now.get("Drive/motors/power")
+        if isinstance(power, list) and power and all(isinstance(p, (int, float)) and abs(p) < 0.02 for p in power):
+            unpowered_since = ts if unpowered_since is None else unpowered_since
+        else:
+            unpowered_since = None
+        coasted = unpowered_since is not None and ts - unpowered_since >= COAST_SEC * 1e6
+        for subsystem, state in subsystem_status(now, coasted, teleop).items():
+            if subsystem in current and current[subsystem][0] != state:
+                close(subsystem, ts)
+            if state is not None and subsystem not in current:
+                current[subsystem] = (state, ts)
+    for subsystem in list(current):
+        close(subsystem, samples[-1][0])
+    shown = [subsystem for subsystem, channels in STATUS_CHANNELS.items() if any(records.get(name) for name in channels)]
+    return {"subsystems": shown,
+            "spans": [{"subsystem": span["subsystem"], "status": span["status"], "startSec": span["startUs"] / 1e6,
+                       "endSec": span["endUs"] / 1e6} for span in sorted(spans, key=lambda span: span["startUs"])]}
 
 
 def lasted(active_us):
@@ -355,6 +433,7 @@ class LogLibrary:
                 "endSec": max(timestamps, default=0) / 1e6,
                 "fieldLengthIn": field_length(), "channels": channels,
                 "playback": series_seconds(records, PLAYBACK_CHANNELS),
+                "status": status(records),
                 "commandEvents": [{"tSec": ts / 1e6, "text": value}
                                   for ts, value in records.get("commands/events", [])]}
 

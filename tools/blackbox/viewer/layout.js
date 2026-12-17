@@ -32,7 +32,7 @@ export function createLayout({seek, preparePlots}) {
   function saveLayout() {
     state.layout = {layers: state.charts.length ? state.charts.map(chart => [...chart.keys]) : state.layout?.layers,
       discrete: state.charts.length ? state.charts.map(chart => [...chart.discreteKeys]) : state.layout?.discrete,
-      fieldCommands: $('field-commands-toggle').checked, fieldTurret: $('field-turret-toggle').checked, fieldElements: $('field-elements-toggle').checked, gamepads: $('gamepads-card').open};
+      fieldActivity: $('field-activity-toggle').checked, fieldTurret: $('field-turret-toggle').checked, fieldElements: $('field-elements-toggle').checked, fieldFade: $('field-fade-toggle').checked, gamepads: $('gamepads-card').open};
     try { localStorage.setItem(layoutKey, JSON.stringify(state.layout)); } catch { /* Storage may be disabled. */ }
   }
 
@@ -53,9 +53,10 @@ export function createLayout({seek, preparePlots}) {
     document.querySelectorAll('[role="tab"]').forEach(wireTab);
     try {
       const saved = JSON.parse(localStorage.getItem(layoutKey));
-      $('field-commands-toggle').checked = saved?.fieldCommands !== false;
+      $('field-activity-toggle').checked = saved?.fieldActivity !== false;
       $('field-turret-toggle').checked = saved?.fieldTurret !== false;
       $('field-elements-toggle').checked = saved?.fieldElements !== false;
+      $('field-fade-toggle').checked = saved?.fieldFade !== false;
       $('gamepads-card').open = saved?.gamepads === true;
       if (Array.isArray(saved?.layers) && saved.layers.length) {
         state.layout = {layers: saved.layers.slice(0, 8).map(strings),

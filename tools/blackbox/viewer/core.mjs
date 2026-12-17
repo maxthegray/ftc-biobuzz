@@ -22,6 +22,8 @@ export function fieldPoint(pose, view, left, top, size) {
 
 // Half the side of the robot marker drawn on the field.
 export const ROBOT_HALF_IN = 8;
+// The field draws only the last few seconds of the path, fading out behind the robot.
+export const TRAIL_SECONDS = 3;
 
 // The pose series moved rigidly so its first valid pose lands on [start] ([x, y, heading rad]):
 // every pose turns about that first one by the heading change, then shifts with it. For a run
