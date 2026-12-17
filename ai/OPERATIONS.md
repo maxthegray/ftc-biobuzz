@@ -298,7 +298,7 @@ either alliance's goal (left stick X turns it while none is in view), so the
 Limelight gives the distance. Gamepad1: **Triangle** flywheel on/off at the
 test RPM and hood; **dpad up/down** RPM ±50; **dpad right/left** hood
 ±0.01; **Cross** burst, **Circle** aborts it; **Square** marks the last fed burst as all
-four balls in (`MADE <burst> rpm hood distance aimError` event, once per burst); **R1/L1** (held) intake
+four balls in (`MADE <burst> rpm target hood distance aimError` event, once per burst); **R1/L1** (held) intake
 forward/backward and **R2/L2** (held) feeder forward/backward, full power,
 blocker closed, for priming balls (a burst overrides them while it runs).
 
@@ -308,12 +308,14 @@ the feeder and intake at full power for `feedMs`, then keeps watching for
 `ShotTuningConfig` (Panels).
 
 The report stays on screen until the next burst: set RPM and hood, the
+measured flywheel RPM on the tick feeding started, the
 median camera distance and turret aim error over the 0.5 s before feeding,
 the distance range while feeding, and whether the goal stayed in view.
-Logged as a `BURST <n> rpm=… hood=… distance=… range=…-… aimError=… inView=…`
+Logged as a `BURST <n> rpm=… target=… hood=… distance=… range=…-… aimError=… inView=…`
 event; every loop of a burst is logged. There is no per-ball detection: the
 flywheel encoder reads in ~43 rpm steps (20 ticks/s at 28 ticks/rev) and four
-balls make one shallow dip, so the set RPM is the shot's RPM.
+balls make one shallow dip, so the RPM at feed start (`rpm`) is the shot's RPM;
+fit against it, not `target`.
 
 A burst without a `MADE <n>` event missed or was partial. Fit RPM and hood against distance and put
 the functions in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`).

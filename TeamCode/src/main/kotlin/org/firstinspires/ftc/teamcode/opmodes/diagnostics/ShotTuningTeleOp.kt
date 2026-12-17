@@ -43,7 +43,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    closed, to prime balls. A burst overrides these while it runs.
  *  - **Left stick X**: turn the turret while no goal is in view.
  *
- * After a burst the screen shows its report until the next one: the camera's
+ * After a burst the screen shows its report until the next one: the measured
+ * flywheel RPM the moment feeding started (`rpm`; `target` is the set RPM), the camera's
  * distance and the turret's aim error in the half second before feeding,
  * the distance range while feeding, and whether the goal stayed in view. The
  * same goes into the log as a `BURST` event, and every loop of a burst is
@@ -148,7 +149,8 @@ class ShotTuningTeleOp : OpModeBase() {
         val errors = before.map { it.aimErrorDeg }.filter { it.isFinite() }
         current = Report(
             burst = burst,
-            rpm = testRpm,
+            rpm = shooter.rpm,
+            targetRpm = testRpm,
             hood = testHood,
             distanceIn = median(distances),
             aimErrorDeg = median(errors),
@@ -161,7 +163,7 @@ class ShotTuningTeleOp : OpModeBase() {
     private fun finishBurst() {
         val done = current
         if (done == null) {
-            report = Report(burst, testRpm, testHood, Double.NaN, Double.NaN, Double.NaN, Double.NaN, false, fed = false)
+            report = Report(burst, Double.NaN, testRpm, testHood, Double.NaN, Double.NaN, Double.NaN, Double.NaN, false, fed = false)
             robot.recordEvent("BURST $burst not fed: flywheel never reached speed")
             return
         }
@@ -169,8 +171,8 @@ class ShotTuningTeleOp : OpModeBase() {
         robot.recordEvent(
             String.format(
                 Locale.US,
-                "BURST %d rpm=%.0f hood=%.3f distance=%.1f range=%.1f-%.1f aimError=%.2f inView=%b",
-                done.burst, done.rpm, done.hood, done.distanceIn, done.minDistanceIn, done.maxDistanceIn,
+                "BURST %d rpm=%.0f target=%.0f hood=%.3f distance=%.1f range=%.1f-%.1f aimError=%.2f inView=%b",
+                done.burst, done.rpm, done.targetRpm, done.hood, done.distanceIn, done.minDistanceIn, done.maxDistanceIn,
                 done.aimErrorDeg, done.inView,
             ),
         )
@@ -184,8 +186,8 @@ class ShotTuningTeleOp : OpModeBase() {
         robot.recordEvent(
             String.format(
                 Locale.US,
-                "MADE %d rpm=%.0f hood=%.3f distance=%.1f aimError=%.2f",
-                shown.burst, shown.rpm, shown.hood, shown.distanceIn, shown.aimErrorDeg,
+                "MADE %d rpm=%.0f target=%.0f hood=%.3f distance=%.1f aimError=%.2f",
+                shown.burst, shown.rpm, shown.targetRpm, shown.hood, shown.distanceIn, shown.aimErrorDeg,
             ),
         )
     }
@@ -232,7 +234,8 @@ class ShotTuningTeleOp : OpModeBase() {
                 put("result", "not fed: flywheel never reached speed")
                 return@section
             }
-            put("set", String.format(Locale.US, "rpm %.0f  hood %.3f", shown.rpm, shown.hood))
+            put("set", String.format(Locale.US, "rpm %.0f  hood %.3f", shown.targetRpm, shown.hood))
+            put("rpm at feed", shown.rpm, decimals = 0)
             put("distance in", String.format(Locale.US, "%.1f (%.1f-%.1f)", shown.distanceIn, shown.minDistanceIn, shown.maxDistanceIn))
             put("aim error deg", shown.aimErrorDeg, decimals = 2)
             put("goal in view", shown.inView)
@@ -249,6 +252,7 @@ class ShotTuningTeleOp : OpModeBase() {
     private class Report(
         val burst: Int,
         val rpm: Double,
+        val targetRpm: Double,
         val hood: Double,
         val distanceIn: Double,
         val aimErrorDeg: Double,
