@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes
 
+import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.api.Paths.curve
 import com.pedropathing.api.Paths.line
 import com.pedropathing.ivy.Command
@@ -113,7 +114,9 @@ class RedAuto : OpModeBase() {
         hypot(pivot.x() - drive.pose.x(), pivot.y() - drive.pose.y())
     }
 
+    /** Slowed to [RedAutoConfig.gardenSweepSpeed] so the intake picks up all four. */
     private fun gardenSweepPath(): Path = line(start, gardenSweep).linear(start, gardenSweep)
+        .with(Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed))
 
     private fun crossToFarSidePath(): Path = curve(
         gardenSweep,
@@ -178,4 +181,11 @@ class RedAuto : OpModeBase() {
             put("ready to fire", readyToFire(shooter, turret))
         }
     }
+}
+
+/** Red Auto tuning, live-editable in Panels; takes effect at the next START. */
+@Configurable
+object RedAutoConfig {
+    /** The GARDEN sweep's top speed, as a share of the drive's top speed. */
+    @JvmField var gardenSweepSpeed = 0.4
 }
