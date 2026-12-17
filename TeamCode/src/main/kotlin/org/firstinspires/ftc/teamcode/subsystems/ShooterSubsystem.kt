@@ -200,10 +200,11 @@ object ShooterConfig {
  * axis to the centre of the raised CELL's opening (`GoalSighting.distanceIn`).
  * Quadratic fitted in Shot Tuning (2026-12-16) to the RPM measured at feed
  * start of the bursts marked `MADE`, 26–64 in, with the curvature eased to 0.1
- * so it doesn't climb too steeply toward 70 in, the farthest field shot.
+ * so it doesn't climb too steeply past them. No upper limit: the farthest
+ * field shot isn't measured yet.
  */
 fun shotRpm(distanceIn: Double): Double {
-    val d = distanceIn.coerceIn(26.0, 70.0)
+    val d = distanceIn.coerceAtLeast(26.0)
     return 0.1 * d * d - 0.908 * d + 1999.7
 }
 

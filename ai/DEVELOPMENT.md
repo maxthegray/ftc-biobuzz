@@ -376,8 +376,8 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   feeding. `kV`, `kS`, `kP` are not tuned yet (use Panels).
 - `shotRpm(distanceIn)` and `shotHood(distanceIn)` are plain functions fitted
   to measured shots (Shot Tuning, `MADE` bursts only). The input is
-  `GoalSighting.distanceIn`. RPM is a quadratic over 26–70 in (distance
-  clamped); the hood is 0 from 35 in out and ramps up closer in (0.23 at 26 in),
+  `GoalSighting.distanceIn`. RPM is a quadratic from 26 in (closer reads as
+  26), with no upper limit; the hood is 0 from 35 in out and ramps up closer in (0.23 at 26 in),
   clamped to its travel by the subsystem. Refit when far (64–70 in) or close
   (< 35 in) shots are added.
 - `forDistance { distanceIn }` is `spin` at those two for the goal distance
