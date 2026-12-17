@@ -322,13 +322,14 @@ the functions in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`).
 
 ### Super Drive (testing the fit)
 
-The Diagnostics OpMode **Super Drive** drives robot-centric on gamepad1 (no
-precision, heading reset or field-centric toggle: `driverChords = false`) and
+The Diagnostics OpMode **Super Drive** drives field-centric on gamepad1 with
+**Triangle** heading reset and **Circle** field-centric toggle, but no precision
+mode (`precisionOnR2 = false`), and
 shoots with the fitted `shotRpm`/`shotHood` for the camera's goal distance;
 the turret tracks either alliance's goal. **R1/L1** intake and **R2/L2**
 feeder as in Shot Tuning; **Cross** burst (feeds once `readyToFire`, for
-`ShotTuningConfig.feedMs`); **Square** made, **Triangle** too high, **Circle**
-too low, each an event (`MADE`/`HIGH`/`LOW` followed by the burst's
+`ShotTuningConfig.feedMs`); **dpad right** made, **dpad up** too high,
+**dpad down** too low, each an event (`MADE`/`HIGH`/`LOW` followed by the burst's
 `<n> distance rpm target hood aimError`; the latest mark counts). A fed burst
 logs `BURST <n> …` at feed start with the measured `rpm`.
 

@@ -27,14 +27,16 @@ import org.firstinspires.ftc.teamcode.subsystems.shotRpm
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
- * One person drives and tests the fitted `shotRpm` / `shotHood`. Robot-centric
- * driving on the sticks; the turret tracks either alliance's goal. Gamepad1:
+ * One person drives and tests the fitted `shotRpm` / `shotHood`. Field-centric
+ * driving with [TeleOpBase]'s sticks, **Triangle** heading reset and **Circle**
+ * field-centric toggle, but no precision mode; the turret tracks either
+ * alliance's goal. Gamepad1:
  *  - **R1 / L1** (held): intake forward / backward at full power.
  *  - **R2 / L2** (held): feeder forward / backward at full power, blocker closed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
  *    `readyToFire` (at speed, on a centred goal) for [ShotTuningConfig.feedMs].
- *  - **Square / Triangle / Circle**: mark the last burst made / too high / too
- *    low (`MADE`, `HIGH`, `LOW` events; the latest mark counts).
+ *  - **Dpad right / up / down**: mark the last burst made / too high / too low
+ *    (`MADE`, `HIGH`, `LOW` events; the latest mark counts).
  *
  * Each fed burst logs `BURST <n> distance rpm target hood aimError` at feed
  * start, with `rpm` measured; every loop of a burst is logged.
@@ -42,7 +44,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
 @TeleOp(name = "Super Drive", group = "Diagnostics")
 class SuperDriveTeleOp : TeleOpBase() {
 
-    override val driverChords: Boolean get() = false
+    override val precisionOnR2: Boolean get() = false
 
     private lateinit var limelight: LimelightSubsystem
     private lateinit var turret: TurretSubsystem
@@ -62,7 +64,6 @@ class SuperDriveTeleOp : TeleOpBase() {
         get() = Preflight.standard + Preflight.mechanisms + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
 
     override fun configureTeleop() {
-        if (drive.fieldCentric) drive.toggleFieldCentric()
         limelight = robot.register(LimelightSubsystem())
         turret = robot.register(TurretSubsystem())
         shooter = robot.register(ShooterSubsystem(robot.clock) { robot.hubPower.batteryVolts })
@@ -78,9 +79,9 @@ class SuperDriveTeleOp : TeleOpBase() {
 
         burstCommand = burst()
         driver.button(Button.CROSS).onTrue(burstCommand)
-        driver.button(Button.SQUARE).onTrue(instant { mark("MADE") })
-        driver.button(Button.TRIANGLE).onTrue(instant { mark("HIGH") })
-        driver.button(Button.CIRCLE).onTrue(instant { mark("LOW") })
+        driver.button(Button.DPAD_RIGHT).onTrue(instant { mark("MADE") })
+        driver.button(Button.DPAD_UP).onTrue(instant { mark("HIGH") })
+        driver.button(Button.DPAD_DOWN).onTrue(instant { mark("LOW") })
     }
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
@@ -146,7 +147,7 @@ class SuperDriveTeleOp : TeleOpBase() {
         }
         telemetryBag.section("Last burst") {
             put("burst", fed ?: if (burst == 0) "none" else "$burst not fed")
-            put("mark", mark ?: "Square made / Triangle high / Circle low")
+            put("mark", mark ?: "dpad right made / up high / down low")
         }
     }
 

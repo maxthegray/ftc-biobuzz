@@ -211,9 +211,10 @@ Panels (`ShotTuningConfig`).
 
 ### Super Drive
 
-Drive (robot-centric) and test the fitted shot. Gamepad1: sticks drive, R1/L1
-intake, R2/L2 feeder (blocker closed), Cross burst at the fitted RPM and hood
-for the goal distance, then Square made, Triangle too high, Circle too low.
+Drive (field-centric) and test the fitted shot. Gamepad1: sticks drive,
+Triangle heading reset, Circle field-centric toggle, R1/L1 intake, R2/L2 feeder
+(blocker closed), Cross burst at the fitted RPM and hood for the goal distance,
+then dpad right made, dpad up too high, dpad down too low.
 
 ## Logs
 
