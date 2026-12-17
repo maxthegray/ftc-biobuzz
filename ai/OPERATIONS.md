@@ -326,7 +326,9 @@ The Diagnostics OpMode **Super Drive** drives field-centric on gamepad1 with
 **Triangle** heading reset and **Circle** field-centric toggle, but no precision
 mode (`precisionOnR2 = false`), and
 shoots with the fitted `shotRpm`/`shotHood` for the camera's goal distance;
-the turret tracks either alliance's goal. **R1/L1** intake and **R2/L2**
+the turret tracks either alliance's goal, and while it sees none sweeps back
+and forth over ±180° (inside its reach) at `TurretConfig.scanDegPerS` (the
+sweep is fed to `track` as a manual stick, so a sighting takes over at once). **R1/L1** intake and **R2/L2**
 feeder as in Shot Tuning; **Cross** burst (feeds once `readyToFire`, for
 `ShotTuningConfig.feedMs`); **dpad right** made, **dpad up** too high,
 **dpad down** too low, each an event (`MADE`/`HIGH`/`LOW` followed by the burst's

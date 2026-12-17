@@ -9,6 +9,7 @@ import com.pedropathing.ivy.groups.Groups.sequential
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.AnalogInput
 import java.util.Locale
+import kotlin.math.pow
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
@@ -20,6 +21,7 @@ import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.TurretConfig
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.readyToFire
 import org.firstinspires.ftc.teamcode.subsystems.shotHood
@@ -30,7 +32,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * One person drives and tests the fitted `shotRpm` / `shotHood`. Field-centric
  * driving with [TeleOpBase]'s sticks, **Triangle** heading reset and **Circle**
  * field-centric toggle, but no precision mode; the turret tracks either
- * alliance's goal. Gamepad1:
+ * alliance's goal, and while it sees none sweeps back and forth over ±180° at
+ * [TurretConfig.scanDegPerS] to find one. Gamepad1:
  *  - **R1 / L1** (held): intake forward / backward at full power.
  *  - **R2 / L2** (held): feeder forward / backward at full power, blocker closed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
@@ -59,6 +62,7 @@ class SuperDriveTeleOp : TeleOpBase() {
     private var fed: String? = null
     private var mark: String? = null
     private var bursting = false
+    private var scanDirection = 1.0
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.standard + Preflight.mechanisms + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
@@ -73,7 +77,7 @@ class SuperDriveTeleOp : TeleOpBase() {
 
         turret.defaultCommand = trackGoal(turret, limelight, { tags, yaw ->
             goalLocks.map { it.goal(tags, yaw) to it.locked }.firstOrNull { it.second != null }?.first
-        })
+        }, manual = ::scan)
         intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
         transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
 
@@ -82,6 +86,14 @@ class SuperDriveTeleOp : TeleOpBase() {
         driver.button(Button.DPAD_RIGHT).onTrue(instant { mark("MADE") })
         driver.button(Button.DPAD_UP).onTrue(instant { mark("HIGH") })
         driver.button(Button.DPAD_DOWN).onTrue(instant { mark("LOW") })
+    }
+
+    /** The stick that sweeps the turret at [TurretConfig.scanDegPerS], reversing near ±180° or the end of its reach. */
+    private fun scan(): Double {
+        val reach = turret.reachDeg()
+        if (turret.targetDeg >= minOf(reach.endInclusive, 180.0) - SCAN_MARGIN_DEG) scanDirection = -1.0
+        if (turret.targetDeg <= maxOf(reach.start, -180.0) + SCAN_MARGIN_DEG) scanDirection = 1.0
+        return scanDirection * (TurretConfig.scanDegPerS / TurretConfig.manualDegPerS).pow(1.0 / TurretConfig.manualExponent)
     }
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
@@ -155,5 +167,9 @@ class SuperDriveTeleOp : TeleOpBase() {
         forward == backward -> 0.0
         forward -> 1.0
         else -> -1.0
+    }
+
+    private companion object {
+        const val SCAN_MARGIN_DEG = 10.0
     }
 }

@@ -211,7 +211,8 @@ Panels (`ShotTuningConfig`).
 
 ### Super Drive
 
-Drive (field-centric) and test the fitted shot. Gamepad1: sticks drive,
+Drive (field-centric) and test the fitted shot; with no goal in view the turret
+sweeps slowly back and forth to find one. Gamepad1: sticks drive,
 Triangle heading reset, Circle field-centric toggle, R1/L1 intake, R2/L2 feeder
 (blocker closed), Cross burst at the fitted RPM and hood for the goal distance,
 then dpad right made, dpad up too high, dpad down too low.
