@@ -17,7 +17,9 @@ import org.firstinspires.ftc.teamcode.vision.TagFixConfig
  * robot and turret are nearly still (frame latency isn't compensated). The
  * first fix snaps the pose once [SNAP_FRAMES] frames in a row agree; after
  * that each pulls it [TagFixConfig.gain] of the way. Writes x/y only, at most
- * every [WRITE_MS]. Logs the raised and lowered fixes and how far each is from
+ * every [WRITE_MS], and skips frames until the odometry reads the write back
+ * (or [READBACK_MS] passes), so a stale read isn't corrected twice. Logs
+ * the raised and lowered fixes and how far each is from
  * the odometry whether or not it corrects.
  */
 class TagFixSubsystem(
@@ -72,6 +74,7 @@ class TagFixSubsystem(
     private var pendingY = 0.0
     private var lastWriteNs = 0L
     private var writeNow = false
+    private var written: TagFix.FieldPoint? = null
 
     override fun periodic() {
         val now = clock.nanos()
@@ -84,6 +87,13 @@ class TagFixSubsystem(
         if (frame == 0L || frame == lastFrameNanos) return
         lastFrameNanos = frame
         val pose = drive.pose
+        written?.let {
+            if (hypot(pose.x() - it.x, pose.y() - it.y) > READBACK_IN && now - lastWriteNs < READBACK_MS * 1e6) {
+                status = "waiting for the write"
+                return
+            }
+            written = null
+        }
         val raised = TagFix.estimate(limelight.tags, pose.heading(), turretDeg, raised = true)
         val lowered = TagFix.estimate(limelight.tags, pose.heading(), turretDeg, raised = false)
         loweredResidualIn = (lowered as? TagFix.Result.Fix)?.let { hypot(it.x - pose.x(), it.y - pose.y()) } ?: Double.NaN
@@ -143,7 +153,9 @@ class TagFixSubsystem(
         if (!writeNow && (now - lastWriteNs < WRITE_MS * 1e6 || hypot(pendingX, pendingY) < MIN_WRITE_IN)) return
         if (!localizer.ready) return
         val pose = drive.pose
-        localizer.setXY(pose.x() + pendingX, pose.y() + pendingY)
+        val target = TagFix.FieldPoint(pose.x() + pendingX, pose.y() + pendingY)
+        localizer.setXY(target.x, target.y)
+        written = target
         pendingX = 0.0
         pendingY = 0.0
         writeNow = false
@@ -160,6 +172,8 @@ class TagFixSubsystem(
         const val SNAP_FRAMES = 5
         const val SNAP_AGREE_IN = 3.0
         const val WRITE_MS = 100.0
-        const val MIN_WRITE_IN = 0.1
+        const val MIN_WRITE_IN = 0.5
+        const val READBACK_IN = 1.0
+        const val READBACK_MS = 200.0
     }
 }
