@@ -591,8 +591,8 @@ private class AimHistory {
 object TurretConfig {
     /**
      * Servo position (0..1) that points the turret at the robot's front, set in
-     * Turret Test 2026-12-16. Position 0 is then −0.4 × 589 ≈ −236°, so the
-     * clockwise reach stops there, short of the −270° travel limit.
+     * Turret Test 2026-12-16. Position 0 is then −0.4 × 589 ≈ −236°, the
+     * clockwise end of [RobotConfig.Turret.TRAVEL_DEG].
      */
     @JvmField var forwardPosition = 0.400
 
