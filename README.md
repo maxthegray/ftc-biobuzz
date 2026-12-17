@@ -209,6 +209,12 @@ R2/L2 (held) feeder forward/backward (blocker stays closed). After a burst the s
 shows the distance and aim error. Settings are in
 Panels (`ShotTuningConfig`).
 
+### Super Drive
+
+Drive (robot-centric) and test the fitted shot. Gamepad1: sticks drive, R1/L1
+intake, R2/L2 feeder (blocker closed), Cross burst at the fitted RPM and hood
+for the goal distance, then Square made, Triangle too high, Circle too low.
+
 ## Logs
 
 Every op-mode records a `.wpilog` on the hub automatically (30 kept).

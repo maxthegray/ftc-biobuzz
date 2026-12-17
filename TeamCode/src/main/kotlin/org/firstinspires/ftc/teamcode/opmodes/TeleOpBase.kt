@@ -46,6 +46,12 @@ import org.firstinspires.ftc.teamcode.vision.TagSighting
  */
 abstract class TeleOpBase : OpModeBase() {
 
+    /**
+     * False frees R2, Triangle and Circle on gamepad1 for a one-person test
+     * op-mode: no precision mode, heading reset or field-centric toggle.
+     */
+    protected open val driverChords: Boolean get() = true
+
     /** Where a diagnostic starts. Null in a match: auto's handoff, or else the park pose. */
     protected open val diagnosticStartPose: Pose? get() = null
 
@@ -64,7 +70,7 @@ abstract class TeleOpBase : OpModeBase() {
                 forward = driver.leftStickY,
                 strafe = driver.leftStickX,
                 turn = driver.rightStickX,
-                precision = driver.r2 > 0.1,
+                precision = driverChords && driver.r2 > 0.1,
             )
         }
         drive.defaultCommand = drive.teleopCommand(input = stickInput)
@@ -86,6 +92,11 @@ abstract class TeleOpBase : OpModeBase() {
                 poseSource = poseSource,
             ),
         )
+        if (driverChords) bindDriverChords()
+        configureTeleop()
+    }
+
+    private fun bindDriverChords() {
         driver.button(Button.TRIANGLE).onTrue(
             // Claiming the drive preempts a path or assist: hard-snapping the
             // pose under a live path controller would command a large jerk.
@@ -102,7 +113,6 @@ abstract class TeleOpBase : OpModeBase() {
         driver.button(Button.CIRCLE).onTrue(
             instant { drive.toggleFieldCentric() },
         )
-        configureTeleop()
     }
 
     private fun pickStartPose(): Pair<Pose, PoseSource> {
