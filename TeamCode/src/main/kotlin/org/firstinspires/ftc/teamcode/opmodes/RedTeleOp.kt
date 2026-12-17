@@ -3,9 +3,6 @@ package org.firstinspires.ftc.teamcode.opmodes
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.instant
-import com.pedropathing.ivy.commands.Commands.waitUntil
-import com.pedropathing.ivy.groups.Groups.race
-import com.pedropathing.ivy.groups.Groups.sequential
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.AnalogInput
 import java.util.Locale
@@ -72,18 +69,14 @@ class RedTeleOp : TeleOpBase() {
     private lateinit var intake: IntakeSubsystem
     private lateinit var tagFix: TagFixSubsystem
     private lateinit var odometryGoal: OdometryGoalSubsystem
+    private lateinit var burst: Burst
     private lateinit var burstCommand: Command
 
-    private var burst = 0
-    private var startNs = 0L
-    private var feedNs: Long? = null
-    private var fed: String? = null
     private var mark: String? = null
-    private var bursting = false
+    private var markedBurst = 0
     private var scanDirection = 1.0
     private var goalSeenNs = 0L
     private var lockedCell: Cell? = null
-    private var shotSource = "camera"
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.standard + Preflight.mechanisms + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
@@ -104,7 +97,8 @@ class RedTeleOp : TeleOpBase() {
         intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
         transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
 
-        burstCommand = burst()
+        burst = Burst(robot, shooter, transfer, intake, turret, ::shotDistance, ::ready) { if (cameraOff) "odometry" else "camera" }
+        burstCommand = burst.command()
         driver.button(Button.CROSS).onTrue(
             instant {
                 if (outsideShootZones()) robot.recordEvent("BURST refused: outside the shoot zones") else Scheduler.schedule(burstCommand)
@@ -154,56 +148,16 @@ class RedTeleOp : TeleOpBase() {
         else -> readyToFire(shooter, turret)
     }
 
-    private fun feeding(): Boolean {
-        if (feedNs == null && ready()) feedNs = robot.clock.nanos().also { startFeed() }
-        return feedNs?.let { msSince(it) < ShotTuningConfig.feedMs } ?: false
-    }
-
-    private fun burstDone(): Boolean = feedNs?.let { msSince(it) >= ShotTuningConfig.feedMs + ShotTuningConfig.tailMs }
-        ?: (msSince(startNs) >= ShotTuningConfig.spinUpTimeoutMs)
-
-    private fun burst(): Command = logged(
-        "Burst",
-        sequential(
-            instant {
-                burst++
-                startNs = robot.clock.nanos()
-                feedNs = null
-                fed = null
-                mark = null
-            },
-            race(
-                waitUntil(::burstDone),
-                shooter.forDistance(::shotDistance),
-                transfer.feed(::feeding),
-                feedWhile(::feeding, intake.collect()),
-            ),
-        ),
-    )
-
-    private fun startFeed() {
-        val distance = shotDistance()
-        shotSource = if (cameraOff) "odometry" else "camera"
-        fed = String.format(
-            Locale.US,
-            "%d distance=%.1f rpm=%.0f target=%.0f hood=%.3f aimError=%.2f source=%s",
-            burst, distance, shooter.rpm, shooter.targetRpm, shotHood(distance), turret.aimErrorDeg, shotSource,
-        )
-        robot.recordEvent("BURST $fed")
-    }
-
     private fun mark(what: String) {
-        val last = fed ?: return
+        val last = burst.fed ?: return
         if (Scheduler.isScheduled(burstCommand)) return
         mark = what
+        markedBurst = burst.count
         robot.recordEvent("$what $last")
     }
 
     override fun onLoop() {
-        val running = Scheduler.isScheduled(burstCommand)
-        if (bursting && !running && feedNs == null) robot.recordEvent("BURST $burst not fed: never ready to fire")
-        bursting = running
-        robot.logEveryLoop = running
+        robot.logEveryLoop = Scheduler.isScheduled(burstCommand)
 
         val distance = shotDistance()
         telemetryBag.section("Shot") {
@@ -228,8 +182,8 @@ class RedTeleOp : TeleOpBase() {
             put("heading off by °", tagFix.headingErrorDeg, decimals = 1)
         }
         telemetryBag.section("Last burst") {
-            put("burst", fed ?: if (burst == 0) "none" else "$burst not fed")
-            put("mark", mark ?: "dpad right made / up high / down low")
+            put("burst", burst.fed ?: if (burst.count == 0) "none" else "${burst.count} not fed")
+            put("mark", mark.takeIf { markedBurst == burst.count } ?: "dpad right made / up high / down low")
         }
     }
 

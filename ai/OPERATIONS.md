@@ -83,11 +83,12 @@ chassis in a comment next to pasted values. Foresight and Tests drive through
 After AutoTune's Tests (Hold, Line, Curve) look right, run **Red Auto** on
 a field: place the robot at its start pose (48, 9, facing the audience-left
 wall, 180°) with four preloads before INIT, and keep a hand on stop. It
-shoots the preload, sweeps the GARDEN (intake on) and shoots, crosses into
-the far FLOWER (intake on) and shoots, then parks in the LOADING ZONE. A shot
-fires only on the camera's goal; with the raised CELL out of sight it is
-skipped after 2.5 s (`SHOT <n> skipped: never ready`) and the balls are kept.
-Each fed shot logs `SHOT <n> distance rpm target aimError`.
+shoots the preload, sweeps the GARDEN (intake on), shoots, crosses into the
+far FLOWER (intake on), shoots, then parks in the LOADING ZONE. Each shot
+drives to its shooting position and fires a `Burst`, the same command as
+teleop's Cross, so the log shows the same `BURST <n> …` events. It fires
+only on the camera's goal; with the raised CELL out of sight it ends unfed
+after `spinUpTimeoutMs` (`BURST <n> not fed`) and the balls are kept.
 Endpoint drift with low `follow/translationalErrorIn` is localization; high
 error is following or battery.
 
