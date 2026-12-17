@@ -60,6 +60,9 @@ class TagFixSubsystem(
     var snapped = false
         private set
 
+    /** A write hasn't read back yet: the pose may be about to move. */
+    val settling: Boolean get() = written != null
+
     /** x/y writes this run. */
     var writes = 0
         private set

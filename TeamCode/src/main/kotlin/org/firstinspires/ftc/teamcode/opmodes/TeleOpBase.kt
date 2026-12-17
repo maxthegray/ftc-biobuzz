@@ -133,6 +133,7 @@ abstract class TeleOpBase : OpModeBase() {
         goal: (List<TagSighting>, Double) -> GoalSighting?,
         manual: () -> Double = { 0.0 },
         override: () -> Boolean = { false },
+        odometryGoal: () -> Double = { Double.NaN },
     ): Command = turret.track(
         goal = { yaw -> goal(limelight.tags, yaw) },
         captureNanos = { limelight.captureNanos },
@@ -140,6 +141,7 @@ abstract class TeleOpBase : OpModeBase() {
         robotVelocity = { drive.liveVelocity },
         manual = manual,
         override = override,
+        odometryGoal = odometryGoal,
     )
 
     /** Register additional subsystems and wire trigger bindings here. */

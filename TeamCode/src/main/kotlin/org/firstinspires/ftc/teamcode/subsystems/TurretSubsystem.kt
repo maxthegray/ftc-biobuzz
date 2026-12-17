@@ -29,6 +29,9 @@ enum class AimMode {
     /** The camera sees the goal and the turret points at it. */
     CAMERA,
 
+    /** No stick, no goal in view: the turret points where odometry puts the goal. */
+    ODOMETRY,
+
     /** No stick, no goal: the turret keeps its field direction while the robot turns. */
     HOLD,
 
@@ -145,7 +148,7 @@ class TurretSubsystem(
     /**
      * Where the goal is now, degrees CCW from the robot's front: the camera's
      * last frame, corrected for how far the turret and robot turned since its
-     * image was taken. NaN without a goal.
+     * image was taken, or in `ODOMETRY` where odometry puts it. NaN without a goal.
      */
     var goalAngleDeg: Double = Double.NaN
         private set
@@ -266,8 +269,9 @@ class TurretSubsystem(
      * unless [override] is held. With no goal (or [override]), a [manual]
      * stick (-1..1, CCW positive) past [TurretConfig.manualDeadband] turns it
      * at up to [TurretConfig.manualDegPerS]; with neither it holds its field
-     * direction. At the end of its reach (with [leadDeg]) it swings 360° back
-     * and carries on.
+     * direction, unless [odometryGoal] (degrees CCW from the robot's front;
+     * NaN for none) says where the goal is: then it points there. At the end
+     * of its reach (with [leadDeg]) it swings 360° back and carries on.
      *
      * [goal] gets the camera's yaw when the image was taken ([angleDeg]
      * + robot heading, degrees CCW), for `GoalLock`. [captureNanos] is when the camera took the current frame's image
@@ -289,6 +293,7 @@ class TurretSubsystem(
         robotVelocity: () -> Velocity?,
         manual: () -> Double = { 0.0 },
         override: () -> Boolean = { false },
+        odometryGoal: () -> Double = { Double.NaN },
     ): Command = logged(
         "Turret track",
         infinite {
@@ -310,10 +315,12 @@ class TurretSubsystem(
             goalHeightIn = sighting?.heightIn ?: Double.NaN
             val stick = manual().takeIf { it.isFinite() } ?: 0.0
             val steering = abs(stick) > TurretConfig.manualDeadband && (sighting == null || override())
+            val odometryDeg = odometryGoal()
 
             aimMode = when {
                 steering -> AimMode.MANUAL
                 sighting != null -> AimMode.CAMERA
+                odometryDeg.isFinite() -> AimMode.ODOMETRY
                 else -> AimMode.HOLD
             }
             when (aimMode) {
@@ -324,6 +331,7 @@ class TurretSubsystem(
                     aimAround(aimDeg - turnedDeg)
                     correctFromCamera(sighting!!, captureNs)
                 }
+                AimMode.ODOMETRY -> aimAround(odometryDeg + 360.0 * Math.round((aimDeg - odometryDeg) / 360.0))
                 else -> aimAround(aimDeg - turnedDeg)
             }
             if (aimMode != AimMode.CAMERA) {
@@ -334,6 +342,7 @@ class TurretSubsystem(
             goalAngleDeg = frameGoalDeg - (headingDeg - frameHeadingDeg)
             leadDeg = leadFor(robotVelocity())
             if (swingAround(aimDeg + leadDeg)) goalAngleDeg = frameGoalDeg - (headingDeg - frameHeadingDeg)
+            if (aimMode == AimMode.ODOMETRY) goalAngleDeg = aimDeg
             aimErrorDeg = goalAngleDeg - angleDeg
             targetDeg = withinTravel(aimDeg + leadDeg)
 

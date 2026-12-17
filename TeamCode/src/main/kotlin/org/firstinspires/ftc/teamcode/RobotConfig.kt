@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode
 
 import com.pedropathing.math.Pose
+import org.firstinspires.ftc.teamcode.core.Alliance
 
 /**
  * Central list of hardware-map names, wiring-level knobs, and season constants.
@@ -118,6 +119,27 @@ object RobotConfig {
          * assumes `alliance.mirror(PARK_RED)` when auto hands over no pose.
          */
         val PARK_RED = Pose(16.0, 106.0, Math.PI / 2)
+
+        /**
+         * Where the shoot button does nothing, RED coordinates (Pedro inches;
+         * `noShoot` mirrors them for BLUE). Checked against the robot's
+         * centre, only once the pose is known (a tag fix or auto's handoff).
+         */
+        val NO_SHOOT_RED: List<Box> = emptyList()
+
+        fun noShoot(alliance: Alliance): List<Box> = NO_SHOOT_RED.map { box ->
+            if (alliance == Alliance.RED) {
+                box
+            } else {
+                val length = Field.LENGTH_INCHES
+                Box(length - box.xMax, length - box.yMax, length - box.xMin, length - box.yMin)
+            }
+        }
+    }
+
+    /** A field rectangle, Pedro inches. */
+    data class Box(val xMin: Double, val yMin: Double, val xMax: Double, val yMax: Double) {
+        operator fun contains(p: Pose): Boolean = p.x() in xMin..xMax && p.y() in yMin..yMax
     }
 
     /** Game-level constants that change every season. Edit when the new game launches. */

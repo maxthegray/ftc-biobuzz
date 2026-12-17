@@ -410,7 +410,9 @@ implements the fault policy in lifecycle rule 5.
   Limelight's angle order is unverified. In teleop the operator aims roughly
   with the right stick until the camera sees the goal, which then takes over
   (R3 + stick overrides). Only Super Drive touches x/y: the HIVE tags correct
-  it (`TagFix`), and nothing aims with it yet. Never shoot without a goal.
+  it (`TagFix`), and it remembers where the camera saw the goal
+  (`OdometryGoalSubsystem`) to aim there when the goal is out of view. Never
+  shoot without a goal, except Super Drive with the Limelight disconnected.
   The full HIVE estimator is at git tag `vision-full`.
 - **The turret is positional servos checked by an encoder.** It commands an
   angle; the servos land on it and hold it, so a stopped turret is at its

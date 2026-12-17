@@ -1,0 +1,102 @@
+package org.firstinspires.ftc.teamcode.subsystems
+
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import org.firstinspires.ftc.teamcode.RobotConfig
+import org.firstinspires.ftc.teamcode.core.SubsystemBase
+import org.firstinspires.ftc.teamcode.vision.Cell
+
+/**
+ * Where the goal is in the odometry's frame, learned from the camera, so the
+ * turret can aim and the shooter can get a distance when the camera can't see
+ * it. While tracking a centred goal, each loop puts the CELL opening at the
+ * turret axis plus [TurretSubsystem.goalDistanceIn] along heading +
+ * [TurretSubsystem.goalAngleDeg], and averages it in ([LEARN_SHARE]). That
+ * is the camera's own distance, so the shot fit applies unchanged. A
+ * different CELL starts over (the HIVE pivoted). [forget] when the pose
+ * jumps (a tag fix snap, a heading reset); nothing is learned while a tag fix
+ * write settles or the robot moves fast (the frame is about 50 ms old).
+ */
+class OdometryGoalSubsystem(
+    private val turret: TurretSubsystem,
+    private val drive: MecanumDriveSubsystem,
+    private val tagFix: TagFixSubsystem,
+    private val lockedCell: () -> Cell?,
+) : SubsystemBase("OdometryGoal") {
+
+    /** The remembered CELL, or "none". */
+    var cell = "none"
+        private set
+
+    var goalX = Double.NaN
+        private set
+    var goalY = Double.NaN
+        private set
+
+    /** Turret axis to the remembered goal, inches, horizontal; NaN without one. */
+    var distanceIn = Double.NaN
+        private set
+
+    /** The remembered goal, degrees CCW from the robot's front, in (−180, 180]; NaN without one. */
+    var bearingDeg = Double.NaN
+        private set
+
+    private var learned: Cell? = null
+    private var snapped = false
+
+    fun forget() {
+        learned = null
+        cell = "none"
+        goalX = Double.NaN
+        goalY = Double.NaN
+    }
+
+    override fun periodic() {
+        if (tagFix.snapped != snapped) {
+            snapped = tagFix.snapped
+            forget()
+        }
+        val pose = drive.pose
+        val heading = pose.heading()
+        val axisX = pose.x() + RobotConfig.Turret.AXIS_FORWARD_IN * cos(heading)
+        val axisY = pose.y() + RobotConfig.Turret.AXIS_FORWARD_IN * sin(heading)
+        learn(axisX, axisY, heading)
+        if (goalX.isFinite()) {
+            distanceIn = hypot(goalX - axisX, goalY - axisY)
+            bearingDeg = (Math.toDegrees(atan2(goalY - axisY, goalX - axisX) - heading) + 180.0).mod(360.0) - 180.0
+        } else {
+            distanceIn = Double.NaN
+            bearingDeg = Double.NaN
+        }
+    }
+
+    private fun learn(axisX: Double, axisY: Double, heading: Double) {
+        val c = lockedCell() ?: return
+        val d = turret.goalDistanceIn
+        val angle = turret.goalAngleDeg
+        val velocity = drive.liveVelocity ?: return
+        if (turret.aimMode != AimMode.CAMERA || !turret.goalCentred || !d.isFinite() || !angle.isFinite()) return
+        if (tagFix.settling || hypot(velocity.vx, velocity.vy) > MAX_SPEED_IN_PER_S || abs(Math.toDegrees(velocity.omega)) > MAX_TURN_DEG_PER_S) return
+        val direction = heading + Math.toRadians(angle)
+        val x = axisX + d * cos(direction)
+        val y = axisY + d * sin(direction)
+        if (c != learned || !goalX.isFinite()) {
+            learned = c
+            cell = c.name
+            goalX = x
+            goalY = y
+        } else {
+            goalX += LEARN_SHARE * (x - goalX)
+            goalY += LEARN_SHARE * (y - goalY)
+        }
+    }
+
+    private companion object {
+        const val LEARN_SHARE = 0.2
+        const val MAX_SPEED_IN_PER_S = 20.0
+        const val MAX_TURN_DEG_PER_S = 60.0
+    }
+}

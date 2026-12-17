@@ -20,7 +20,10 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.opmodes.TeleOpBase
 import org.firstinspires.ftc.teamcode.opmodes.feedWhile
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.AimMode
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem.PoseSource
+import org.firstinspires.ftc.teamcode.subsystems.OdometryGoalSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TagFixSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
@@ -29,6 +32,7 @@ import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.readyToFire
 import org.firstinspires.ftc.teamcode.subsystems.shotHood
 import org.firstinspires.ftc.teamcode.subsystems.shotRpm
+import org.firstinspires.ftc.teamcode.vision.Cell
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
@@ -50,6 +54,13 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * The HIVE tags correct the odometry's x/y ([TagFixSubsystem]) whenever the
  * robot and turret are nearly still. On the park guess (no auto handoff),
  * square up and press Triangle first.
+ *
+ * [OdometryGoalSubsystem] remembers where the camera last saw the goal. With
+ * the goal out of view for [SCAN_DELAY_MS] the turret aims there instead of
+ * sweeping (it sweeps only with nothing remembered). Only with the Limelight
+ * disconnected does a burst shoot by odometry: its distance, and ready once
+ * the turret is on the remembered goal, and only with a known pose. Cross does
+ * nothing inside [RobotConfig.Match.noShoot] once the pose is known.
  */
 @TeleOp(name = "Super Drive", group = "Diagnostics")
 class SuperDriveTeleOp : TeleOpBase() {
@@ -62,6 +73,7 @@ class SuperDriveTeleOp : TeleOpBase() {
     private lateinit var transfer: TransferSubsystem
     private lateinit var intake: IntakeSubsystem
     private lateinit var tagFix: TagFixSubsystem
+    private lateinit var odometryGoal: OdometryGoalSubsystem
     private lateinit var burstCommand: Command
 
     private var burst = 0
@@ -72,6 +84,8 @@ class SuperDriveTeleOp : TeleOpBase() {
     private var bursting = false
     private var scanDirection = 1.0
     private var goalSeenNs = 0L
+    private var lockedCell: Cell? = null
+    private var shotSource = "camera"
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.standard + Preflight.mechanisms + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
@@ -83,16 +97,24 @@ class SuperDriveTeleOp : TeleOpBase() {
         transfer = robot.register(TransferSubsystem(robot.clock))
         intake = robot.register(IntakeSubsystem())
         tagFix = robot.register(TagFixSubsystem(limelight, turret, drive, localizer, robot.clock) { headingKnown })
+        odometryGoal = robot.register(OdometryGoalSubsystem(turret, drive, tagFix) { lockedCell })
         val goalLocks = Alliance.entries.map { GoalLock(it, robot.clock) }
 
         turret.defaultCommand = trackGoal(turret, limelight, { tags, yaw ->
-            goalLocks.map { it.goal(tags, yaw) to it.locked }.firstOrNull { it.second != null }?.first
-        }, manual = ::scan)
+            val (goal, cell) = goalLocks.map { it.goal(tags, yaw) to it.locked }.firstOrNull { it.second != null } ?: (null to null)
+            lockedCell = cell
+            goal
+        }, manual = ::scan, odometryGoal = ::odometryAim)
         intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
         transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
 
         burstCommand = burst()
-        driver.button(Button.CROSS).onTrue(burstCommand)
+        driver.button(Button.CROSS).onTrue(
+            instant {
+                if (inNoShootZone()) robot.recordEvent("BURST refused: no-shoot zone") else Scheduler.schedule(burstCommand)
+            },
+        )
+        driver.button(Button.TRIANGLE).onTrue(instant { odometryGoal.forget() })
         driver.button(Button.DPAD_RIGHT).onTrue(instant { mark("MADE") })
         driver.button(Button.DPAD_UP).onTrue(instant { mark("HIGH") })
         driver.button(Button.DPAD_DOWN).onTrue(instant { mark("LOW") })
@@ -107,7 +129,7 @@ class SuperDriveTeleOp : TeleOpBase() {
     private fun scan(): Double {
         if (turret.goalTxDeg.isFinite()) goalSeenNs = robot.clock.nanos()
         val swinging = abs(turret.targetDeg - turret.leadDeg - turret.angleDeg) > SWINGING_DEG
-        if (msSince(goalSeenNs) < SCAN_DELAY_MS || swinging) return 0.0
+        if (msSince(goalSeenNs) < SCAN_DELAY_MS || swinging || odometryGoal.bearingDeg.isFinite()) return 0.0
         val reach = turret.reachDeg()
         if (turret.angleDeg >= minOf(reach.endInclusive, 180.0) - SCAN_MARGIN_DEG) scanDirection = -1.0
         if (turret.angleDeg <= maxOf(reach.start, -180.0) + SCAN_MARGIN_DEG) scanDirection = 1.0
@@ -116,10 +138,28 @@ class SuperDriveTeleOp : TeleOpBase() {
         return sign(degPerS) * (abs(degPerS) / TurretConfig.manualDegPerS).coerceAtMost(1.0).pow(1.0 / TurretConfig.manualExponent)
     }
 
+    /** Where odometry puts the remembered goal, once the camera has lost it for [SCAN_DELAY_MS]; else NaN. */
+    private fun odometryAim(): Double = if (msSince(goalSeenNs) < SCAN_DELAY_MS) Double.NaN else odometryGoal.bearingDeg
+
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
 
+    private val cameraOff: Boolean get() = !limelight.connected
+
+    /** A tag fix has placed the robot, or auto handed its pose over: the field position can be trusted. */
+    private val poseKnown: Boolean get() = tagFix.snapped || localizer.poseSource == PoseSource.AUTO
+
+    private fun inNoShootZone(): Boolean = poseKnown && RobotConfig.Match.noShoot(alliance).any { drive.pose in it }
+
+    private fun shotDistance(): Double = if (cameraOff) odometryGoal.distanceIn else turret.goalDistanceIn
+
+    private fun ready(): Boolean = when {
+        inNoShootZone() -> false
+        cameraOff -> poseKnown && shooter.atSpeed && turret.aimMode == AimMode.ODOMETRY && turret.onTarget && odometryGoal.distanceIn.isFinite()
+        else -> readyToFire(shooter, turret)
+    }
+
     private fun feeding(): Boolean {
-        if (feedNs == null && readyToFire(shooter, turret)) feedNs = robot.clock.nanos().also { startFeed() }
+        if (feedNs == null && ready()) feedNs = robot.clock.nanos().also { startFeed() }
         return feedNs?.let { msSince(it) < ShotTuningConfig.feedMs } ?: false
     }
 
@@ -138,7 +178,7 @@ class SuperDriveTeleOp : TeleOpBase() {
             },
             race(
                 waitUntil(::burstDone),
-                shooter.forDistance { turret.goalDistanceIn },
+                shooter.forDistance(::shotDistance),
                 transfer.feed(::feeding),
                 feedWhile(::feeding, intake.collect()),
             ),
@@ -146,11 +186,12 @@ class SuperDriveTeleOp : TeleOpBase() {
     )
 
     private fun startFeed() {
-        val distance = turret.goalDistanceIn
+        val distance = shotDistance()
+        shotSource = if (cameraOff) "odometry" else "camera"
         fed = String.format(
             Locale.US,
-            "%d distance=%.1f rpm=%.0f target=%.0f hood=%.3f aimError=%.2f",
-            burst, distance, shooter.rpm, shooter.targetRpm, shotHood(distance), turret.aimErrorDeg,
+            "%d distance=%.1f rpm=%.0f target=%.0f hood=%.3f aimError=%.2f source=%s",
+            burst, distance, shooter.rpm, shooter.targetRpm, shotHood(distance), turret.aimErrorDeg, shotSource,
         )
         robot.recordEvent("BURST $fed")
     }
@@ -168,13 +209,17 @@ class SuperDriveTeleOp : TeleOpBase() {
         bursting = running
         robot.logEveryLoop = running
 
-        val distance = turret.goalDistanceIn
+        val distance = shotDistance()
         telemetryBag.section("Shot") {
             put("distance in", distance, decimals = 1)
+            put("from", if (cameraOff) "odometry (camera off)" else "camera")
+            put("camera / odometry in", String.format(Locale.US, "%.1f / %.1f", turret.goalDistanceIn, odometryGoal.distanceIn))
+            put("remembered goal", odometryGoal.cell)
+            put("no-shoot zone", if (!poseKnown) "pose not known" else inNoShootZone().toString())
             put("fitted rpm", if (distance.isFinite()) shotRpm(distance) else Double.NaN, decimals = 0)
             put("fitted hood", if (distance.isFinite()) shotHood(distance) else Double.NaN, decimals = 3)
             put("actual rpm", shooter.rpm, decimals = 0)
-            put("ready to fire", readyToFire(shooter, turret))
+            put("ready to fire", ready())
             put("turret", turret.aimMode.name)
         }
         telemetryBag.section("Pose") {

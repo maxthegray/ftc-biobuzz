@@ -352,6 +352,18 @@ or too close to the pivot (`raisedRowFromPivotIn`, 12.5 in, not measured)
 shows as a y error that flips sign between the two HIVE sides. `heading off
 by °` is the camera's view of the heading + turret error, not corrected.
 
+While the camera tracks a centred goal, `OdometryGoalSubsystem` (channels
+`OdometryGoal/*`) remembers where the opening is in the odometry's frame,
+from the camera's own distance. With the goal out of view for 300 ms the
+turret aims there (`ODOMETRY` aim mode); it sweeps only with nothing
+remembered. A tag fix snap or Triangle forgets it. Bursts use the camera's
+distance; only with the Limelight disconnected do they use the remembered
+goal's distance and fire once the turret is on it (`source=odometry` in the
+`BURST` event), and only with a known pose. **Cross** does nothing inside
+`RobotConfig.Match.NO_SHOOT_RED` boxes once the pose is known (tag fix or
+auto handoff). Compare `Turret/goalDistanceIn` with `OdometryGoal/distanceIn`
+in a log to see how far odometry distances wander.
+
 ## Logging
 
 Logging is automatic; see [ai/LOGGING.md](LOGGING.md) for WPILOG channels,

@@ -29,6 +29,7 @@ class TurretTrackingTest {
     private var distanceIn: Double? = null
     private var stick = 0.0
     private var overrideHeld = false
+    private var odometryDeg = Double.NaN
 
     @Before
     fun setUp() {
@@ -78,6 +79,7 @@ class TurretTrackingTest {
             robotVelocity = { velocity },
             manual = { stick },
             override = { overrideHeld },
+            odometryGoal = { odometryDeg },
         ),
     )
 
@@ -183,6 +185,34 @@ class TurretTrackingTest {
         tick()
         assertEquals(AimMode.HOLD, turret.aimMode)
         assertEquals(-15.0, turret.targetDeg, 1e-6)
+    }
+
+    @Test
+    fun withNoGoalInViewTheTurretAimsWhereOdometryPutsIt() {
+        track()
+        tick()
+        odometryDeg = 40.0
+        repeat(20) { tick() }
+        assertEquals(AimMode.ODOMETRY, turret.aimMode)
+        assertEquals(40.0, turret.targetDeg, 1e-6)
+        assertEquals(40.0, turret.goalAngleDeg, 1e-6)
+        assertTrue(turret.onTarget)
+
+        frame(5.0)
+        tick()
+        assertEquals(AimMode.CAMERA, turret.aimMode)
+    }
+
+    @Test
+    fun theOdometryAimTakesTheNearestTurn() {
+        track()
+        tick()
+        stick = -1.0
+        repeat(5) { tick(100.0) }
+        stick = 0.0
+        odometryDeg = 170.0
+        tick()
+        assertEquals(-100.0, turret.targetDeg, 1e-6)
     }
 
     @Test
