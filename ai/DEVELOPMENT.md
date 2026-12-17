@@ -304,7 +304,11 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   records `stopErrorDeg`, measured minus target (over 3° is a Health
   warning), and within 15° the measured angle takes `targetDeg`. The first
   stop after power-up, or after reads over 100 ms apart (which could hide a
-  whole encoder turn of 122.7°), is taken as it is.
+  whole encoder turn of 122.7°), is taken as it is. A read that moved more
+  than twice `maxTurretDegPerS` allows (+5°) is skipped, up to 2 in a row: the
+  analog output slewing through its wrap can be caught halfway, which counted
+  a whole encoder turn wrong on 2026-12-16. A `measuredDeg` over 15° outside
+  `reachDeg()` is impossible, so it goes NaN (the model) until the next stop.
 - `angleDeg` is `measuredDeg`, or without a working encoder a model: the
   target from `servoLagMs` ago, reached at `maxTurretDegPerS`. If the measured
   angle stays over 30° from the target for 0.5 s with the encoder still (a jam,
@@ -331,15 +335,19 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
   turn, so the turret keeps its field direction. Heading only, never x/y
   (the lead uses velocity, not position). The driver's Triangle heading reset
   calls `headingReset` with the jump, so it isn't taken for a turn.
-- **360° swing:** when the aim would pass the end of `reachDeg()` in any
-  `track` mode, it moves a whole turn the other way (about 1 s) and carries on
+- **360° swing:** when the aim, or the led target (aim + `leadDeg`), would
+  pass the end of `reachDeg()` in any `track` mode, it moves a whole turn the
+  other way (about 1 s) and carries on
   from there; after it the turret is 180° from the other end, so it can't
   swing back and forth. `onTarget` is false until it lands. No swing during an
-  `encoderFault`, and `aim(deg)` stops at the end instead. Nothing predicts the
-  swing or starts it early.
+  `encoderFault`, and `aim(deg)` stops at the end instead. The lead starts it
+  early while turning, so it doesn't wait at the end for a goal that has gone
+  past. The aim keeps following the turn during the swing, so it lands on
+  where the goal is then.
 - **Lead** (`leadDeg`): the turret trails a moving goal by about `leadMs`, so
   the servos are sent that far ahead: the goal's angular speed × `leadMs`, at
-  most `maxLeadDeg` each way (10° at 140 ms: faster than 71°/s still trails).
+  most `maxLeadDeg` each way (60° at 190 ms: faster than 316°/s still trails).
+  The 2026-12-16 logs showed it trailing about 190 ms.
   The speed comes from `drive.liveVelocity`: minus the robot's turn, plus, in
   `CAMERA` with a `goalDistanceIn`, the turret axis's speed across the line to
   the goal over that distance. `HOLD` leads the turn only; `MANUAL` and `aim`

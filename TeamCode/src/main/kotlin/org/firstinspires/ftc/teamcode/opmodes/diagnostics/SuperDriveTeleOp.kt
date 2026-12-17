@@ -9,7 +9,9 @@ import com.pedropathing.ivy.groups.Groups.sequential
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.AnalogInput
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.pow
+import kotlin.math.sign
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
@@ -63,6 +65,7 @@ class SuperDriveTeleOp : TeleOpBase() {
     private var mark: String? = null
     private var bursting = false
     private var scanDirection = 1.0
+    private var goalSeenNs = 0L
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.standard + Preflight.mechanisms + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
@@ -88,12 +91,22 @@ class SuperDriveTeleOp : TeleOpBase() {
         driver.button(Button.DPAD_DOWN).onTrue(instant { mark("LOW") })
     }
 
-    /** The stick that sweeps the turret at [TurretConfig.scanDegPerS], reversing near ±180° or the end of its reach. */
+    /**
+     * The stick that sweeps the turret across the field at
+     * [TurretConfig.scanDegPerS], reversing near ±180° or the end of its reach.
+     * It holds the goal's last direction for [SCAN_DELAY_MS] after losing it,
+     * and while a swing hasn't landed.
+     */
     private fun scan(): Double {
+        if (turret.goalTxDeg.isFinite()) goalSeenNs = robot.clock.nanos()
+        val swinging = abs(turret.targetDeg - turret.leadDeg - turret.angleDeg) > SWINGING_DEG
+        if (msSince(goalSeenNs) < SCAN_DELAY_MS || swinging) return 0.0
         val reach = turret.reachDeg()
-        if (turret.targetDeg >= minOf(reach.endInclusive, 180.0) - SCAN_MARGIN_DEG) scanDirection = -1.0
-        if (turret.targetDeg <= maxOf(reach.start, -180.0) + SCAN_MARGIN_DEG) scanDirection = 1.0
-        return scanDirection * (TurretConfig.scanDegPerS / TurretConfig.manualDegPerS).pow(1.0 / TurretConfig.manualExponent)
+        if (turret.angleDeg >= minOf(reach.endInclusive, 180.0) - SCAN_MARGIN_DEG) scanDirection = -1.0
+        if (turret.angleDeg <= maxOf(reach.start, -180.0) + SCAN_MARGIN_DEG) scanDirection = 1.0
+        val turnDegPerS = drive.liveVelocity?.omega?.takeIf { it.isFinite() }?.let { Math.toDegrees(it) } ?: 0.0
+        val degPerS = scanDirection * TurretConfig.scanDegPerS - turnDegPerS
+        return sign(degPerS) * (abs(degPerS) / TurretConfig.manualDegPerS).coerceAtMost(1.0).pow(1.0 / TurretConfig.manualExponent)
     }
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
@@ -171,5 +184,7 @@ class SuperDriveTeleOp : TeleOpBase() {
 
     private companion object {
         const val SCAN_MARGIN_DEG = 10.0
+        const val SCAN_DELAY_MS = 300.0
+        const val SWINGING_DEG = 90.0
     }
 }

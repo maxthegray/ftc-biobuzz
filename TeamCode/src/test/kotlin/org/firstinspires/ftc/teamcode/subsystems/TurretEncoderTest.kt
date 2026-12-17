@@ -248,6 +248,31 @@ class TurretEncoderTest {
     }
 
     @Test
+    fun aReadCaughtHalfwayThroughTheWrapIsSkipped() {
+        startAt(0.0)
+        val volts = encoderVolts()
+        moveTo(3.0)
+        // The output slews through half its range for one read as it wraps.
+        encoder.volts = (volts + RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS / 2).mod(RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS)
+        clock.advanceMs(20.0)
+        turret.periodic()
+        assertEquals(3.0, turret.measuredDeg, 1e-6)
+        moveTo(6.0)
+        assertEquals(6.0, turret.measuredDeg, 1e-6)
+    }
+
+    @Test
+    fun aMeasuredAngleOutsideTheReachStartsOver() {
+        startAt(250.0)
+        Scheduler.schedule(turret.aim { 260.0 })
+        // The turret really is at 290°: the encoder must have lost count.
+        moveTo(290.0)
+        assertTrue(turret.measuredDeg.isNaN())
+        repeat(60) { tick() }
+        assertEquals(260.0, turret.measuredDeg, 1e-6)
+    }
+
+    @Test
     fun aWorkingEncoderNeverFaults() {
         for (target in listOf(0.0, 90.0, -200.0, 260.0)) {
             Scheduler.schedule(turret.aim { target })
@@ -390,6 +415,22 @@ class TurretEncoderTest {
             assertEquals(wrap(goal - wrappedHeadingDeg), physicalDeg, 1.5)
             assertFalse(turret.encoderFault)
         }
+    }
+
+    @Test
+    fun aTurningRobotSwingsTheTurretBeforeTheGoalReachesTheEnd() {
+        TurretConfig.leadMs = 200.0
+        TurretConfig.maxLeadDeg = 60.0
+        wrappedHeadingDeg = 0.0
+        startAt(-200.0)
+        val targets = mutableListOf<Double>()
+        var aimAtSwing = Double.NaN
+        trackFor(1.0, turnDegPerS = 150.0) {
+            if (targets.isNotEmpty() && abs(turret.targetDeg - targets.last()) > 180.0 && aimAtSwing.isNaN()) aimAtSwing = targets.last() - turret.leadDeg
+            targets += turret.targetDeg
+        }
+        assertEquals(1, swings(targets))
+        assertTrue("swung with the aim at $aimAtSwing", aimAtSwing > -255.0)
     }
 
     @Test

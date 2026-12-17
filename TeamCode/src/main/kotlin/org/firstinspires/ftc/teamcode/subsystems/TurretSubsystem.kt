@@ -70,6 +70,7 @@ class TurretSubsystem(
     private var startedNs = 0L
     private var stopChecked = false
     private var lastReadNs = 0L
+    private var skippedReads = 0
 
     /** Where the aim is, without the lead: the camera and the robot's turn move this, never [targetDeg]. */
     private var aimDeg = 0.0
@@ -187,7 +188,11 @@ class TurretSubsystem(
      * times per turret turn, far less than half a turn per loop, so each loop
      * adds its change to [measuredDeg]: no zero, through a jam too. After a
      * gap over [MAX_READ_GAP_NS] it could be a whole encoder turn off, so it
-     * starts over like at power-up. Once the
+     * starts over like at power-up. A read further from the last than twice
+     * [TurretConfig.maxTurretDegPerS] allows is skipped: the analog output
+     * passing through its wrap can be caught halfway, a whole encoder turn
+     * off. A [measuredDeg] outside the reach is impossible, so it starts over
+     * then too. Once the
      * turret has held still [STILL_NS] with the command steady for
      * [COMMAND_HOLD_NS] (the servos start up to about 0.23 s late), it has
      * stopped: [stopErrorDeg] records the difference, and within [ARRIVED_DEG]
@@ -204,7 +209,18 @@ class TurretSubsystem(
         val raw = (encoderVolts / RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS * 360.0).mod(360.0)
         val sign = if (TurretConfig.encoderReversed) -1.0 else 1.0
         if (now - lastReadNs > MAX_READ_GAP_NS) measuredDeg = Double.NaN
-        if (encoderRawDeg.isFinite()) measuredDeg += sign * wrap180(raw - encoderRawDeg) / ratio
+        if (encoderRawDeg.isFinite()) {
+            val stepDeg = sign * wrap180(raw - encoderRawDeg) / ratio
+            val maxStepDeg = 2 * TurretConfig.maxTurretDegPerS * (now - lastReadNs) / 1e9 + GLITCH_SLACK_DEG
+            if (abs(stepDeg) > maxStepDeg && skippedReads < MAX_SKIPPED_READS) {
+                skippedReads++
+                return
+            }
+            measuredDeg += stepDeg
+        }
+        skippedReads = 0
+        val reach = reachDeg()
+        if (measuredDeg < reach.start - OUT_OF_REACH_DEG || measuredDeg > reach.endInclusive + OUT_OF_REACH_DEG) measuredDeg = Double.NaN
         encoderRawDeg = raw
         lastReadNs = now
         if (stillRawDeg.isNaN() || abs(wrap180(raw - stillRawDeg)) / ratio > STILL_DEG) {
@@ -250,7 +266,8 @@ class TurretSubsystem(
      * unless [override] is held. With no goal (or [override]), a [manual]
      * stick (-1..1, CCW positive) past [TurretConfig.manualDeadband] turns it
      * at up to [TurretConfig.manualDegPerS]; with neither it holds its field
-     * direction. At the end of its reach it swings 360° back and carries on.
+     * direction. At the end of its reach (with [leadDeg]) it swings 360° back
+     * and carries on.
      *
      * [goal] gets the camera's yaw when the image was taken ([angleDeg]
      * + robot heading, degrees CCW), for `GoalLock`. [captureNanos] is when the camera took the current frame's image
@@ -315,8 +332,9 @@ class TurretSubsystem(
                 goalRateDegPerS = 0.0
             }
             goalAngleDeg = frameGoalDeg - (headingDeg - frameHeadingDeg)
-            aimErrorDeg = goalAngleDeg - angleDeg
             leadDeg = leadFor(robotVelocity())
+            if (swingAround(aimDeg + leadDeg)) goalAngleDeg = frameGoalDeg - (headingDeg - frameHeadingDeg)
+            aimErrorDeg = goalAngleDeg - angleDeg
             targetDeg = withinTravel(aimDeg + leadDeg)
 
             val inside = abs(aimErrorDeg) <= TurretConfig.onTargetDeg
@@ -426,11 +444,25 @@ class TurretSubsystem(
      * stays at the end instead.
      */
     private fun aimAround(deg: Double) {
+        val turn = swingFor(deg)
+        frameGoalDeg += turn
+        aimAt(deg + turn)
+    }
+
+    /** Swings the aim a whole turn if the led target [deg] is past the reach, so the turret doesn't wait at the end for the goal; true if it did. */
+    private fun swingAround(deg: Double): Boolean {
+        val turn = swingFor(deg)
+        if (turn == 0.0) return false
+        frameGoalDeg += turn
+        aimAt(aimDeg + turn)
+        return true
+    }
+
+    /** The whole turn that brings [deg] back inside the reach, or 0 if it is inside, can't be brought in, or the turret is jammed. */
+    private fun swingFor(deg: Double): Double {
         val reach = reachDeg()
         val turn = if (deg > reach.endInclusive) -360.0 else if (deg < reach.start) 360.0 else 0.0
-        val swing = turn != 0.0 && !encoderFault && deg + turn in reach
-        if (swing) frameGoalDeg += turn
-        aimAt(if (swing) deg + turn else deg)
+        return if (turn != 0.0 && !encoderFault && deg + turn in reach) turn else 0.0
     }
 
     private fun withinTravel(deg: Double): Double = deg.coerceIn(reachDeg())
@@ -545,6 +577,13 @@ class TurretSubsystem(
         const val FAULT_NS = 500_000_000L
         const val FAULT_CLEAR_DEG = 5.0
 
+        /** Slack on top of the fastest a read can move, degrees, and how many reads in a row may be skipped before one is believed. */
+        const val GLITCH_SLACK_DEG = 5.0
+        const val MAX_SKIPPED_READS = 2
+
+        /** A [measuredDeg] this far past the reach, degrees, is impossible: the encoder lost count. */
+        const val OUT_OF_REACH_DEG = 15.0
+
         fun wrap180(deg: Double): Double = (deg + 180.0).mod(360.0) - 180.0
     }
 }
@@ -623,11 +662,11 @@ object TurretConfig {
     /** Send the servos ahead of a moving goal ([leadMs]); off, the turret trails it. */
     @JvmField var leadEnabled = true
 
-    /** How far behind a moving goal the turret runs, ms: raise it if it still trails in a steady turn, lower it if it runs ahead. */
-    @JvmField var leadMs = 140.0
+    /** How far behind a moving goal the turret runs, ms: raise it if it still trails in a steady turn, lower it if it runs ahead. Starting value from the 2026-12-16 logs, where it trailed about 190 ms. */
+    @JvmField var leadMs = 190.0
 
-    /** The lead's limit each way, degrees: 10° at 140 ms is a goal moving 71°/s; it trails one that moves faster. */
-    @JvmField var maxLeadDeg = 10.0
+    /** The lead's limit each way, degrees: 60° at 190 ms is a goal moving 316°/s; it trails one that moves faster. */
+    @JvmField var maxLeadDeg = 60.0
 
     @JvmField var onTargetDeg = 1.5
     @JvmField var onTargetMs = 100.0
