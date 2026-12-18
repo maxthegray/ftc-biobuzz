@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems
 
+import com.pedropathing.math.Pose
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -70,15 +71,11 @@ class OdometryGoalSubsystem(
         learn(axisX, axisY, heading)
         val c = learned
         if (c != null && goalX.isFinite()) {
-            var x = goalX
-            var y = goalY
-            cell = c.name
-            if (c.far != pose.y() > RobotConfig.Field.LENGTH_INCHES / 2.0) {
-                val g = GoalAim.odometryGoal(pose, c.alliance)
-                x = g.x()
-                y = g.y()
-                cell = Cell.entries.first { it.alliance == c.alliance && it.far != c.far }.name + " (assumed)"
-            }
+            val learnedAt = Pose(goalX, goalY, 0.0)
+            val t = target(c, learnedAt, pose)
+            val x = t.x()
+            val y = t.y()
+            cell = if (t === learnedAt) c.name else Cell.entries.first { it.alliance == c.alliance && it.far != c.far }.name + " (assumed)"
             distanceIn = hypot(x - axisX, y - axisY)
             bearingDeg = (Math.toDegrees(atan2(y - axisY, x - axisX) - heading) + 180.0).mod(360.0) - 180.0
         } else {
@@ -107,9 +104,14 @@ class OdometryGoalSubsystem(
         }
     }
 
-    private companion object {
-        const val LEARN_SHARE = 0.2
-        const val MAX_SPEED_IN_PER_S = 20.0
-        const val MAX_TURN_DEG_PER_S = 60.0
+    internal companion object {
+        /** Where to aim: [learnedAt] for [learned], or [GoalAim.odometryGoal] with [robot] on the other half. */
+        fun target(learned: Cell, learnedAt: Pose, robot: Pose): Pose =
+            if (learned.far == robot.y() > RobotConfig.Field.LENGTH_INCHES / 2.0) learnedAt
+            else GoalAim.odometryGoal(robot, learned.alliance)
+
+        private const val LEARN_SHARE = 0.2
+        private const val MAX_SPEED_IN_PER_S = 20.0
+        private const val MAX_TURN_DEG_PER_S = 60.0
     }
 }
