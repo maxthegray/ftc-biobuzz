@@ -8,6 +8,7 @@ import kotlin.math.sin
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
 import org.firstinspires.ftc.teamcode.vision.Cell
+import org.firstinspires.ftc.teamcode.vision.GoalAim
 
 /**
  * Where the goal is in the odometry's frame, learned from the camera, so the
@@ -16,7 +17,10 @@ import org.firstinspires.ftc.teamcode.vision.Cell
  * turret axis plus [TurretSubsystem.goalDistanceIn] along heading +
  * [TurretSubsystem.goalAngleDeg], and averages it in ([LEARN_SHARE]). That
  * is the camera's own distance, so the shot fit applies unchanged. A
- * different CELL starts over (the HIVE pivoted). [forget] when the pose
+ * different CELL starts over (the HIVE pivoted). With the robot on the other
+ * half from the remembered CELL, it aims at [GoalAim.odometryGoal] instead (our
+ * CELL on its half, taken to be raised) and keeps the learned one for when it
+ * comes back. [forget] when the pose
  * jumps (a tag fix snap, a heading reset); nothing is learned while a tag fix
  * write settles or the robot moves fast (the frame is about 50 ms old).
  */
@@ -27,7 +31,7 @@ class OdometryGoalSubsystem(
     private val lockedCell: () -> Cell?,
 ) : SubsystemBase("OdometryGoal") {
 
-    /** The remembered CELL, or "none". */
+    /** The CELL aimed at, or "none"; "(assumed)" when it is [GoalAim.odometryGoal]. */
     var cell = "none"
         private set
 
@@ -64,9 +68,19 @@ class OdometryGoalSubsystem(
         val axisX = pose.x() + RobotConfig.Turret.AXIS_FORWARD_IN * cos(heading)
         val axisY = pose.y() + RobotConfig.Turret.AXIS_FORWARD_IN * sin(heading)
         learn(axisX, axisY, heading)
-        if (goalX.isFinite()) {
-            distanceIn = hypot(goalX - axisX, goalY - axisY)
-            bearingDeg = (Math.toDegrees(atan2(goalY - axisY, goalX - axisX) - heading) + 180.0).mod(360.0) - 180.0
+        val c = learned
+        if (c != null && goalX.isFinite()) {
+            var x = goalX
+            var y = goalY
+            cell = c.name
+            if (c.far != pose.y() > RobotConfig.Field.LENGTH_INCHES / 2.0) {
+                val g = GoalAim.odometryGoal(pose, c.alliance)
+                x = g.x()
+                y = g.y()
+                cell = Cell.entries.first { it.alliance == c.alliance && it.far != c.far }.name + " (assumed)"
+            }
+            distanceIn = hypot(x - axisX, y - axisY)
+            bearingDeg = (Math.toDegrees(atan2(y - axisY, x - axisX) - heading) + 180.0).mod(360.0) - 180.0
         } else {
             distanceIn = Double.NaN
             bearingDeg = Double.NaN
@@ -85,7 +99,6 @@ class OdometryGoalSubsystem(
         val y = axisY + d * sin(direction)
         if (c != learned || !goalX.isFinite()) {
             learned = c
-            cell = c.name
             goalX = x
             goalY = y
         } else {

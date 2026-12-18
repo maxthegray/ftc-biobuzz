@@ -361,7 +361,8 @@ While the camera tracks a centred goal, `OdometryGoalSubsystem` (channels
 `OdometryGoal/*`) remembers where the opening is in the odometry's frame,
 from the camera's own distance. With the goal out of view for 300 ms the
 turret aims there (`ODOMETRY` aim mode); it sweeps only with nothing
-remembered. A tag fix snap or Triangle forgets it. Bursts use the camera's
+remembered. With the robot on the other half from that CELL it aims at our
+CELL on its own half instead (`OdometryGoal/cell` ends in `(assumed)`). A tag fix snap or Triangle forgets it. Bursts use the camera's
 distance; only with the Limelight disconnected do they use the remembered
 goal's distance and fire once the turret is on it (`source=odometry` in the
 `BURST` event), and only with a known pose. Once the pose is known (tag fix
