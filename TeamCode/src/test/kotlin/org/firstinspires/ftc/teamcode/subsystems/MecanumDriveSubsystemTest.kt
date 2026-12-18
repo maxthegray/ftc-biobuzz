@@ -46,8 +46,7 @@ class MecanumDriveSubsystemTest {
         val h = Harness()
         h.input = TeleopInput(0.5, 0.0, 0.0)
         h.tick()
-        // Squared input curve: 0.5 -> 0.25.
-        assertArrayEquals(wheels(0.25, 0.0, 0.0), h.hardware.powers(), 1e-9)
+        assertArrayEquals(wheels(0.5, 0.0, 0.0), h.hardware.powers(), 1e-9)
         assertEquals(1, h.hardware.localizer.reads)
         h.tick()
         assertEquals(2, h.hardware.localizer.reads)
@@ -96,7 +95,7 @@ class MecanumDriveSubsystemTest {
         h.hardware.localizer.measuredPose = Pose(0.0, 0.0, Double.NaN)
         h.input = TeleopInput(0.5, 0.0, 0.0)
         h.tick()
-        assertArrayEquals(wheels(0.25, 0.0, 0.0), h.hardware.powers(), 1e-9)
+        assertArrayEquals(wheels(0.5, 0.0, 0.0), h.hardware.powers(), 1e-9)
     }
 
     @Test
@@ -132,7 +131,7 @@ class MecanumDriveSubsystemTest {
         Scheduler.cancel(assist)
         h.tick()
         assertTrue(Scheduler.isScheduled(h.teleop))
-        assertArrayEquals(wheels(0.25, 0.0, 0.0), h.hardware.powers(), 1e-9)
+        assertArrayEquals(wheels(0.5, 0.0, 0.0), h.hardware.powers(), 1e-9)
     }
 
     @Test

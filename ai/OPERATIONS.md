@@ -402,7 +402,7 @@ Everything below is unverified on hardware after the Ivy / Pedro 3 migration.
       return leg) starts at a's heading and ends at b's, on RED and BLUE.
 
 **Driving and turning**
-- [ ] Stick signs, precision trigger, squared input curve, diagonal speed.
+- [ ] Stick signs, precision trigger, linear sticks, diagonal speed.
 - [ ] Field-centric stays field-true through a full rotation; Triangle resets heading.
 - [ ] Brake mode on stick release matches `DriveConfig.brakeOnTeleop`.
 - [ ] `turnToCommand(90°)` reaches heading within 2°; a blocked turn times out

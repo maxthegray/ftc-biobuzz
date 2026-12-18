@@ -76,7 +76,7 @@ class TeleopWatchdogRecoveryTest {
         assertTrue(h.drive.odometryFallback)
         assertEquals("ROBOT_CENTRIC_FALLBACK", h.drive.driveModeName)
         assertEquals(reads, h.hardware.localizer.reads)
-        assertArrayEquals(DoubleArray(4) { 0.25 }, h.hardware.powers(), 1e-9)
+        assertArrayEquals(DoubleArray(4) { 0.5 }, h.hardware.powers(), 1e-9)
 
         // Field-centric is on, but the fallback never rotates by a heading.
         assertTrue(h.drive.fieldCentric)
@@ -122,7 +122,7 @@ class TeleopWatchdogRecoveryTest {
         Scheduler.schedule(follow)
         assertFalse(Scheduler.isScheduled(follow))
         assertTrue(Scheduler.isScheduled(h.fallback))
-        assertArrayEquals(DoubleArray(4) { 0.25 }, h.hardware.powers(), 1e-9)
+        assertArrayEquals(DoubleArray(4) { 0.5 }, h.hardware.powers(), 1e-9)
     }
 
     @Test
@@ -133,7 +133,7 @@ class TeleopWatchdogRecoveryTest {
         h.failOdometry()
         h.tick()
         assertEquals(initReads, h.hardware.localizer.reads)
-        assertArrayEquals(DoubleArray(4) { 0.25 }, h.hardware.powers(), 1e-9)
+        assertArrayEquals(DoubleArray(4) { 0.5 }, h.hardware.powers(), 1e-9)
         assertEquals(
             listOf(Direction.FORWARD, Direction.REVERSE, Direction.FORWARD, Direction.REVERSE),
             h.hardware.motors.map { it.direction },

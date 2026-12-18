@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import org.firstinspires.ftc.teamcode.opmodes.TeleOpBase
-import org.firstinspires.ftc.teamcode.subsystems.DriveConfig
 
 /**
  * Drivetrain and odometry only, for checking motor directions, stick signs and
@@ -25,7 +24,6 @@ class DriveOnlyTeleOp : TeleOpBase() {
             put("velocity", drive.velocity)
             put("mode", drive.driveModeName)
             put("fieldCentric", drive.fieldCentric)
-            put("inputExponent", DriveConfig.inputExponent)
             put("precision", precision)
         }
     }
