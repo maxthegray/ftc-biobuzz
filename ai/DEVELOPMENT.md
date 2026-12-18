@@ -415,7 +415,8 @@ decides where to aim:
 
 - **Our tags in view** (RED 30–37, BLUE 38–45): `GoalLock` (one per op-mode,
   per alliance) aims at the higher CELL (larger `ty`), picked again **every
-  frame**. The camera does see lowered CELLs (logs, December 2026), so a lock
+  frame**, from the tags `GoalAim.cellTags` keeps (upside-down ones dropped
+  with `GoalAimConfig.dropUpsideDown`, the same filter as `GoalAim.goals`). The camera does see lowered CELLs (logs, December 2026), so a lock
   must never be kept on one once the raised CELL shows. A lowered CELL alone
   in view is still aimed at: there is no height cutoff, on purpose. The other
   CELL alone takes the aim only after the locked one has been out of view for
@@ -451,16 +452,17 @@ decides where to aim:
   tag is aimed at as it is. `GoalSighting.centred` says whether it aims at the
   opening.
 - **No goal in view:** in teleop the operator turns the turret toward the
-  HIVE by hand. Auto knows its pose, so it can face our HIVE's pivot
-  (`GoalAim.pivotBearingRad`); both CELLs are near it, so whichever is raised
-  comes into view. Never shoot without a goal.
+  HIVE by hand. Auto knows its pose, so it aims at our CELL on the robot's
+  half of the field (`GoalAim.odometryBearingRad`), taking it to be raised.
+  Never shoot without a goal.
 - **Tag fix (Red Teleop):** `TagFix` turns each HIVE tag's Full 3D centre
   into a robot x/y through the turret angle and odometry heading. A tag's
   field x is fixed (the HIVE pivots about an axis along x); its y and height
   depend on whether its CELL is raised, told by the measured height (48.9 /
   33.8 in, log 20280613-213809). The fix is the median of the tags that
   agree within 3 in, two at least. `TagFixSubsystem` corrects only when still,
-  snaps first, then blends, and writes x/y alone (`LocalizerSubsystem.setXY`:
+  snaps first (after 5 new frames in a row agree; a rejected, blocked or
+  stale frame restarts the count), then blends, and writes x/y alone (`LocalizerSubsystem.setXY`:
   `setPose` would write back a stale heading).
 
 The earlier HIVE estimator (3D goal from tag rotations, raised/lowered

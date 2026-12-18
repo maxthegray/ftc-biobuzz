@@ -1,0 +1,203 @@
+package org.firstinspires.ftc.teamcode.opmodes
+
+import com.pedropathing.api.Paths.curve
+import com.pedropathing.api.Paths.line
+import com.pedropathing.ivy.Command
+import com.pedropathing.ivy.commands.Commands.instant
+import com.pedropathing.ivy.commands.Commands.waitMs
+import com.pedropathing.ivy.commands.Commands.waitUntil
+import com.pedropathing.ivy.groups.Groups.deadline
+import com.pedropathing.ivy.groups.Groups.parallel
+import com.pedropathing.ivy.groups.Groups.race
+import com.pedropathing.ivy.groups.Groups.sequential
+import com.pedropathing.math.Pose
+import com.pedropathing.paths.Path
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous
+import com.qualcomm.robotcore.hardware.AnalogInput
+import kotlin.math.hypot
+import org.firstinspires.ftc.teamcode.RobotConfig
+import org.firstinspires.ftc.teamcode.core.Alliance
+import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
+import org.firstinspires.ftc.teamcode.core.OpModeBase
+import org.firstinspires.ftc.teamcode.core.Preflight
+import org.firstinspires.ftc.teamcode.core.logging.logged
+import org.firstinspires.ftc.teamcode.pedro.Constants
+import org.firstinspires.ftc.teamcode.subsystems.HiveSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.readyToFire
+import org.firstinspires.ftc.teamcode.vision.Cell
+import org.firstinspires.ftc.teamcode.vision.GoalAim
+import org.firstinspires.ftc.teamcode.vision.GoalLock
+
+/**
+ * RED auto without the FLOWER pickup (noflowerpushpathnamed.pp): shoot the
+ * preload, sweep the GARDEN and check whether the HIVE tipped (logged only),
+ * drive out, cross and push along the RED wall, shoot from the far side, park.
+ * Shots and the turret work as in [RedAuto].
+ */
+@Autonomous(name = "Red Auto No Flower", group = "Match")
+class RedAutoNoFlower : OpModeBase() {
+
+    private lateinit var drive: MecanumDriveSubsystem
+    private lateinit var localizer: LocalizerSubsystem
+    private lateinit var limelight: LimelightSubsystem
+    private lateinit var turret: TurretSubsystem
+    private lateinit var shooter: ShooterSubsystem
+    private lateinit var transfer: TransferSubsystem
+    private lateinit var intake: IntakeSubsystem
+    private lateinit var hive: HiveSubsystem
+    // Picked on dpad left/right during init.
+    private var startDelaySec = 0
+    private lateinit var auto: AutoRoutine
+    private lateinit var burst: Burst
+
+    override val initialAlliance: Alliance get() = Alliance.RED
+
+    override val requiredDevices: List<Preflight.Requirement>
+        get() = Preflight.standard + Preflight.mechanisms + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
+
+    // Poses (x, y, heading°) in RED coordinates.
+    private val poses get() = alliance.poses()
+    private val start get() = poses.of(48.0, 9.0, 180.0)
+    private val gardenSweep get() = poses.of(11.5, 9.1, 180.0)
+    private val shootPlace get() = poses.of(46.9, 18.8, 0.0)
+    private val crossToPush get() = poses.of(13.3, 67.0, 0.0)
+    private val push get() = poses.of(19.3, 84.9, 0.0)
+    private val shootPose get() = poses.of(46.8, 119.2, 270.0)
+    private val park get() = poses.of(11.1, 121.6, 0.0)
+
+    override fun configure() {
+        val follower = Constants.create(hardwareMap) { robot.hubPower.batteryVolts }
+        drive = robot.register(MecanumDriveSubsystem(follower))
+        localizer = robot.register(
+            LocalizerSubsystem(
+                follower,
+                isFollowing = drive::isFollowing,
+                onFault = { auto.cancel() },
+                onStatusFault = {},
+                startingPose = start,
+                handoffAlliance = alliance,
+            ),
+        )
+        limelight = robot.register(LimelightSubsystem())
+        turret = robot.register(TurretSubsystem())
+        shooter = robot.register(ShooterSubsystem(robot.clock) { robot.hubPower.batteryVolts })
+        transfer = robot.register(TransferSubsystem(robot.clock))
+        intake = robot.register(IntakeSubsystem())
+        hive = robot.register(HiveSubsystem())
+
+        val goalLock = GoalLock(alliance, robot.clock)
+        turret.defaultCommand = turret.track(
+            goal = { yaw -> goalLock.goal(limelight.tags, yaw) },
+            captureNanos = { limelight.captureNanos },
+            robotHeading = { drive.pose.heading() },
+            robotVelocity = { drive.liveVelocity },
+            odometryGoal = { Math.toDegrees(GoalAim.odometryBearingRad(drive.pose, alliance)) },
+        )
+        shooter.defaultCommand = shooter.forDistance(::goalDistance)
+        burst = Burst(robot, shooter, transfer, intake, turret, ::goalDistance, { readyToFire(shooter, turret) })
+        auto = AutoRoutine(robot, localizer, ::requestOpModeStop, ::buildRoutine)
+    }
+
+    private fun goalDistance(): Double = turret.goalDistanceIn.takeIf { it.isFinite() } ?: run {
+        val goal = GoalAim.odometryGoal(drive.pose, alliance)
+        hypot(goal.x() - drive.pose.x(), goal.y() - drive.pose.y())
+    }
+
+    private fun gardenSweepPath(): Path = line(start, gardenSweep).linear(start, gardenSweep)
+        .with(Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed))
+
+    private fun shootPlacePath(): Path =
+        curve(gardenSweep, poses.of(26.0, 21.5, 0.0), shootPlace).linear(gardenSweep, shootPlace)
+
+    private fun crossToPushPath(): Path =
+        curve(shootPlace, poses.of(30.9, 34.5, 0.0), crossToPush).linear(shootPlace, crossToPush)
+
+    private fun pushPath(): Path =
+        curve(crossToPush, poses.of(2.8, 87.6, 0.0), push).linear(crossToPush, push)
+
+    private fun shootPosePath(): Path =
+        curve(push, poses.of(24.6, 102.1, 0.0), shootPose).linear(push, shootPose)
+
+    private fun parkPath(): Path =
+        curve(shootPose, poses.of(28.7, 118.0, 0.0), park).linear(shootPose, park)
+
+    /**
+     * Runs [command] with the flywheel kept at speed. The routine holds the shooter
+     * (its bursts need it), which blocks the shooter's default command until the end.
+     */
+    private fun spun(command: Command): Command = deadline(command, shooter.forDistance(::goalDistance))
+
+    private fun collecting(path: Path, name: String): Command =
+        deadline(drive.followCommand(path, name = name), parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)))
+
+    /** Holds at [at] until our audience CELL's tags show or [RedAutoConfig.tipCheckMs] passes; none means tipped. */
+    private fun checkHiveTip(at: Pose): Command {
+        val audience = Cell.entries.first { it.alliance == alliance && !it.far }
+        val seen = { GoalAim.cellTags(audience, limelight.tags).isNotEmpty() }
+        return logged(
+            "Check HIVE tip",
+            sequential(
+                drive.holdCommand(at, name = "Settle to check tip"),
+                race(waitUntil(seen), waitMs(RedAutoConfig.tipCheckMs)),
+                instant {
+                    val tipped = !seen()
+                    hive.seen(alliance, far = tipped)
+                    robot.recordEvent(if (tipped) "HIVE TIP: tipped" else "HIVE TIP: not tipped")
+                },
+            ),
+        )
+    }
+
+    private fun shootAt(at: Pose, name: String): Command = logged(
+        "Shoot $name",
+        sequential(spun(drive.holdCommand(at, name = "Settle to shoot $name")), burst.command()),
+    )
+
+    private fun buildRoutine(): Command = logged(
+        "Red Auto No Flower routine",
+        race(
+            sequential(
+                logged("Start delay", waitMs(startDelaySec * 1000.0)),
+                shootAt(start, "preload"),
+                collecting(gardenSweepPath(), "Sweep GARDEN"),
+                spun(checkHiveTip(gardenSweep)),
+                spun(drive.followCommand(shootPlacePath(), name = "To shoot place")),
+                spun(drive.followCommand(crossToPushPath(), name = "Cross to push")),
+                spun(drive.followCommand(pushPath(), name = "Push")),
+                spun(drive.followCommand(shootPosePath(), name = "To shoot pose")),
+                shootAt(shootPose, "GARDEN"),
+                drive.followCommand(parkPath(), name = "Park"),
+                drive.holdCommand(park, name = "Settle in park"),
+                instant { robot.recordEvent("AUTO: complete") },
+            ),
+            logged("Routine time limit", waitMs(29_000.0)),
+        ),
+    )
+
+    override fun onInitLoop() {
+        if (driver.pressed(Button.DPAD_RIGHT)) startDelaySec = (startDelaySec + 1).coerceAtMost(10)
+        if (driver.pressed(Button.DPAD_LEFT)) startDelaySec = (startDelaySec - 1).coerceAtLeast(0)
+        telemetryBag.section("Auto") { put("start delay s", startDelaySec) }
+    }
+
+    override fun onStart() = auto.start()
+
+    override fun onLoop() {
+        auto.update()
+        telemetryBag.section("Auto") {
+            put("alliance", alliance.name)
+            put("pose", drive.pose)
+            put("mode", drive.driveModeName)
+            put("routine running", auto.running)
+            put("goal distance in", turret.goalDistanceIn, decimals = 1)
+            put("ready to fire", readyToFire(shooter, turret))
+        }
+    }
+}

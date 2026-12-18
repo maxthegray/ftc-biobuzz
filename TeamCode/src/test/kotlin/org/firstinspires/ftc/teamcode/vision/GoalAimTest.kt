@@ -49,9 +49,16 @@ class GoalAimTest {
     }
 
     @Test
-    fun pivotBearingIsRelativeToTheRobotHeading() {
-        assertEquals(0.0, GoalAim.pivotBearingRad(Pose(58.0, 20.0, PI / 2), Alliance.RED), eps)
-        assertEquals(PI / 2, GoalAim.pivotBearingRad(Pose(58.0, 20.0, 0.0), Alliance.RED), eps)
-        assertEquals(-PI / 2, GoalAim.pivotBearingRad(Pose(83.5, 120.0, 0.0), Alliance.BLUE), eps)
+    fun odometryAimsAtTheCellOnTheRobotsHalf() {
+        assertEquals(70.75 - 13.37, GoalAim.odometryGoal(Pose(58.0, 20.0, 0.0), Alliance.RED).y(), eps)
+        assertEquals(70.75 + 13.37, GoalAim.odometryGoal(Pose(58.0, 120.0, 0.0), Alliance.RED).y(), eps)
+        assertEquals(83.5, GoalAim.odometryGoal(Pose(83.5, 120.0, 0.0), Alliance.BLUE).x(), eps)
+    }
+
+    @Test
+    fun odometryBearingIsRelativeToTheRobotHeading() {
+        assertEquals(0.0, GoalAim.odometryBearingRad(Pose(58.0, 20.0, PI / 2), Alliance.RED), eps)
+        assertEquals(PI / 2, GoalAim.odometryBearingRad(Pose(58.0, 20.0, 0.0), Alliance.RED), eps)
+        assertEquals(-PI / 2, GoalAim.odometryBearingRad(Pose(83.5, 120.0, 0.0), Alliance.BLUE), eps)
     }
 }

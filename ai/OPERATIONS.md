@@ -176,8 +176,8 @@ Download the pipeline file from the web interface after tuning and commit it.
    distance from two spots, and the height should be the opening's centre,
    about 59.5 in. A height that drifts with distance means the
    tilt or lens height in `RobotConfig.Turret` is off.
-4. **Pivot aim.** From several spots, turn the robot to
-   `GoalAim.pivotBearingRad`: the raised CELL's tags should be in view each time.
+4. **Odometry aim.** From several spots on each half, turn the robot to
+   `GoalAim.odometryBearingRad`: that half's CELL, when raised, should be centred.
 
 ## 9. Turret (Turret Test)
 
@@ -347,7 +347,8 @@ The HIVE tags correct the odometry's x/y (`TagFixSubsystem`, channels
 `TagFix/*`) while the robot is under 10 in/s, turning under 15°/s and the
 turret is still. On the park guess (no auto handoff) square up and press
 **Triangle** first: Pose shows `press Triangle first` until then. The first
-fix waits for 5 agreeing frames and snaps; later ones pull 10% of the way.
+fix waits for 5 agreeing frames in a row and snaps (a rejected, blocked or
+stale frame starts the count again); later ones pull 10% of the way.
 Only raised CELLs correct (`TagFixConfig.useLowered` off); the lowered fix is
 logged as `loweredResidualIn`. To check it: park on a tape-measured spot
 facing the HIVE and compare Pose's tag fix with the tape; then drive around,

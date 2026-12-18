@@ -110,9 +110,9 @@ enum class Cell(val alliance: Alliance, val far: Boolean, val ids: IntRange) {
  *
  *  - [goal]: our CELL in view. If both show, the higher one (larger `ty`) is
  *    raised; one alone is taken as raised, even if it isn't. Only shoot at a goal.
- *  - [pivotBearingRad]: no goal in view: aim at our HIVE's pivot from the
- *    odometry pose. Both CELLs are within ~16 in. of it, so whichever is
- *    raised comes into view.
+ *  - [odometryBearingRad]: no goal in view: aim from the odometry pose at
+ *    our CELL on the robot's half of the field (far or audience), taken to be
+ *    the raised one.
  *
  * Tag IDs are in [Cell]. The full HIVE estimator (3D goal, HIVE state) is at
  * git tag `vision-full`.
@@ -141,15 +141,22 @@ object GoalAim {
     /** HIVE centres 25.5 in. apart at the field centre, RED on the audience's left (Figures 9-10, 9-17). */
     private const val HIVE_OFFSET_FROM_CENTRE_IN = 12.75
 
+    /** A CELL's centre from its pivot along the field, seen from above: (18.84 / 2 + 12.04 / 2) · cos 30° (Figures 9-9 to 9-11). */
+    private const val CELL_FROM_PIVOT_IN = 13.37
+
     fun goal(alliance: Alliance, tags: List<TagSighting>): GoalSighting? =
         goals(tags).filter { it.first.alliance == alliance }.map { it.second }.maxByOrNull { it.tyDeg }
 
     /** Every CELL of either alliance with tags in view, in [Cell] order, each as [goal] would see it. */
     fun goals(tags: List<TagSighting>): List<Pair<Cell, GoalSighting>> =
         Cell.entries
-            .map { cell -> cell to tags.filter { it.id in cell.ids && !(GoalAimConfig.dropUpsideDown && it.upsideDown) } }
+            .map { cell -> cell to cellTags(cell, tags) }
             .filter { it.second.isNotEmpty() }
             .map { (cell, seen) -> cell to cellFit(seen).sighting }
+
+    /** [cell]'s tags in [tags], without upside-down ones when [GoalAimConfig.dropUpsideDown]. */
+    internal fun cellTags(cell: Cell, tags: List<TagSighting>): List<TagSighting> =
+        tags.filter { it.id in cell.ids && !(GoalAimConfig.dropUpsideDown && it.upsideDown) }
 
     /** [alliance]'s HIVE pivot in Pedro field inches. */
     fun pivot(alliance: Alliance): Pose {
@@ -157,10 +164,17 @@ object GoalAim {
         return alliance.mirror(Pose(centre - HIVE_OFFSET_FROM_CENTRE_IN, centre, 0.0))
     }
 
-    /** Bearing from the robot's heading to [alliance]'s HIVE pivot: radians, CCW positive, in (-π, π]. */
-    fun pivotBearingRad(robot: Pose, alliance: Alliance): Double {
+    /** [alliance]'s CELL on [robot]'s half of the field (far past the centre line), seen from above, Pedro field inches. */
+    fun odometryGoal(robot: Pose, alliance: Alliance): Pose {
         val p = pivot(alliance)
-        return shortestAngleDelta(robot.heading(), atan2(p.y() - robot.y(), p.x() - robot.x()))
+        val far = robot.y() > RobotConfig.Field.LENGTH_INCHES / 2.0
+        return Pose(p.x(), p.y() + if (far) CELL_FROM_PIVOT_IN else -CELL_FROM_PIVOT_IN, 0.0)
+    }
+
+    /** Bearing from the robot's heading to [odometryGoal]: radians, CCW positive, in (-π, π]. */
+    fun odometryBearingRad(robot: Pose, alliance: Alliance): Double {
+        val g = odometryGoal(robot, alliance)
+        return shortestAngleDelta(robot.heading(), atan2(g.y() - robot.y(), g.x() - robot.x()))
     }
 
     /**
@@ -312,7 +326,7 @@ class GoalLock(private val alliance: Alliance, private val clock: Clock = Clock.
     fun goal(tags: List<TagSighting>, cameraYawDeg: Double): GoalSighting? {
         val visible = Cell.entries
             .filter { it.alliance == alliance }
-            .associateWith { c -> tags.filter { it.id in c.ids } }
+            .associateWith { GoalAim.cellTags(it, tags) }
             .filterValues { it.isNotEmpty() }
         val now = clock.nanos()
         if (cell in visible) lockedSeenNs = now

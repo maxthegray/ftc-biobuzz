@@ -7,6 +7,7 @@ import org.firstinspires.ftc.teamcode.core.sim.FakeClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -21,6 +22,16 @@ class GoalLockTest {
     private val lock = GoalLock(Alliance.BLUE, clock)
     private val rowInField = unit(Level(0.3, -1.0, 0.1))
     private val offsets = mapOf(38 to -6.5, 39 to -2.75, 40 to 2.75, 41 to 6.5, 42 to -6.5, 43 to -2.75, 44 to 2.75, 45 to 6.5)
+
+    private val dropUpsideDown = GoalAimConfig.dropUpsideDown
+
+    @After
+    fun restoreConfig() {
+        GoalAimConfig.dropUpsideDown = dropUpsideDown
+    }
+
+    private fun TagSighting.upsideDown() = copy(diagonalDeg = GoalAimConfig.uprightDiagonalDeg + 180.0)
+    private fun TagSighting.upright() = copy(diagonalDeg = GoalAimConfig.uprightDiagonalDeg)
 
     private fun unit(l: Level): Level {
         val n = sqrt(l.forward * l.forward + l.left * l.left + l.up * l.up)
@@ -130,6 +141,64 @@ class GoalLockTest {
         assertNull(lock.goal(listOf(other.tag(38)), 0.0))
         clock.advanceMs(60.0)
         assertEquals(listOf(38), lock.goal(listOf(other.tag(38)), 0.0)!!.tagIds)
+        assertEquals(Cell.BLUE_AUDIENCE, lock.locked)
+    }
+
+    @Test
+    fun anUpsideDownCellCannotTakeTheAimEvenWhenHigher() {
+        GoalAimConfig.dropUpsideDown = true
+        val raised = Scene(yawDeg = 0.0, forward = 70.0, left = -15.0, up = 23.0)
+        val lowered = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 38.0)
+        val g = lock.goal(listOf(42, 43).map { raised.tag(it).upright() } + listOf(38, 39).map { lowered.tag(it).upsideDown() }, 0.0)!!
+        assertEquals(Cell.BLUE_FAR, lock.locked)
+        assertEquals(listOf(42, 43), g.tagIds)
+    }
+
+    @Test
+    fun upsideDownTagsAloneAreNoGoal() {
+        GoalAimConfig.dropUpsideDown = true
+        val lowered = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 23.0)
+        assertNull(lock.goal(listOf(38, 39).map { lowered.tag(it).upsideDown() }, 0.0))
+        assertNull(lock.locked)
+    }
+
+    @Test
+    fun upsideDownTagsDoNotKeepTheLockedCellHeld() {
+        GoalAimConfig.dropUpsideDown = true
+        val locked = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 38.0)
+        val other = Scene(yawDeg = 0.0, forward = 70.0, left = -15.0, up = 23.0)
+        lock.goal(listOf(42, 43).map { locked.tag(it) }, 0.0)
+        clock.advanceMs(200.0)
+        assertNull(lock.goal(listOf(locked.tag(44).upsideDown(), other.tag(38)), 0.0))
+        clock.advanceMs(60.0)
+        assertEquals(listOf(38), lock.goal(listOf(locked.tag(44).upsideDown(), other.tag(38)), 0.0)!!.tagIds)
+        assertEquals(Cell.BLUE_AUDIENCE, lock.locked)
+    }
+
+    @Test
+    fun anUpsideDownTagIsLeftOutOfTheLockedCellsFit() {
+        GoalAimConfig.dropUpsideDown = true
+        val scene = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 20.0)
+        val g = lock.goal(listOf(scene.tag(38), scene.tag(39).upsideDown(), scene.tag(40), scene.tag(41)), 0.0)!!
+        assertEquals(listOf(38, 40, 41), g.tagIds)
+        assertTrue(g.centred)
+        assertEquals(scene.middleCamera().txDeg, g.txDeg, 1e-9)
+    }
+
+    @Test
+    fun anUpsideDownTagTeachesNoRow() {
+        GoalAimConfig.dropUpsideDown = true
+        val scene = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 20.0)
+        lock.goal(listOf(scene.tag(40), scene.tag(41).upsideDown()), 0.0)
+        assertFalse(lock.goal(listOf(scene.tag(40)), 0.0)!!.centred)
+    }
+
+    @Test
+    fun withDroppingOffUpsideDownTagsCount() {
+        GoalAimConfig.dropUpsideDown = false
+        val raised = Scene(yawDeg = 0.0, forward = 70.0, left = -15.0, up = 23.0)
+        val lowered = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 38.0)
+        lock.goal(listOf(42, 43).map { raised.tag(it).upright() } + listOf(38, 39).map { lowered.tag(it).upsideDown() }, 0.0)
         assertEquals(Cell.BLUE_AUDIENCE, lock.locked)
     }
 }

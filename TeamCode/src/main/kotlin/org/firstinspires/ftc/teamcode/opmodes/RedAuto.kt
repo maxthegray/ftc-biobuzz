@@ -4,8 +4,10 @@ import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.api.Paths.curve
 import com.pedropathing.api.Paths.line
 import com.pedropathing.ivy.Command
+import com.pedropathing.ivy.commands.Commands.conditional
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitMs
+import com.pedropathing.ivy.commands.Commands.waitUntil
 import com.pedropathing.ivy.groups.Groups.deadline
 import com.pedropathing.ivy.groups.Groups.parallel
 import com.pedropathing.ivy.groups.Groups.race
@@ -22,6 +24,7 @@ import org.firstinspires.ftc.teamcode.core.OpModeBase
 import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.pedro.Constants
+import org.firstinspires.ftc.teamcode.subsystems.HiveSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem
@@ -30,21 +33,26 @@ import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.readyToFire
+import org.firstinspires.ftc.teamcode.vision.Cell
 import org.firstinspires.ftc.teamcode.vision.GoalAim
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
- * The match auto for RED: shoot the preload, sweep the GARDEN, shoot, drive
- * into the far FLOWER, shoot, park in the LOADING ZONE. Pickup paths run the
- * intake and stage the balls; each place holds four, so a pickup is done when
- * its path is. Each shot settles where its pickup (or the start) ends and
- * fires a [Burst], the same command as teleop's Cross: it feeds once
+ * The match auto for RED: shoot the preload, sweep the GARDEN, drive out and
+ * check whether the preload tipped our HIVE, then:
+ *  - not tipped (our audience CELL's tags in view): shoot the GARDEN balls
+ *    there to tip it, then cross to the far side;
+ *  - tipped (none of them in view; the raised far CELL faces away): cross to
+ *    the far side and shoot them there.
+ * Then drive into the far FLOWER, shoot, park in the LOADING ZONE. Pickup
+ * paths run the intake and stage the balls; each place holds four, so a pickup
+ * is done when its path is. Each shot settles where it is and fires a [Burst], the same command as teleop's Cross: it feeds once
  * `readyToFire` (camera on a centred goal, at speed), or ends unfed after
  * `spinUpTimeoutMs` when the raised CELL can't be seen from there.
  *
- * The turret tracks our goal all match, pointing at our HIVE's pivot from
- * the pose until the camera sees it; the flywheel keeps spinning for the
- * camera's goal distance (the pivot's before that). Hands its final pose to
+ * The turret tracks our goal all match, pointing from the pose at our CELL
+ * on the robot's half of the field until the camera sees it; the flywheel
+ * keeps spinning for the camera's goal distance (that CELL's before that). Hands its final pose to
  * the teleop.
  */
 @Autonomous(name = "Red Auto", group = "Match")
@@ -61,6 +69,8 @@ class RedAuto : OpModeBase() {
     private var startDelaySec = 0
     private lateinit var auto: AutoRoutine
     private lateinit var burst: Burst
+    private lateinit var hive: HiveSubsystem
+    private var hiveTipped = false
 
     override val initialAlliance: Alliance get() = Alliance.RED
 
@@ -70,7 +80,8 @@ class RedAuto : OpModeBase() {
     // Poses (x, y, heading°) in RED coordinates.
     private val poses get() = alliance.poses()
     private val start get() = poses.of(48.0, 9.0, 180.0)
-    private val gardenSweep get() = poses.of(10.0, 10.0, 180.0)
+    private val gardenSweep get() = poses.of(11.5, 9.1, 180.0)
+    private val gardenShot get() = poses.of(46.9, 18.8, 90.0)
     private val crossToFarSide get() = poses.of(48.0, 124.0, 90.0)
     // Not 129: the FLOWER stopped the old test chassis at y ≈ 128.8, short of where Pedro ends the path.
     private val intoFarFlower get() = poses.of(48.0, 128.0, 90.0)
@@ -94,6 +105,7 @@ class RedAuto : OpModeBase() {
         shooter = robot.register(ShooterSubsystem(robot.clock) { robot.hubPower.batteryVolts })
         transfer = robot.register(TransferSubsystem(robot.clock))
         intake = robot.register(IntakeSubsystem())
+        hive = robot.register(HiveSubsystem())
 
         val goalLock = GoalLock(alliance, robot.clock)
         turret.defaultCommand = turret.track(
@@ -101,29 +113,35 @@ class RedAuto : OpModeBase() {
             captureNanos = { limelight.captureNanos },
             robotHeading = { drive.pose.heading() },
             robotVelocity = { drive.liveVelocity },
-            odometryGoal = { Math.toDegrees(GoalAim.pivotBearingRad(drive.pose, alliance)) },
+            odometryGoal = { Math.toDegrees(GoalAim.odometryBearingRad(drive.pose, alliance)) },
         )
         shooter.defaultCommand = shooter.forDistance(::goalDistance)
         burst = Burst(robot, shooter, transfer, intake, turret, ::goalDistance, { readyToFire(shooter, turret) })
         auto = AutoRoutine(robot, localizer, ::requestOpModeStop, ::buildRoutine)
     }
 
-    /** The camera's goal distance, or the HIVE pivot's from the pose before it has one. */
+    /** The camera's goal distance, or [GoalAim.odometryGoal]'s from the pose without one. */
     private fun goalDistance(): Double = turret.goalDistanceIn.takeIf { it.isFinite() } ?: run {
-        val pivot = GoalAim.pivot(alliance)
-        hypot(pivot.x() - drive.pose.x(), pivot.y() - drive.pose.y())
+        val goal = GoalAim.odometryGoal(drive.pose, alliance)
+        hypot(goal.x() - drive.pose.x(), goal.y() - drive.pose.y())
     }
 
     /** Slowed to [RedAutoConfig.gardenSweepSpeed] so the intake picks up all four. */
     private fun gardenSweepPath(): Path = line(start, gardenSweep).linear(start, gardenSweep)
         .with(Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed))
 
-    private fun crossToFarSidePath(): Path = curve(
+    private fun toGardenShotPath(): Path = curve(
         gardenSweep,
-        poses.of(26.0, 40.0, 0.0),
+        poses.of(21.9, 35.4, 0.0),
+        gardenShot,
+    ).linear(gardenSweep, gardenShot)
+
+    private fun crossToFarSidePath(): Path = curve(
+        gardenShot,
+        poses.of(11.9, 38.3, 0.0),
         poses.of(24.0, 108.0, 0.0),
         crossToFarSide,
-    ).linear(gardenSweep, crossToFarSide)
+    ).linear(gardenShot, crossToFarSide)
 
     private fun intoFarFlowerPath(): Path = line(crossToFarSide, intoFarFlower).linear(crossToFarSide, intoFarFlower)
 
@@ -134,13 +152,37 @@ class RedAuto : OpModeBase() {
     ).linear(intoFarFlower, parkInLoadingZone)
 
     /** Follows [path] with the intake collecting and the transfer staging, ending with the path. */
-    private fun collecting(path: Path, name: String): Command =
-        deadline(drive.followCommand(path, name = name), parallel(intake.collect(), transfer.stage()))
+    /**
+     * Runs [command] with the flywheel kept at speed. The routine holds the shooter
+     * (its bursts need it), which blocks the shooter's default command until the end.
+     */
+    private fun spun(command: Command): Command = deadline(command, shooter.forDistance(::goalDistance))
 
-    /** Settles at [at], where a pickup (or the start) ended, and fires a burst. */
+    private fun collecting(path: Path, name: String): Command =
+        deadline(drive.followCommand(path, name = name), parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)))
+
+    /** Holds at [gardenShot] until our audience CELL's tags show or [RedAutoConfig.tipCheckMs] passes; none means tipped. */
+    private fun checkHiveTip(): Command {
+        val audience = Cell.entries.first { it.alliance == alliance && !it.far }
+        val seen = { GoalAim.cellTags(audience, limelight.tags).isNotEmpty() }
+        return logged(
+            "Check HIVE tip",
+            sequential(
+                drive.holdCommand(gardenShot, name = "Settle to check tip"),
+                race(waitUntil(seen), waitMs(RedAutoConfig.tipCheckMs)),
+                instant {
+                    hiveTipped = !seen()
+                    hive.seen(alliance, far = hiveTipped)
+                    robot.recordEvent(if (hiveTipped) "HIVE TIP: tipped, GARDEN shot on the far side" else "HIVE TIP: not tipped, GARDEN shot here")
+                },
+            ),
+        )
+    }
+
+    /** Settles at [at] and fires a burst. */
     private fun shootAt(at: Pose, name: String): Command = logged(
         "Shoot $name",
-        sequential(drive.holdCommand(at, name = "Settle to shoot $name"), burst.command()),
+        sequential(spun(drive.holdCommand(at, name = "Settle to shoot $name")), burst.command()),
     )
 
     private fun buildRoutine(): Command = logged(
@@ -150,8 +192,19 @@ class RedAuto : OpModeBase() {
                 logged("Start delay", waitMs(startDelaySec * 1000.0)),
                 shootAt(start, "preload"),
                 collecting(gardenSweepPath(), "Sweep GARDEN"),
-                shootAt(gardenSweep, "GARDEN"),
-                drive.followCommand(crossToFarSidePath(), name = "Cross to far side"),
+                spun(drive.followCommand(toGardenShotPath(), name = "To GARDEN shot")),
+                spun(checkHiveTip()),
+                conditional(
+                    { hiveTipped },
+                    sequential(
+                        spun(drive.followCommand(crossToFarSidePath(), name = "Cross to far side")),
+                        shootAt(crossToFarSide, "GARDEN on far side"),
+                    ),
+                    sequential(
+                        shootAt(gardenShot, "GARDEN"),
+                        spun(drive.followCommand(crossToFarSidePath(), name = "Cross to far side")),
+                    ),
+                ),
                 collecting(intoFarFlowerPath(), "Into far FLOWER"),
                 shootAt(intoFarFlower, "FLOWER"),
                 drive.followCommand(parkInLoadingZonePath(), name = "Park in LOADING ZONE"),
@@ -188,4 +241,7 @@ class RedAuto : OpModeBase() {
 object RedAutoConfig {
     /** The GARDEN sweep's top speed, as a share of the drive's top speed. */
     @JvmField var gardenSweepSpeed = 0.4
+
+    /** How long to look for our audience CELL's tags at the GARDEN shot before calling the HIVE tipped, ms. */
+    @JvmField var tipCheckMs = 1000.0
 }

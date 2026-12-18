@@ -31,11 +31,11 @@ class LimelightSubsystem : SubsystemBase("Limelight") {
 
     /** Every AprilTag in the latest fresh result; empty when not [fresh]. */
     var tags: List<TagSighting> = emptyList()
-        private set
+        internal set
 
     /** When the Control Hub received the latest fresh result (wall clock, ms resolution, in ns); 0 when not [fresh]. A new value means a new frame. */
     var frameNanos = 0L
-        private set
+        internal set
 
     /** When the camera took the latest fresh frame's image (`System.nanoTime`); 0 when not [fresh]. */
     var captureNanos = 0L

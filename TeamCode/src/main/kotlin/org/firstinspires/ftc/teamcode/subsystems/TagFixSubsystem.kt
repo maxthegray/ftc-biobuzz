@@ -15,7 +15,8 @@ import org.firstinspires.ftc.teamcode.vision.TagFixConfig
  * corrects only while the localizer is ready, the heading is known
  * ([headingKnown]: not the park guess), the turret encoder is healthy and the
  * robot and turret are nearly still (frame latency isn't compensated). The
- * first fix snaps the pose once [SNAP_FRAMES] frames in a row agree; after
+ * first fix snaps the pose once [SNAP_FRAMES] new frames in a row agree (a
+ * rejected, blocked or stale frame starts the count again); after
  * that each pulls it [TagFixConfig.gain] of the way. Writes x/y only, at most
  * every [WRITE_MS], and skips frames until the odometry reads the write back
  * (or [READBACK_MS] passes), so a stale read isn't corrected twice. Logs
@@ -87,7 +88,11 @@ class TagFixSubsystem(
         lastTickNs = now
 
         val frame = limelight.frameNanos
-        if (frame == 0L || frame == lastFrameNanos) return
+        if (frame == 0L) {
+            restartAgreement()
+            return
+        }
+        if (frame == lastFrameNanos) return
         lastFrameNanos = frame
         val pose = drive.pose
         written?.let {
@@ -107,10 +112,14 @@ class TagFixSubsystem(
         spreadIn = fix?.spreadIn ?: Double.NaN
         headingErrorDeg = fix?.headingErrorDeg ?: Double.NaN
         residualIn = fix?.let { hypot(it.x - pose.x(), it.y - pose.y()) } ?: Double.NaN
-        status = when {
-            fix == null -> (raised as TagFix.Result.Rejected).reason
-            else -> blocked(fix) ?: correct(fix, pose.x(), pose.y())
-        }
+        val stopped = if (fix == null) (raised as TagFix.Result.Rejected).reason else blocked(fix)
+        if (stopped != null) restartAgreement()
+        status = stopped ?: correct(fix!!, pose.x(), pose.y())
+    }
+
+    private fun restartAgreement() {
+        candidate = null
+        agreeing = 0
     }
 
     private fun blocked(fix: TagFix.Result.Fix): String? {
