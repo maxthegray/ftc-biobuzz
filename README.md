@@ -46,6 +46,8 @@ Ports count from 0, the top one on the hub.
 | Hood servo | `hoodServo` | Control | servo 1 |
 | Left turret servo | `turretLeft` | Control | servo 2 |
 | Right turret servo | `turretRight` | Control | servo 3 |
+| Left FLOWER servo | `flowerLeft` | your choice | servo |
+| Right FLOWER servo | `flowerRight` | your choice | servo |
 | Turret encoder (ELC V2, analog; Analog Input) | `turretEncoder` | Control | analog 0 |
 | Pinpoint | `pinpoint` | Control | I²C bus 1 |
 | Limelight (Ethernet Device) | `limelight` | Control | USB |

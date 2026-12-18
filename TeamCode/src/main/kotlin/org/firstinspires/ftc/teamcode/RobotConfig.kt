@@ -28,6 +28,12 @@ object RobotConfig {
         const val PINPOINT = "pinpoint"
     }
 
+    /** The two FLOWER servos, each with a collecting and an up position. */
+    object Flower {
+        const val LEFT_SERVO = "flowerLeft"
+        const val RIGHT_SERVO = "flowerRight"
+    }
+
     object Vision {
         /** Limelight 3A (an Ethernet Device in the configuration). */
         const val LIMELIGHT = "limelight"

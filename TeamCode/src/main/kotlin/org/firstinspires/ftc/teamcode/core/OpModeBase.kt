@@ -239,6 +239,10 @@ object Preflight {
         Requirement(RobotConfig.Shooter.HOOD_SERVO, Servo::class.java) +
         Requirement(RobotConfig.Transfer.BLOCKER_SERVO, Servo::class.java)
 
+    /** The FLOWER mechanism's servos. */
+    val flower: List<Requirement> =
+        listOf(RobotConfig.Flower.LEFT_SERVO, RobotConfig.Flower.RIGHT_SERVO).map { Requirement(it, Servo::class.java) }
+
     /** Throws [HardwareConfigError] listing every missing requirement. */
     fun check(hardwareMap: HardwareMap, requirements: List<Requirement>) {
         val missing = requirements.filter { hardwareMap.tryGet(it.type, it.name) == null }

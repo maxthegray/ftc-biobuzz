@@ -462,7 +462,7 @@ overrides `initialAlliance` only. Start delay on dpad in init, as in the example
 
 ## Naming op-modes
 
-Currently enabled: Red Auto (`opmodes/RedAuto.kt`, formerly Just Path RED) and Red Teleop (`opmodes/RedTeleOp.kt`, formerly Super Drive); every other op-mode is `@Disabled` while it is finalized (2026-12-16).
+Currently enabled: Red Auto (`opmodes/RedAuto.kt`, formerly Just Path RED) and Red Teleop (`opmodes/RedTeleOp.kt`, formerly Super Drive), plus Flower Test (`opmodes/diagnostics/FlowerTestTeleOp.kt`) for finding the FLOWER servo positions; every other op-mode is `@Disabled` while it is finalized (2026-12-16).
 AutoTune is a web page, not a Driver Station op-mode. `opmodes/skeletons/` holds `@Disabled` op-modes; keep them disabled unless the
 user asks.
 

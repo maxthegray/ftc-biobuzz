@@ -266,7 +266,14 @@ tuned. Don't `@Pinned` config objects.
 ## Mechanisms
 
 Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
-`TransferSubsystem`, `ShooterSubsystem` and `TurretSubsystem`.
+`TransferSubsystem`, `ShooterSubsystem`, `TurretSubsystem` and `FlowerSubsystem`.
+
+**Flower:** two positional servos (`RobotConfig.Flower`: `flowerLeft`,
+`flowerRight`), both `up()` or both `collect()`; it starts up. Each servo's
+two positions are in `FlowerConfig`, not measured yet: find them in Flower
+Test (dpad left/right picks the state, Square the servo, dpad up/down nudges
+it; drive, intake on R1/L1, feeder on R2/L2 with the blocker closed). Not in
+any match op-mode yet.
 
 **Intake and Transfer:**
 - Names are in `RobotConfig.Intake` / `RobotConfig.Transfer`.
