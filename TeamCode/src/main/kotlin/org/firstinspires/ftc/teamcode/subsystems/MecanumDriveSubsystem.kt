@@ -90,7 +90,7 @@ class MecanumDriveSubsystem(
         }
     }
 
-    /** Stick-driven manual drive: [DriveConfig] scaling, precision and field-centric selection. */
+    /** Stick-driven manual drive: [DriveConfig] curve, scaling, precision and field-centric selection. */
     fun teleopCommand(name: String = "Drive teleop", input: () -> TeleopInput): Command =
         logged(name, teleop(onStart = {}, input = input))
 
@@ -125,16 +125,17 @@ class MecanumDriveSubsystem(
     private fun stageTeleop(i: TeleopInput) {
         val scale = DriveConfig.teleopPowerScale *
             (if (i.precision) DriveConfig.precisionPowerScale else 1.0)
-        var fwd = i.forward * scale
+        val exp = DriveConfig.inputExponent
+        var fwd = i.forward.curve(exp) * scale
         // FTC sticks use +x right/CW turn; Pedro uses +lateral left/CCW-positive heading.
-        var strafe = -i.strafe * scale
+        var strafe = -i.strafe.curve(exp) * scale
         // Pedro 2 capped the translation vector at magnitude 1; keep the same driver feel.
         val magnitude = hypot(fwd, strafe)
         if (magnitude > 1.0) {
             fwd /= magnitude
             strafe /= magnitude
         }
-        val turn = -i.turn * scale
+        val turn = -i.turn.curve(exp) * scale
         val robotCentric = !fieldCentric || odometryFallback
         // An invalid heading must never rotate the sticks: NaN powers are
         // dropped by Pedro's motor cache, which would leave the last power applied.
@@ -458,6 +459,9 @@ internal fun Double.curve(exponent: Double): Double = Math.copySign(Math.pow(Mat
  */
 @Configurable
 object DriveConfig {
+    /** Stick curve exponent for forward, strafe and turn: 1 linear, 2 squared, 3 cubic. */
+    @JvmField var inputExponent = 1.0
+
     /** Multiplier on every teleop motion input. */
     @JvmField var teleopPowerScale = 1.0
 
