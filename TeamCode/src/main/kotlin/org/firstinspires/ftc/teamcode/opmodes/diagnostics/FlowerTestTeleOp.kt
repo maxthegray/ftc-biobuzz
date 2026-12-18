@@ -21,7 +21,7 @@ import java.util.Locale
  *  - **Dpad left / right**: both servos to collecting / up.
  *  - **Square**: pick the left or right servo.
  *  - **Dpad up / down**: nudge the picked servo's position for the current
- *    state by 0.01 (**L3** held: 0.002).
+ *    state by 0.1 (**L3** held: 0.002).
  *  - **R1 / L1** (held): intake forward / backward.
  *  - **R2 / L2** (held): feeder forward / backward, blocker closed.
  * Nudges edit [FlowerConfig] live; copy the four numbers into it.
@@ -58,7 +58,7 @@ class FlowerTestTeleOp : TeleOpBase() {
     }
 
     private fun nudge(sign: Double) {
-        val step = sign * if (driver.held(Button.L3)) 0.002 else 0.01
+        val step = sign * if (driver.held(Button.L3)) 0.002 else 0.1
         when {
             leftPicked && flower.collecting -> FlowerConfig.leftCollectingPosition = (FlowerConfig.leftCollectingPosition + step).coerceIn(0.0, 1.0)
             leftPicked -> FlowerConfig.leftUpPosition = (FlowerConfig.leftUpPosition + step).coerceIn(0.0, 1.0)
