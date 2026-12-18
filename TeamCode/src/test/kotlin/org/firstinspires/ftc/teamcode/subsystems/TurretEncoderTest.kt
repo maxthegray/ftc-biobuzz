@@ -84,6 +84,24 @@ class TurretEncoderTest {
     }
 
     @Test
+    fun aStillTurretUnderAJitteringCommandStillAnchorsTheMeasuredAngle() {
+        var jitter = 0
+        Scheduler.schedule(turret.aim { if (jitter++ % 4 < 2) -8.0 else -4.0 })
+        repeat(30) { tick() }
+        assertTrue("not before the servos can have moved", turret.measuredDeg.isNaN())
+        repeat(30) { tick() }
+        assertEquals(-6.0, turret.measuredDeg, 1e-6)
+    }
+
+    @Test
+    fun aCommandWanderingPastTheBandNeverAnchors() {
+        var jitter = 0
+        Scheduler.schedule(turret.aim { if (jitter++ % 4 < 2) -10.0 else 0.0 })
+        repeat(100) { tick() }
+        assertTrue(turret.measuredDeg.isNaN())
+    }
+
+    @Test
     fun theMeasuredAngleFollowsTheTurretPastOneEncoderTurn() {
         startAt(0.0)
         while (physicalDeg < 200.0) {

@@ -67,6 +67,9 @@ class TurretSubsystem(
     private var stillSinceNs = 0L
     private var steadyTargetDeg = Double.NaN
     private var steadySinceNs = 0L
+    private var bandLowDeg = Double.NaN
+    private var bandHighDeg = Double.NaN
+    private var bandSinceNs = 0L
     private var divergedSinceNs: Long? = null
     private var faultRawDeg = 0.0
     private var started = false
@@ -202,7 +205,11 @@ class TurretSubsystem(
      * the measured angle takes [targetDeg]. The first stop after power-up
      * can't be checked and is taken as it is; it waits [FIRST_STOP_NS] after
      * Start, as the servos only move the turret into place about 0.35 s after
-     * it (this also runs during init, while they are off).
+     * it (this also runs during init, while they are off). Without a measured
+     * angle yet, a looser stop anchors it: the command within [ANCHOR_BAND_DEG]
+     * rather than [STILL_DEG], at the band's middle. Camera tracking jitters
+     * the command a few degrees while the turret stays put, so a strict stop
+     * may never come, and the servo model would stand in all along.
      */
     override fun periodic() {
         val encoder = encoder ?: return
@@ -235,6 +242,14 @@ class TurretSubsystem(
             steadyTargetDeg = targetDeg
             steadySinceNs = now
         }
+        if (bandLowDeg.isNaN() || maxOf(bandHighDeg, targetDeg) - minOf(bandLowDeg, targetDeg) > ANCHOR_BAND_DEG) {
+            bandLowDeg = targetDeg
+            bandHighDeg = targetDeg
+            bandSinceNs = now
+        } else {
+            bandLowDeg = minOf(bandLowDeg, targetDeg)
+            bandHighDeg = maxOf(bandHighDeg, targetDeg)
+        }
 
         val diverged = started && abs(targetDeg - measuredDeg) > FAULT_DEG
         divergedSinceNs = if (diverged) divergedSinceNs ?: now else null
@@ -252,6 +267,11 @@ class TurretSubsystem(
             if (!errorDeg.isFinite() || abs(errorDeg) <= ARRIVED_DEG) measuredDeg = targetDeg
         }
         stopChecked = stopped
+        if (measuredDeg.isNaN() && started && now - startedNs >= FIRST_STOP_NS && !encoderFault &&
+            stillNs >= STILL_NS && now - bandSinceNs >= COMMAND_HOLD_NS
+        ) {
+            measuredDeg = (bandLowDeg + bandHighDeg) / 2
+        }
     }
 
     private fun realAngleDeg(): Double = if (encoderFault || measuredDeg.isNaN()) modelDeg else measuredDeg
@@ -568,6 +588,9 @@ class TurretSubsystem(
 
         /** The servos start up to about 0.23 s after a new command: a stop counts once the command has held this long. */
         const val COMMAND_HOLD_NS = 300_000_000L
+
+        /** How far the command may wander, degrees, for a still turret to anchor a missing [measuredDeg]. */
+        const val ANCHOR_BAND_DEG = 5.0
 
         /** No stop counts this soon after Start: the servos get their first command then. */
         const val FIRST_STOP_NS = 1_000_000_000L
