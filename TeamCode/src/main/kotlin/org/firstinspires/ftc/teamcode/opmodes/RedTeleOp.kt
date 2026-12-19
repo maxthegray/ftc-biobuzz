@@ -46,6 +46,9 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **Dpad right / up / down**: mark the last burst made / too high / too low
  *    (`MADE`, `HIGH`, `LOW` events; the latest mark counts).
  *
+ * Gamepad2 **Triangle** toggles keeping the flywheel spinning for the shot
+ * distance between bursts (on at start), so a burst needn't spin up from rest.
+ *
  * Each fed burst logs `BURST <n> distance rpm target hood aimError` at feed
  * start, with `rpm` measured; every loop of a burst is logged.
  *
@@ -108,6 +111,19 @@ class RedTeleOp : TeleOpBase() {
             },
         )
         driver.button(Button.TRIANGLE).onTrue(instant { odometryGoal.forget() })
+        val idle = shooter.defaultCommand
+        val spin = shooter.forDistance(::shotDistance)
+        shooter.defaultCommand = spin
+        operator.button(Button.TRIANGLE).onTrue(
+            logged(
+                "Flywheel spin toggle",
+                instant {
+                    val off = shooter.defaultCommand
+                    shooter.defaultCommand = if (off === spin) idle else spin
+                    if (off != null && Scheduler.isScheduled(off)) Scheduler.cancel(off)
+                },
+            ),
+        )
         driver.button(Button.DPAD_RIGHT).onTrue(instant { mark("MADE") })
         driver.button(Button.DPAD_UP).onTrue(instant { mark("HIGH") })
         driver.button(Button.DPAD_DOWN).onTrue(instant { mark("LOW") })
@@ -176,6 +192,7 @@ class RedTeleOp : TeleOpBase() {
             put("fitted rpm", if (distance.isFinite()) shotRpm(distance) else Double.NaN, decimals = 0)
             put("fitted hood", if (distance.isFinite()) shotHood(distance) else Double.NaN, decimals = 3)
             put("actual rpm", shooter.rpm, decimals = 0)
+            put("flywheel kept spinning (gamepad2 Triangle)", shooter.targetRpm > 0.0)
             put("ready to fire", ready())
             put("moving (won't feed)", moving())
             put("turret", turret.aimMode.name)

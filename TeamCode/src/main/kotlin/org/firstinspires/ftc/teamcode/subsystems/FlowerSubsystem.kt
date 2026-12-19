@@ -37,11 +37,11 @@ class FlowerSubsystem : SubsystemBase("Flower") {
     fun up(): Command = logged("Flower up", instant { collecting = false }.requiring(this))
 }
 
-/** FLOWER servo positions, live-editable in Panels. Not measured yet: find them in Flower Test. */
+/** FLOWER servo positions, live-editable in Panels, measured in Flower Test. The servos face opposite ways. */
 @Configurable
 object FlowerConfig {
-    @JvmField var leftUpPosition = 0.5
-    @JvmField var leftCollectingPosition = 0.5
-    @JvmField var rightUpPosition = 0.5
-    @JvmField var rightCollectingPosition = 0.5
+    @JvmField var leftUpPosition = 0.8
+    @JvmField var leftCollectingPosition = 0.2
+    @JvmField var rightUpPosition = 0.2
+    @JvmField var rightCollectingPosition = 0.8
 }
