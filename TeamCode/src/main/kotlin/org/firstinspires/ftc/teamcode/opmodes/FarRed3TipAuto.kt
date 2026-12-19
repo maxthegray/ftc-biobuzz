@@ -1,0 +1,39 @@
+package org.firstinspires.ftc.teamcode.opmodes
+
+import com.pedropathing.api.Paths.curve
+import com.pedropathing.api.Paths.line
+import com.pedropathing.ivy.Command
+import com.pedropathing.math.Pose
+import com.pedropathing.paths.Path
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous
+
+/**
+ * RED from the far side (3tip assumption far side red): every volley,
+ * the preload included, waits for our partner to tip the HIVE so our far
+ * CELL is raised. Shoot the preload, collect at the scoring-side FLOWER,
+ * shoot, park.
+ */
+@Autonomous(name = "Far Red 3Tip Assumption", group = "Match")
+class FarRed3TipAuto : ThreeTipAuto() {
+
+    override val routineName = "Far Red 3Tip"
+
+    // Poses (x, y, heading°) in RED coordinates.
+    override val start get() = poses.of(29.4, 132.5, 90.0)
+    private val preloadShot get() = poses.of(46.8, 122.3, 90.0)
+    private val intoFlower get() = poses.of(46.7, 130.7, 90.0)
+    private val flowerShot get() = poses.of(47.1, 118.7, 90.0)
+    override val park get() = poses.of(8.3, 118.4, 180.0)
+
+    override fun parkPath(here: Pose): Path = line(here, park).tangent()
+
+    override fun steps(): List<Command> = listOf(
+        drive(curve(start, poses.of(30.05, 107.0, 0.0), preloadShot).linear(start, preloadShot), "To preload shot"),
+        shootAt(preloadShot, "preload"),
+        flower.collect(),
+        collecting(line(preloadShot, intoFlower).linear(preloadShot, intoFlower).with(slow), "Into FLOWER"),
+        flower.up(),
+        drive(line(intoFlower, flowerShot).linear(intoFlower, flowerShot), "To FLOWER shot"),
+        shootAt(flowerShot, "FLOWER"),
+    )
+}
