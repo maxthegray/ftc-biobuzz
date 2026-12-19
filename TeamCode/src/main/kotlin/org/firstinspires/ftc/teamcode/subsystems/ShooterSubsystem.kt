@@ -191,7 +191,7 @@ object ShooterConfig {
     @JvmField var nominalVolts = 12.0
 
     /** Shot used when none has ever been available (no distance yet). */
-    @JvmField var defaultRpm = 3000.0
+    @JvmField var defaultRpm = 2000.0
     @JvmField var defaultHood = 0.15
 }
 
