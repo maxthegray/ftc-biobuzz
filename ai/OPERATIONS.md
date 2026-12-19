@@ -190,8 +190,9 @@ Station shows the calibration numbers, or `error deg` and `lead deg` while
 tracking; the rest is in the log (`Turret/`, `Limelight/`).
 
 **Meshing the servos:** with both disengaged from the turret gear, start
-**Servo Zeroer**: both go to position 0.5 and nothing else runs. The dpad moves
-them (up/down 0.01, right/left 0.001) and the screen shows the position. Stop, power off, and mesh them
+**Servo Zeroer**: both go to position 0.5 and nothing else runs. Left / right
+stick X moves the left / right servo alone (to see how far each turns), the dpad
+moves both (up/down 0.01, right/left 0.001), and the screen shows the positions. Stop, power off, and mesh them
 without turning them. Now (higher-torque servos, 2026-12-19): meshed at 0.5
 facing the robot's front, so `forwardPosition` is 0.5; confirm with Touchpad
 in Turret Test. `TurretConfig.minDeg`/`maxDeg` (Panels) are −90° and +180°, a 90° blind spot since it jammed near the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19 (the servos reach about +353°). If you mesh them differently, change it
