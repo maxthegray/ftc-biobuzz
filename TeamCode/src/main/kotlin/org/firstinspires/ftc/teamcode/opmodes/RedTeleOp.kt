@@ -18,6 +18,7 @@ import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
 import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
+import org.firstinspires.ftc.teamcode.subsystems.FlowerSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.AimMode
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
@@ -48,7 +49,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **Dpad right / up / down**: mark the last burst made / too high / too low
  *    (`MADE`, `HIGH`, `LOW` events; the latest mark counts).
  *
- * Gamepad2 **Triangle** toggles keeping the flywheel spinning for the shot
+ * Gamepad2 **Dpad up / down** puts the FLOWER mechanism up / down
+ * (collecting); it starts up. Gamepad2 **Triangle** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
  *
  * Each fed burst logs `BURST <n> distance rpm target hood aimError` at feed
@@ -75,6 +77,7 @@ class RedTeleOp : TeleOpBase() {
     private lateinit var shooter: ShooterSubsystem
     private lateinit var transfer: TransferSubsystem
     private lateinit var intake: IntakeSubsystem
+    private lateinit var flower: FlowerSubsystem
     private lateinit var tagFix: TagFixSubsystem
     private lateinit var burst: Burst
     private lateinit var burstCommand: Command
@@ -85,7 +88,7 @@ class RedTeleOp : TeleOpBase() {
     private var goalSeenNs = 0L
 
     override val requiredDevices: List<Preflight.Requirement>
-        get() = Preflight.standard + Preflight.mechanisms + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
+        get() = Preflight.standard + Preflight.mechanisms + Preflight.flower + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
 
     override fun configureTeleop() {
         limelight = robot.register(LimelightSubsystem())
@@ -93,6 +96,7 @@ class RedTeleOp : TeleOpBase() {
         shooter = robot.register(ShooterSubsystem(robot.clock) { robot.hubPower.batteryVolts })
         transfer = robot.register(TransferSubsystem(robot.clock))
         intake = robot.register(IntakeSubsystem())
+        flower = robot.register(FlowerSubsystem())
         tagFix = robot.register(TagFixSubsystem(limelight, turret, drive, localizer, robot.clock) { headingKnown })
         val goalLock = GoalLock(alliance, robot.clock)
 
@@ -112,6 +116,8 @@ class RedTeleOp : TeleOpBase() {
         val idle = shooter.defaultCommand
         val spin = shooter.forDistance(::shotDistance)
         shooter.defaultCommand = spin
+        operator.button(Button.DPAD_UP).onTrue(flower.up())
+        operator.button(Button.DPAD_DOWN).onTrue(flower.collect())
         operator.button(Button.TRIANGLE).onTrue(
             logged(
                 "Flywheel spin toggle",
@@ -216,6 +222,7 @@ class RedTeleOp : TeleOpBase() {
             put("ready to fire", ready())
             put("moving (won't feed)", moving())
             put("turret", turret.aimMode.name)
+            put("flower (gamepad2 dpad)", if (flower.collecting) "down" else "up")
         }
         telemetryBag.section("Pose") {
             val pose = drive.pose
