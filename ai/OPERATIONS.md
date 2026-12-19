@@ -194,7 +194,7 @@ tracking; the rest is in the log (`Turret/`, `Limelight/`).
 them (up/down 0.01, right/left 0.001) and the screen shows the position. Stop, power off, and mesh them
 without turning them. Now: position 1.0 with the turret at its +270° end, so
 `forwardPosition` would be 1 − 270/589 = 0.5416; measured in Turret Test on
-2026-12-16 it is 0.400. `TurretConfig.minDeg`/`maxDeg` (Panels) are −145° and +273°, 90° inside the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19 (the servos reach about +353°). If you mesh them differently, change it
+2026-12-16 it is 0.400. `TurretConfig.minDeg`/`maxDeg` (Panels) are −90° and +180°, a 90° blind spot since it jammed near the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19 (the servos reach about +353°). If you mesh them differently, change it
 and deploy before running the turret again. Then do steps 0–2.
 
 0. **Encoder:** hold **dpad left** through more than 115° of turret (one
@@ -223,9 +223,10 @@ and deploy before running the turret again. Then do steps 0–2.
    of `lead deg`): raise `leadMs` by 20; turret ahead of the goal (opposite
    signs): lower it. Compare with `leadEnabled` off in Panels.
 
-   **360° swing** (first check the cables have slack for a fast full turn from
+   **360° swing** (only with `minDeg`..`maxDeg` over 360°; at −90°..+180° it
+   stops at the ends instead. First check the cables have slack for a fast full turn from
    end to end): with no tag in view press **Cross**, then hold gamepad2's right
-   stick until the turret passes the end of its reach (−145° or +273°).
+   stick until the turret passes the end of its reach.
    It should swing a whole turn the other way and keep going. Without Cross the
    stick just stops at the end. Then let go and spin the robot with gamepad1:
    the turret keeps its field direction, with a swing whenever it runs out.

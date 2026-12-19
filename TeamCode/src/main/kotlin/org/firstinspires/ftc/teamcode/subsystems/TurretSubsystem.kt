@@ -694,10 +694,12 @@ object TurretConfig {
      * How far the turret may turn each way from the robot's front, degrees
      * CCW; aiming stops at these, or sooner where the servos run out of
      * range ([TurretSubsystem.reachDeg]). The hard stops, measured by hand in
-     * Turret Limits (2026-12-19), are −235° and +363°; these are 90° inside them.
+     * Turret Limits (2026-12-19), are −235° and +363°. These leave a blind
+     * spot (behind and to the right) because it jammed near the stops; under
+     * 360° there is no swing at the ends.
      */
-    @JvmField var minDeg = -145.0
-    @JvmField var maxDeg = 273.0
+    @JvmField var minDeg = -90.0
+    @JvmField var maxDeg = 180.0
 
     /**
      * Turret degrees per 1.0 of servo position; negative if a higher position
