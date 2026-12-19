@@ -41,8 +41,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
 /**
  * RED auto from the audience side (3tip first.pp), assuming our partner tips
  * the HIVE back to us: the preload tips it, then every later volley waits
- * until our audience CELL's tags are in view again (tipped back) before it
- * fires. Shoot the preload, sweep the GARDEN, shoot, collect at the RED
+ * until our audience CELL's tags have been in view again (tipped back) for
+ * [AudienceRed3TipConfig.settleMs] before it fires. Shoot the preload, sweep the GARDEN, shoot, collect at the RED
  * alliance FLOWER, shoot, park. Each pickup ends with a slow push into the
  * wall/FLOWER. At [AudienceRed3TipConfig.parkAtMs] whatever is running stops
  * and the robot parks from where it is. Shots and the turret work as in [RedAuto].
@@ -157,7 +157,11 @@ class AudienceRed3TipAuto : OpModeBase() {
         return GoalAim.cellTags(audience, limelight.tags).isNotEmpty()
     }
 
-    /** Waits until our audience CELL's tags are in view: the HIVE tipped back to our side. */
+    /**
+     * Waits until our audience CELL's tags have stayed in view for
+     * [AudienceRed3TipConfig.settleMs]: the HIVE tipped back to our side and
+     * stopped rocking. Losing them restarts the count.
+     */
     private fun waitForTipBack(name: String): Command = logged(
         "Wait for tip back $name",
         sequential(
@@ -167,13 +171,22 @@ class AudienceRed3TipAuto : OpModeBase() {
                     robot.recordEvent("HIVE TIP: tipped, waiting to shoot $name")
                 }
             },
-            waitUntil(::audienceCellSeen),
+            instant { seenSinceNs = null },
+            waitUntil(::settled),
             instant {
                 hive.seen(alliance, far = false)
                 robot.recordEvent("HIVE TIP: not tipped, shooting $name")
             },
         ),
     )
+
+    private var seenSinceNs: Long? = null
+
+    private fun settled(): Boolean {
+        val now = robot.clock.nanos()
+        seenSinceNs = if (audienceCellSeen()) seenSinceNs ?: now else null
+        return seenSinceNs?.let { (now - it) / 1e6 >= AudienceRed3TipConfig.settleMs } ?: false
+    }
 
     private fun shootAt(at: Pose, name: String, waitForTip: Boolean = true): Command = logged(
         "Shoot $name",
@@ -248,6 +261,9 @@ object AudienceRed3TipConfig {
     /** How long that push lasts, ms. */
     @JvmField var pushMs = 1500.0
 
+    /** How long our audience CELL's tags must stay in view after a tip back before shooting, ms. */
+    @JvmField var settleMs = 1000.0
+
     /** Routine time at which anything still running stops and the robot parks, ms. */
-    @JvmField var parkAtMs = 24_000.0
+    @JvmField var parkAtMs = 28_000.0
 }
