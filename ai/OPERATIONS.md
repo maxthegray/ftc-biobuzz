@@ -357,18 +357,17 @@ or too close to the pivot (`raisedRowFromPivotIn`, 12.5 in, not measured)
 shows as a y error that flips sign between the two HIVE sides. `heading off
 by °` is the camera's view of the heading + turret error, not corrected.
 
-While the camera tracks a centred goal, `OdometryGoalSubsystem` (channels
-`OdometryGoal/*`) remembers where the opening is in the odometry's frame,
-from the camera's own distance. With the goal out of view for 300 ms the
-turret aims there (`ODOMETRY` aim mode); it sweeps only with nothing
-remembered. With the robot on the other half from that CELL it aims at our
-CELL on its own half instead (`OdometryGoal/cell` ends in `(assumed)`). A tag fix snap or Triangle forgets it. Bursts use the camera's
-distance; only with the Limelight disconnected do they use the remembered
-goal's distance and fire once the turret is on it (`source=odometry` in the
-`BURST` event), and only with a known pose. Once the pose is known (tag fix
+Once the pose is known (tag fix snap or auto handoff), with the goal out of
+view for 300 ms the turret aims by odometry (`ODOMETRY` aim mode) at our
+CELL on the robot's half, assumed raised, as the autos do; before that it
+sweeps. Nothing is remembered from the camera. Bursts use the camera's
+distance; only with the Limelight disconnected do they use that CELL's
+odometry distance and fire once the turret is on it (`source=odometry` in the
+`BURST` event), and only with a known pose. The flywheel spins for that
+odometry distance whenever the camera has no distance. Once the pose is known (tag fix
 or auto handoff), **Cross** works only in `RobotConfig.Match.SHOOT_ZONES`:
-the 36 in strips along the audience and far walls, robot centre inside. Compare `Turret/goalDistanceIn` with `OdometryGoal/distanceIn`
-in a log to see how far odometry distances wander.
+the 36 in strips along the audience and far walls, robot centre inside. Compare the camera and odometry distances on the Shot telemetry
+to see how far odometry distances wander.
 
 ## Logging
 
