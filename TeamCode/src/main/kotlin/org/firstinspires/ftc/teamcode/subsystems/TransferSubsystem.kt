@@ -63,7 +63,7 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
 
     override fun init(hardwareMap: HardwareMap) {
         motor = hardwareMap.get(DcMotorEx::class.java, RobotConfig.Transfer.MOTOR).apply {
-            direction = DcMotorSimple.Direction.REVERSE
+            direction = DcMotorSimple.Direction.FORWARD
             zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
             mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
         }
