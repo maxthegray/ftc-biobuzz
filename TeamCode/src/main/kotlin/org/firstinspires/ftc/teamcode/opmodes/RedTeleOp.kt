@@ -49,7 +49,9 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **Dpad right / up / down**: mark the last burst made / too high / too low
  *    (`MADE`, `HIGH`, `LOW` events; the latest mark counts).
  *
- * Gamepad2 **Dpad up / down** puts the FLOWER mechanism up / down
+ * Gamepad2 **right stick X** turns the turret, overriding the camera and the
+ * sweep while held; gamepad2 buzzes when the camera picks up our goal after a
+ * second or more without it. Gamepad2 **Dpad up / down** puts the FLOWER mechanism up / down
  * (collecting); it starts up. Gamepad2 **Triangle** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
  *
@@ -104,7 +106,10 @@ class RedTeleOp : TeleOpBase() {
 
         turret.defaultCommand = trackGoal(turret, limelight, { tags, yaw ->
             goalLock.goal(tags, yaw)
-        }, manual = ::scan, odometryGoal = ::odometryAim)
+        }, manual = {
+            val sweep = scan()
+            operatorTurn().takeIf { abs(it) > TurretConfig.manualDeadband } ?: sweep
+        }, override = { abs(operatorTurn()) > TurretConfig.manualDeadband }, odometryGoal = ::odometryAim)
         intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
         transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
 
@@ -152,6 +157,18 @@ class RedTeleOp : TeleOpBase() {
     }
 
     /** Where odometry puts the remembered goal, once the camera has lost it for [SCAN_DELAY_MS]; else NaN. */
+    /** Gamepad2 right stick X, CCW positive: turns the turret, over the camera too. */
+    private fun operatorTurn(): Double = -operator.rightStickX
+
+    private var goalBuzzNs = 0L
+
+    /** A short buzz on gamepad2 when the camera picks up our goal after at least [GOAL_BUZZ_GAP_MS] without it. */
+    private fun buzzOnGoal() {
+        if (!turret.goalTxDeg.isFinite()) return
+        if (msSince(goalBuzzNs) > GOAL_BUZZ_GAP_MS) operator.raw.rumble(250)
+        goalBuzzNs = robot.clock.nanos()
+    }
+
     private fun odometryAim(): Double = if (msSince(goalSeenNs) < SCAN_DELAY_MS) Double.NaN else odometryBearingDeg()
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
@@ -209,6 +226,7 @@ class RedTeleOp : TeleOpBase() {
         val bursting = Scheduler.isScheduled(burstCommand)
         robot.logEveryLoop = bursting
         buzz(bursting)
+        buzzOnGoal()
 
         val distance = shotDistance()
         telemetryBag.section("Shot") {
@@ -267,6 +285,7 @@ class RedTeleOp : TeleOpBase() {
     }
 
     private companion object {
+        const val GOAL_BUZZ_GAP_MS = 1000.0
         const val STILL_IN_PER_S = 2.0
         const val STILL_DEG_PER_S = 10.0
         const val SCAN_MARGIN_DEG = 10.0
