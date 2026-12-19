@@ -20,7 +20,7 @@ class TurretTrackingTest {
     private val savedConfig = ConfigSnapshot(TurretConfig)
     private val clock = FakeClock()
     private val servos = RobotConfig.Turret.SERVOS.map { ServoProbe() }
-    private val turret = TurretSubsystem(clock, travel = -100.0..100.0)
+    private val turret = TurretSubsystem(clock, travel = { -100.0..100.0 })
 
     private var tx: Double? = null
     private var captureNs = 0L

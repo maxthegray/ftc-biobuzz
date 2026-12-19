@@ -13,7 +13,7 @@ import org.firstinspires.ftc.teamcode.subsystems.TurretConfig
  * turret straight forward and press **Cross** to zero, then turn it by hand to
  * each hard stop. Telemetry shows the turret angle (CCW positive, the same
  * sign as the turret code) and the lowest / highest reached since zeroing.
- * Compare with [RobotConfig.Turret.TRAVEL_DEG].
+ * Compare with [TurretConfig.minDeg] / [TurretConfig.maxDeg].
  */
 @TeleOp(name = "Turret Limits", group = "Diagnostics")
 class TurretLimitsTeleOp : LinearOpMode() {
@@ -49,7 +49,7 @@ class TurretLimitsTeleOp : LinearOpMode() {
             telemetry.addLine("Servos off: turn the turret by hand. Cross zeroes (point it forward first).")
             telemetry.addData("turret deg", "%.1f", angle)
             telemetry.addData("lowest / highest deg", "%.1f / %.1f", low, high)
-            telemetry.addData("current limits deg", "%.0f / %.0f", RobotConfig.Turret.TRAVEL_DEG.start, RobotConfig.Turret.TRAVEL_DEG.endInclusive)
+            telemetry.addData("current limits deg", "%.0f / %.0f", TurretConfig.minDeg, TurretConfig.maxDeg)
             telemetry.addData("encoder volts", "%.3f", volts)
             telemetry.update()
         }

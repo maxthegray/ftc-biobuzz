@@ -299,7 +299,7 @@ any match op-mode yet.
 - Two goBILDA 5-turn servos in **positional** mode (names in
   `RobotConfig.Turret.SERVOS`), geared 2.75:1, both commanded to one angle:
   `targetDeg` (the aim plus the lead, below), degrees CCW from the robot's front, clamped to
-  `RobotConfig.Turret.TRAVEL_DEG`. The servos hold it themselves. Servo
+  `TurretConfig.minDeg`..`maxDeg` (Panels). The servos hold it themselves. Servo
   position = `forwardPosition` + `targetDeg` / `degPerPosition`
   (calibrate both in Turret Test).
 - **Encoder** (`RobotConfig.Turret.ENCODER`, an ELC Encoder V2 on an analog

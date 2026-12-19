@@ -107,15 +107,6 @@ object RobotConfig {
 
         /** The lens's line of sight above horizontal: the camera's back face is 50° from horizontal, so 90° − 50°. */
         const val CAMERA_PITCH_UP_DEG = 40.0
-
-        /**
-         * How far the turret may turn each way from the robot's front, degrees
-         * CCW; aiming stops at these, or sooner where the servos run out of
-         * range (`TurretSubsystem.reachDeg`). The hard stops, measured by hand in
-         * Turret Limits (2026-12-19), are −235° and +363°; these are 90° inside
-         * them.
-         */
-        val TRAVEL_DEG: ClosedFloatingPointRange<Double> = -145.0..273.0
     }
 
     object Match {

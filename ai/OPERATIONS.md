@@ -194,7 +194,7 @@ tracking; the rest is in the log (`Turret/`, `Limelight/`).
 them (up/down 0.01, right/left 0.001) and the screen shows the position. Stop, power off, and mesh them
 without turning them. Now: position 1.0 with the turret at its +270° end, so
 `forwardPosition` would be 1 − 270/589 = 0.5416; measured in Turret Test on
-2026-12-16 it is 0.400. `TRAVEL_DEG` is −145° to +273°, 90° inside the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19 (the servos reach about +353°). If you mesh them differently, change it
+2026-12-16 it is 0.400. `TurretConfig.minDeg`/`maxDeg` (Panels) are −145° and +273°, 90° inside the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19 (the servos reach about +353°). If you mesh them differently, change it
 and deploy before running the turret again. Then do steps 0–2.
 
 0. **Encoder:** hold **dpad left** through more than 115° of turret (one
@@ -206,7 +206,7 @@ and deploy before running the turret again. Then do steps 0–2.
    left (counterclockwise seen from above). Too far or short: scale
    `degPerPosition` (with the encoder: until `measured deg` reads 90); the wrong way: make it negative. `measured deg` must read
    about +90; if it reads −90, flip `encoderReversed`. Hold **dpad left/right**
-   to check the limits (`RobotConfig.Turret.TRAVEL_DEG`); `measured deg` must
+   to check the limits (`TurretConfig.minDeg`/`maxDeg`); `measured deg` must
    follow all the way.
 3. **Response:** the camera is read against the measured angle, so the
    servo model only matters without the encoder (unplug it to tune it: the

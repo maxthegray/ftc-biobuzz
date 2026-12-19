@@ -43,7 +43,7 @@ enum class AimMode {
  * The turret: positional servos ([RobotConfig.Turret.SERVOS]) geared to the
  * turret, all commanded to one angle. The servos hold the angle themselves;
  * this subsystem only decides it. Angles are degrees counterclockwise (seen
- * from above) from the robot's front, inside [RobotConfig.Turret.TRAVEL_DEG].
+ * from above) from the robot's front, inside [TurretConfig.minDeg]..[TurretConfig.maxDeg].
  *
  * The servos land where they are told, so a stopped turret is at
  * [targetDeg]. The ELC Encoder V2 ([RobotConfig.Turret.ENCODER], analog
@@ -56,7 +56,7 @@ enum class AimMode {
  */
 class TurretSubsystem(
     private val clock: Clock = Clock.SYSTEM,
-    private val travel: ClosedFloatingPointRange<Double> = RobotConfig.Turret.TRAVEL_DEG,
+    private val travel: () -> ClosedFloatingPointRange<Double> = { TurretConfig.minDeg..TurretConfig.maxDeg },
 ) : SubsystemBase("Turret") {
 
     private var servos: List<Servo> = emptyList()
@@ -500,6 +500,7 @@ class TurretSubsystem(
     fun reachDeg(): ClosedFloatingPointRange<Double> {
         val atZero = -TurretConfig.forwardPosition * TurretConfig.degPerPosition
         val atOne = atZero + TurretConfig.degPerPosition
+        val travel = travel()
         return maxOf(travel.start, minOf(atZero, atOne))..minOf(travel.endInclusive, maxOf(atZero, atOne))
     }
 
@@ -662,10 +663,18 @@ private class AimHistory {
 object TurretConfig {
     /**
      * Servo position (0..1) that points the turret at the robot's front, set in
-     * Turret Test 2026-12-16. Position 0 is then −0.4 × 589 ≈ −236°, the
-     * clockwise end of [RobotConfig.Turret.TRAVEL_DEG].
+     * Turret Test 2026-12-16. Position 0 is then −0.4 × 589 ≈ −236°.
      */
     @JvmField var forwardPosition = 0.400
+
+    /**
+     * How far the turret may turn each way from the robot's front, degrees
+     * CCW; aiming stops at these, or sooner where the servos run out of
+     * range ([TurretSubsystem.reachDeg]). The hard stops, measured by hand in
+     * Turret Limits (2026-12-19), are −235° and +363°; these are 90° inside them.
+     */
+    @JvmField var minDeg = -145.0
+    @JvmField var maxDeg = 273.0
 
     /**
      * Turret degrees per 1.0 of servo position; negative if a higher position
