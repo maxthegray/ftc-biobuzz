@@ -41,7 +41,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * alliance's goal, and with nothing seen or remembered sweeps back and forth
  * over ±180° at [TurretConfig.scanDegPerS] to find one. Gamepad1:
  *  - **R1 / L1** (held): intake forward / backward at full power.
- *  - **R2 / L2** (held): feeder forward / backward at full power, blocker closed.
+ *  - **R2 / L2** (held): feeder and intake forward / backward at full power, blocker closed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
  *    `readyToFire` (at speed, on a centred goal) for [ShotTuningConfig.feedMs].
  *    Doesn't start feeding while the robot moves; the controller buzzes until
@@ -110,7 +110,9 @@ class RedTeleOp : TeleOpBase() {
             val sweep = scan()
             operatorTurn().takeIf { abs(it) > TurretConfig.manualDeadband } ?: sweep
         }, override = { abs(operatorTurn()) > TurretConfig.manualDeadband }, odometryGoal = ::odometryAim)
-        intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
+        intake.defaultCommand = intake.manual {
+            direction(driver.held(Button.R1) || driver.r2 > 0.5, driver.held(Button.L1) || driver.l2 > 0.5)
+        }
         transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
 
         burst = Burst(robot, shooter, transfer, intake, turret, ::shotDistance, ::ready) { if (cameraOff) "odometry" else "camera" }
