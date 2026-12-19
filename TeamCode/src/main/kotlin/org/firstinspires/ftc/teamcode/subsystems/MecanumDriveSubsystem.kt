@@ -147,6 +147,23 @@ class MecanumDriveSubsystem(
         }
     }
 
+    /** Drives straight ahead in the robot frame at [power] until interrupted, then stops. */
+    fun pushCommand(power: Double, name: String = "Drive push"): Command {
+        var running = false
+        val command = Command.build()
+            .requiring(this)
+            .setStart {
+                running = true
+                requirePathControl("push")
+            }
+            .setExecute { if (running) stagedManual = DrivePowers(power, 0.0, 0.0) }
+            .setEnd {
+                if (running) halt()
+                running = false
+            }
+        return logged(name, command)
+    }
+
     /**
      * Follow [path] to its parametric end. With [holdEnd] Pedro then holds the
      * end pose; otherwise it idles. Interruption stops the follower.
