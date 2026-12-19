@@ -13,7 +13,8 @@ import org.firstinspires.ftc.teamcode.RobotConfig
  * servo and **right stick X** the right one (up to [STICK_PER_S] of position a
  * second, to see how far they turn); each press of **dpad up / down** moves
  * both ±0.01 (about 6° of turret) and **dpad right / left** ±0.001.
- * Nothing else runs: no aiming, no encoder. Disengage the servos first: a
+ * Positions stay inside [RobotConfig.Turret.SERVO_POSITIONS] (0.110–0.890):
+ * the servos break past them. Nothing else runs: no aiming, no encoder. Disengage the servos first: a
  * meshed turret swings, and meshed servos at different positions fight. Mesh
  * them both at 0.5 with the turret facing the robot's front: that is
  * [org.firstinspires.ftc.teamcode.subsystems.TurretConfig.forwardPosition].
@@ -39,8 +40,8 @@ class ServoZeroerTeleOp : LinearOpMode() {
                 leftPosition += both + stick(gamepad.left_stick_x) * STICK_PER_S * dt
                 rightPosition += both + stick(gamepad.right_stick_x) * STICK_PER_S * dt
             }
-            leftPosition = leftPosition.coerceIn(0.0, 1.0)
-            rightPosition = rightPosition.coerceIn(0.0, 1.0)
+            leftPosition = leftPosition.coerceIn(RobotConfig.Turret.SERVO_POSITIONS)
+            rightPosition = rightPosition.coerceIn(RobotConfig.Turret.SERVO_POSITIONS)
             left.position = leftPosition
             right.position = rightPosition
             telemetry.addData("left servo position", "%.3f", leftPosition)

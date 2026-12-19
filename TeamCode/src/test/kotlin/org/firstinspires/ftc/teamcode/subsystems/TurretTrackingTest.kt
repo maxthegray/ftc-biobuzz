@@ -20,7 +20,7 @@ class TurretTrackingTest {
     private val savedConfig = ConfigSnapshot(TurretConfig)
     private val clock = FakeClock()
     private val servos = RobotConfig.Turret.SERVOS.map { ServoProbe() }
-    private val turret = TurretSubsystem(clock, travel = { -100.0..100.0 })
+    private val turret = TurretSubsystem(clock, travel = { -100.0..100.0 }, servoPositions = 0.0..1.0)
 
     private var tx: Double? = null
     private var captureNs = 0L
@@ -584,5 +584,27 @@ class TurretTrackingTest {
         assertEquals(-50.0, turret.reachDeg().start, 1e-9)
         TurretConfig.degPerPosition = -500.0
         assertEquals(50.0, turret.reachDeg().endInclusive, 1e-9)
+    }
+
+    @Test
+    fun theServosAreNeverSentPastTheirSafePositions() {
+        val safe = TurretSubsystem(clock, travel = { -1000.0..1000.0 })
+        val hardwareMap = FakeHardwareMap()
+        val probes = RobotConfig.Turret.SERVOS.map { ServoProbe() }
+        RobotConfig.Turret.SERVOS.forEachIndexed { i, name -> hardwareMap.put(name, probes[i].device) }
+        safe.init(hardwareMap)
+        val positions = RobotConfig.Turret.SERVO_POSITIONS
+        assertEquals((positions.start - 0.5) * 500.0, safe.reachDeg().start, 1e-9)
+        assertEquals((positions.endInclusive - 0.5) * 500.0, safe.reachDeg().endInclusive, 1e-9)
+        for (deg in listOf(-1000.0, 1000.0)) {
+            Scheduler.schedule(safe.aim { deg })
+            repeat(3) {
+                clock.advanceMs(20.0)
+                safe.periodic()
+                Scheduler.execute()
+                safe.writeHardware()
+            }
+            assertTrue("sent ${probes[0].position}", probes[0].position in positions)
+        }
     }
 }

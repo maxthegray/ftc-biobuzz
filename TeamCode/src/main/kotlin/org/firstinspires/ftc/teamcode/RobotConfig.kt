@@ -87,6 +87,13 @@ object RobotConfig {
     object Turret {
         val SERVOS = listOf("turretLeft", "turretRight")
 
+        /**
+         * The positions the turret servos may be sent to: the higher-torque
+         * servos crack and die internally past these (2026-12-19). Every
+         * turret servo write is clamped to them.
+         */
+        val SERVO_POSITIONS: ClosedFloatingPointRange<Double> = 0.110..0.890
+
         /** ELC Encoder V2, analog (absolute) output on an analog port. */
         const val ENCODER = "turretEncoder"
 

@@ -60,6 +60,7 @@ enum class AimMode {
 class TurretSubsystem(
     private val clock: Clock = Clock.SYSTEM,
     private val travel: () -> ClosedFloatingPointRange<Double> = { TurretConfig.minDeg..TurretConfig.maxDeg },
+    private val servoPositions: ClosedFloatingPointRange<Double> = RobotConfig.Turret.SERVO_POSITIONS,
 ) : SubsystemBase("Turret") {
 
     private var servos: List<Servo> = emptyList()
@@ -287,7 +288,7 @@ class TurretSubsystem(
     override fun writeHardware() {
         if (!started) startedNs = clock.nanos()
         started = true
-        servoPosition = (TurretConfig.forwardPosition + targetDeg / TurretConfig.degPerPosition).coerceIn(0.0, 1.0)
+        servoPosition = (TurretConfig.forwardPosition + targetDeg / TurretConfig.degPerPosition).coerceIn(servoPositions)
         servos.forEach { it.position = servoPosition }
     }
 
@@ -519,10 +520,11 @@ class TurretSubsystem(
 
     private fun withinTravel(deg: Double): Double = deg.coerceIn(reachDeg())
 
-    /** The angles the turret can really reach, degrees CCW: the travel limit, or less where the servos run out of range. */
+    /** The angles the turret can really reach, degrees CCW: the travel limit, or less where the servos reach [RobotConfig.Turret.SERVO_POSITIONS]. */
     fun reachDeg(): ClosedFloatingPointRange<Double> {
-        val atZero = -TurretConfig.forwardPosition * TurretConfig.degPerPosition
-        val atOne = atZero + TurretConfig.degPerPosition
+        val positions = servoPositions
+        val atZero = (positions.start - TurretConfig.forwardPosition) * TurretConfig.degPerPosition
+        val atOne = (positions.endInclusive - TurretConfig.forwardPosition) * TurretConfig.degPerPosition
         val travel = travel()
         return maxOf(travel.start, minOf(atZero, atOne))..minOf(travel.endInclusive, maxOf(atZero, atOne))
     }
@@ -695,12 +697,12 @@ object TurretConfig {
      * How far the turret may turn each way from the robot's front, degrees
      * CCW; aiming stops at these, or sooner where the servos run out of
      * range ([TurretSubsystem.reachDeg]). The hard stops, measured by hand in
-     * Turret Limits (2026-12-19), are −235° and +363°. These leave a blind
-     * spot (behind and to the right) because it jammed near the stops; under
-     * 360° there is no swing at the ends.
+     * Turret Limits (2026-12-19), are −235° and +363°; these are 5° inside
+     * them. The servos' safe positions ([RobotConfig.Turret.SERVO_POSITIONS])
+     * may stop it sooner.
      */
-    @JvmField var minDeg = -90.0
-    @JvmField var maxDeg = 180.0
+    @JvmField var minDeg = -230.0
+    @JvmField var maxDeg = 358.0
 
     /**
      * Turret degrees per 1.0 of servo position; negative if a higher position

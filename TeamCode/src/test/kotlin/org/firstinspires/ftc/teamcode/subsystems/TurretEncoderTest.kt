@@ -26,7 +26,7 @@ class TurretEncoderTest {
     private val clock = FakeClock()
     private val servos = RobotConfig.Turret.SERVOS.map { ServoProbe() }
     private val encoder = AnalogProbe()
-    private val turret = TurretSubsystem(clock, travel = { -270.0..270.0 })
+    private val turret = TurretSubsystem(clock, travel = { -270.0..270.0 }, servoPositions = 0.0..1.0)
     private val ratio = RobotConfig.Turret.ENCODER_TURNS_PER_TURRET_TURN
 
     /** What the encoder reads with the turret at 0°: anything, it has no zero. */

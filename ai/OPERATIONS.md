@@ -195,7 +195,7 @@ stick X moves the left / right servo alone (to see how far each turns), the dpad
 moves both (up/down 0.01, right/left 0.001), and the screen shows the positions. Stop, power off, and mesh them
 without turning them. Now (higher-torque servos, 2026-12-19): meshed at 0.5
 facing the robot's front, so `forwardPosition` is 0.5; confirm with Touchpad
-in Turret Test. `TurretConfig.minDeg`/`maxDeg` (Panels) are −90° and +180°, a 90° blind spot since it jammed near the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19 (the servos reach about +353°). If you mesh them differently, change it
+in Turret Test. **The turret servos break internally past positions 0.110 and 0.890** (`RobotConfig.Turret.SERVO_POSITIONS`; every turret servo write is clamped to it). `TurretConfig.minDeg`/`maxDeg` (Panels) are −230° and +358°, 5° inside the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19 (the servos reach about +353°). If you mesh them differently, change it
 and deploy before running the turret again. Then do steps 0–2.
 
 0. **Encoder:** hold **dpad left** through more than 115° of turret (one
@@ -224,8 +224,8 @@ and deploy before running the turret again. Then do steps 0–2.
    of `lead deg`): raise `leadMs` by 20; turret ahead of the goal (opposite
    signs): lower it. Compare with `leadEnabled` off in Panels.
 
-   **360° swing** (only with `minDeg`..`maxDeg` over 360°; at −90°..+180° it
-   stops at the ends instead. First check the cables have slack for a fast full turn from
+   **360° swing** (only where the reach spans over 360°; otherwise it
+   stops at the ends. First check the cables have slack for a fast full turn from
    end to end): with no tag in view press **Cross**, then hold gamepad2's right
    stick until the turret passes the end of its reach.
    It should swing a whole turn the other way and keep going. Without Cross the
