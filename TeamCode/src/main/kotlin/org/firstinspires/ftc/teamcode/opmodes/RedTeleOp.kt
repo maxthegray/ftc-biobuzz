@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.AnalogInput
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.sign
 import org.firstinspires.ftc.teamcode.RobotConfig
@@ -40,6 +41,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **R2 / L2** (held): feeder forward / backward at full power, blocker closed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
  *    `readyToFire` (at speed, on a centred goal) for [ShotTuningConfig.feedMs].
+ *    The controller buzzes while the robot is still moving during the burst,
+ *    and twice when the burst is done.
  *  - **Dpad right / up / down**: mark the last burst made / too high / too low
  *    (`MADE`, `HIGH`, `LOW` events; the latest mark counts).
  *
@@ -158,7 +161,9 @@ class RedTeleOp : TeleOpBase() {
     }
 
     override fun onLoop() {
-        robot.logEveryLoop = Scheduler.isScheduled(burstCommand)
+        val bursting = Scheduler.isScheduled(burstCommand)
+        robot.logEveryLoop = bursting
+        buzz(bursting)
 
         val distance = shotDistance()
         telemetryBag.section("Shot") {
@@ -194,7 +199,24 @@ class RedTeleOp : TeleOpBase() {
         else -> -1.0
     }
 
+    /** Buzzes gamepad1 while a burst runs with the robot still moving, then twice when the burst ends. */
+    private fun buzz(bursting: Boolean) {
+        val pad = driver.raw
+        val v = drive.liveVelocity
+        val moving = v != null && (hypot(v.vx, v.vy) > STILL_IN_PER_S || abs(Math.toDegrees(v.omega)) > STILL_DEG_PER_S)
+        when {
+            wasBursting && !bursting -> pad.rumbleBlips(2)
+            bursting && moving -> if (!pad.isRumbling) pad.rumble(1000)
+            bursting -> if (pad.isRumbling) pad.stopRumble()
+        }
+        wasBursting = bursting
+    }
+
+    private var wasBursting = false
+
     private companion object {
+        const val STILL_IN_PER_S = 2.0
+        const val STILL_DEG_PER_S = 10.0
         const val SCAN_MARGIN_DEG = 10.0
         const val SCAN_DELAY_MS = 300.0
         const val SWINGING_DEG = 90.0
