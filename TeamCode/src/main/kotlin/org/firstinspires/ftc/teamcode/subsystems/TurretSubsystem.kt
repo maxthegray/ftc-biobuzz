@@ -706,11 +706,11 @@ object TurretConfig {
 
     /**
      * Turret degrees per 1.0 of servo position; negative if a higher position
-     * turns the turret clockwise. goBILDA 5-turn servo: 0.9°/µs over the hub's
-     * 600–2400 µs range is 1620° of servo, ÷ 2.75 gearing ≈ 589° of turret
-     * (checked: 90° commanded is 90°).
+     * turns the turret clockwise. The 7-turn higher-torque servos (2026-12-19)
+     * turned the turret 1.95× as far as the 589° the 5-turn ones did (encoder,
+     * Turret Servo Test log 173526), so about 1150; check 90° commanded is 90°.
      */
-    @JvmField var degPerPosition = 589.0
+    @JvmField var degPerPosition = 1150.0
 
     /** How fast the turret really turns, degrees/second, for [TurretSubsystem.angleDeg]'s model. */
     @JvmField var maxTurretDegPerS = 305.0

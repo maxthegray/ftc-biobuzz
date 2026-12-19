@@ -198,6 +198,33 @@ facing the robot's front, so `forwardPosition` is 0.5; confirm with Touchpad
 in Turret Test. **The turret servos break internally past positions 0.110 and 0.890** (`RobotConfig.Turret.SERVO_POSITIONS`; every turret servo write is clamped to it). `TurretConfig.minDeg`/`maxDeg` (Panels) are −230° and +358°, 5° inside the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19 (the servos reach about +353°). If you mesh them differently, change it
 and deploy before running the turret again. Then do steps 0–2.
 
+**After changing the turret servos** (the 7-turn higher-torque ones went in on
+2026-12-19), every value below was measured on the old servos. Redo all of it:
+
+1. **Safe positions:** `RobotConfig.Turret.SERVO_POSITIONS` (0.110–0.890 for
+   these: they crack internally past it). Never widen it.
+2. **Mesh** at 0.5 facing front with Servo Zeroer: `forwardPosition` 0.5. Done
+   2026-12-19.
+3. **`degPerPosition`:** 1150 from the encoder (they turn 1.95× as far as the
+   5-turn ones). Check in Turret Test: **dpad down** (90° left) must be 90°.
+4. **Encoder direction:** turning left reads positive. Checked 2026-12-19.
+5. **Fighting:** Turret Servo Current, held still: both powered ≈ left + right
+   alone. Much more means re-mesh.
+6. **Speed and delay:** Turret Test **L3** step test, then have the log read
+   for `maxTurretDegPerS` and `servoLagMs` (the old 305°/s and 160 ms; these
+   looked about 150°/s on 2026-12-19, unconfirmed).
+7. **Lead:** `leadMs` and `maxLeadDeg`, tracking in Turret Test (step 2 below).
+8. **Stick and sweep:** `manualDegPerS` (300) and `scanDegPerS` (60) must not
+   be faster than the turret really turns.
+9. **Code constants from the old servos' timing** (`TurretSubsystem`
+   companion): `COMMAND_HOLD_NS` (they started up to 0.23 s late),
+   `FIRST_STOP_NS` (in place 0.35 s after Start), `ZERO_TIMEOUT_NS` (2 s:
+   enough to reach the front from anywhere?), `MAX_READ_GAP_NS` (written for
+   about 400°/s) and the read-glitch filter (twice `maxTurretDegPerS`).
+   Check each against the step-test log.
+10. **Hard stops and limits:** Turret Limits, then `minDeg` / `maxDeg` 5°
+    inside them (−230° / +358° from the old measurement).
+
 0. **Encoder:** hold **dpad left** through more than 115° of turret (one
    encoder turn): `encoder raw deg` must sweep 0–360 smoothly and wrap
    without a gap. A range that stops short means the ELC's analog
