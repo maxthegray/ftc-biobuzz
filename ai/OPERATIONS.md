@@ -206,14 +206,16 @@ and deploy before running the turret again. Then do steps 0–2.
 2. **Mesh** at 0.5 facing front with Servo Zeroer: `forwardPosition` 0.5. Done
    2026-12-19.
 3. **`degPerPosition`:** 1150 from the encoder (they turn 1.95× as far as the
-   5-turn ones). Check in Turret Test: **dpad down** (90° left) must be 90°.
+   5-turn ones). **Turret Servo Test**, Cross (automatic, robot still, about
+   1.5 min): its `TURRET SCALE` event gives the value it should be.
 4. **Encoder direction:** turning left reads positive. Checked 2026-12-19.
-5. **Fighting:** Turret Servo Current, held still: both powered ≈ left + right
-   alone. Much more means re-mesh.
-6. **Speed and delay:** Turret Test **L3** step test, then have the log read
-   for `maxTurretDegPerS` and `servoLagMs` (the old 305°/s and 160 ms; these
+5. **Fighting:** the same run's `TURRET AMPS both / left / right` events, held
+   at the front: both ≈ left + right alone. Much more means re-mesh.
+6. **Speed and delay:** its `TURRET STEP` events (10, 30, 90, 180° each way:
+   start delay, peak speed, time to 90 %); have the log read for
+   `maxTurretDegPerS` and `servoLagMs` (the old 305°/s and 160 ms; these
    looked about 150°/s on 2026-12-19, unconfirmed).
-7. **Lead:** `leadMs` and `maxLeadDeg`, tracking in Turret Test (step 2 below).
+7. **Lead:** `leadMs` and `maxLeadDeg`, tracking a goal while the robot turns.
 8. **Stick and sweep:** `manualDegPerS` (300) and `scanDegPerS` (60) must not
    be faster than the turret really turns.
 9. **Code constants from the old servos' timing** (`TurretSubsystem`
@@ -221,7 +223,7 @@ and deploy before running the turret again. Then do steps 0–2.
    `FIRST_STOP_NS` (in place 0.35 s after Start), `ZERO_TIMEOUT_NS` (2 s:
    enough to reach the front from anywhere?), `MAX_READ_GAP_NS` (written for
    about 400°/s) and the read-glitch filter (twice `maxTurretDegPerS`).
-   Check each against the step-test log.
+   Check each against the Turret Servo Test log.
 10. **Hard stops and limits:** Turret Limits, then `minDeg` / `maxDeg` 5°
     inside them (−230° / +358° from the old measurement).
 
