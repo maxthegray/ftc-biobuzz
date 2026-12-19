@@ -29,6 +29,7 @@ import org.firstinspires.ftc.teamcode.subsystems.readyToFire
 import org.firstinspires.ftc.teamcode.subsystems.shotHood
 import org.firstinspires.ftc.teamcode.subsystems.shotRpm
 import org.firstinspires.ftc.teamcode.vision.Cell
+import org.firstinspires.ftc.teamcode.vision.GoalAim
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
@@ -160,7 +161,13 @@ class RedTeleOp : TeleOpBase() {
     private fun outsideShootZones(): Boolean = poseKnown && RobotConfig.Match.SHOOT_ZONES.none { drive.pose in it }
 
     private fun shotDistance(): Double =
-        if (cameraOff) odometryGoal.distanceIn else turret.goalDistanceIn.takeIf { it.isFinite() } ?: odometryGoal.distanceIn
+        if (cameraOff) odometryGoal.distanceIn else turret.goalDistanceIn.takeIf { it.isFinite() } ?: odometryDistance()
+
+    /** To the remembered goal, else to our CELL on the robot's half, assumed up (as in auto). */
+    private fun odometryDistance(): Double = odometryGoal.distanceIn.takeIf { it.isFinite() } ?: run {
+        val goal = GoalAim.odometryGoal(drive.pose, alliance)
+        hypot(goal.x() - drive.pose.x(), goal.y() - drive.pose.y())
+    }
 
     private fun ready(): Boolean = when {
         outsideShootZones() -> false
