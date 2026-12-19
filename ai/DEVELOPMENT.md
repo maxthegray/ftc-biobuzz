@@ -304,13 +304,14 @@ any match op-mode yet.
   (calibrate both in Turret Test).
 - **Encoder** (`RobotConfig.Turret.ENCODER`, an ELC Encoder V2 on an analog
   port, its 60-tooth gear on the turret's 176-tooth gear). The servo command
-  is `targetDeg` alone: the servos land where they are told, so a stopped
-  turret is at `targetDeg`, and the encoder has no zero. `periodic()` adds
+  is `targetDeg` alone. The encoder is zeroed by the first stop (below) and
+  is then the truth: `periodic()` adds
   each loop's change in its reading to `measuredDeg` (sign from
   `encoderReversed`), so it measures the turret while it moves. A stop (still
   250 ms, command steady 300 ms, as the servos start up to 0.23 s late)
   records `stopErrorDeg`, measured minus target (over 3° is a Health
-  warning), and within 15° the measured angle takes `targetDeg`. The first
+  warning); the measured angle keeps its value (taking the command at each
+  stop let it creep 70° on a jammed turret, 2026-12-19). The first
   stop after power-up, or after reads over 100 ms apart (which could hide a
   whole encoder turn of 122.7°), is taken as it is. A read that moved more
   than twice `maxTurretDegPerS` allows (+5°) is skipped, up to 2 in a row: the
@@ -323,11 +324,11 @@ any match op-mode yet.
   command moving and leave the encoder unzeroed (Blue Teleop 2026-12-19: 62 s
   on the model). Only the first stop of the op-mode; a later loss re-anchors
   as before.
-- `angleDeg` is `measuredDeg`, or without a working encoder a model: the
+- `angleDeg` is `measuredDeg` whenever it has one, through a jam too; without it a model: the
   target from `servoLagMs` ago, reached at `maxTurretDegPerS`. If the measured
   angle stays over 30° from the target for 0.5 s with the encoder still (a jam,
-  an unplugged encoder), `encoderFault` is set:
-  aiming by the model, a `FAULT` in Health. `measuredDeg` keeps its
+  an unplugged encoder), `encoderFault` is set: a `FAULT` in Health and no
+  360° swing; aiming stays on `measuredDeg`. `measuredDeg` keeps its
   value through it, and the fault clears once the encoder moves 5° of turret. Match runs without the encoder configured (Health says
   so); Turret Test requires it.
 - `track(goal, captureNanos, robotHeading, robotVelocity, manual, override)` aims it

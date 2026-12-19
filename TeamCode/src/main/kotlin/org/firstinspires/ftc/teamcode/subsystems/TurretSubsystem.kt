@@ -48,12 +48,12 @@ enum class AimMode {
  * this subsystem only decides it. Angles are degrees counterclockwise (seen
  * from above) from the robot's front, inside [TurretConfig.minDeg]..[TurretConfig.maxDeg].
  *
- * The servos land where they are told, so a stopped turret is at
- * [targetDeg]. The ELC Encoder V2 ([RobotConfig.Turret.ENCODER], analog
- * output) measures it while it moves ([measuredDeg]), from where it last
- * stopped, and checks every stop ([stopErrorDeg]). Every camera frame is compared with where
- * the turret pointed when the image was taken. Without a working encoder
- * (not configured, or [encoderFault]) [angleDeg] falls back to a model: the
+ * The ELC Encoder V2 ([RobotConfig.Turret.ENCODER], analog output) is
+ * zeroed at the front after Start and then measures every move
+ * ([measuredDeg]), jams included; every stop records how far it is from the
+ * command ([stopErrorDeg]). Every camera frame is compared with where
+ * the turret pointed when the image was taken. Without a measured angle
+ * (no encoder, not zeroed yet, or lost count) [angleDeg] falls back to a model: the
  * servos start moving [TurretConfig.servoLagMs] after a new command, then
  * turn at [TurretConfig.maxTurretDegPerS].
  */
@@ -122,9 +122,9 @@ class TurretSubsystem(
         private set
 
     /**
-     * The turret angle, degrees CCW from the front: [targetDeg] at the last
-     * stop plus how far the encoder has turned since. NaN without an encoder
-     * and until the first stop. Not used during an [encoderFault].
+     * The turret angle, degrees CCW from the front: [targetDeg] at the first
+     * stop plus how far the encoder has turned since. NaN without an encoder,
+     * until the first stop, and after it loses count (until the next stop).
      */
     var measuredDeg: Double = Double.NaN
         private set
@@ -137,7 +137,7 @@ class TurretSubsystem(
     var stopErrorDeg: Double = Double.NaN
         private set
 
-    /** The turret isn't getting to its target and the encoder is still (jammed or unplugged): aiming by the servo model until the encoder moves. */
+    /** The turret isn't getting to its target and the encoder is still (jammed or unplugged), until the encoder moves; still aiming by [measuredDeg]. */
     var encoderFault: Boolean = false
         private set
 
@@ -205,8 +205,8 @@ class TurretSubsystem(
      * then too. Once the
      * turret has held still [STILL_NS] with the command steady for
      * [COMMAND_HOLD_NS] (the servos start up to about 0.23 s late), it has
-     * stopped: [stopErrorDeg] records the difference, and within [ARRIVED_DEG]
-     * the measured angle takes [targetDeg]. The first stop after power-up
+     * stopped: [stopErrorDeg] records the difference; the measured angle
+     * stays as it is (taking the command hid jams). The first stop after power-up
      * can't be checked and is taken as it is; it waits [FIRST_STOP_NS] after
      * Start, as the servos only move the turret into place about 0.35 s after
      * it (this also runs during init, while they are off). Without a measured
@@ -268,7 +268,7 @@ class TurretSubsystem(
         if (stopped && !stopChecked) {
             val errorDeg = measuredDeg - targetDeg
             if (errorDeg.isFinite()) stopErrorDeg = errorDeg
-            if (!errorDeg.isFinite() || abs(errorDeg) <= ARRIVED_DEG) measuredDeg = targetDeg
+            if (!errorDeg.isFinite()) measuredDeg = targetDeg
         }
         stopChecked = stopped
         if (measuredDeg.isNaN() && started && now - startedNs >= FIRST_STOP_NS && !encoderFault &&
@@ -282,7 +282,7 @@ class TurretSubsystem(
     /** [AimMode.ZEROING]: an encoder that hasn't had its first stop yet, for at most [ZERO_TIMEOUT_NS] after Start. */
     private fun zeroing(now: Long): Boolean = encoder != null && !zeroed && (!started || now - startedNs < ZERO_TIMEOUT_NS)
 
-    private fun realAngleDeg(): Double = if (encoderFault || measuredDeg.isNaN()) modelDeg else measuredDeg
+    private fun realAngleDeg(): Double = if (measuredDeg.isNaN()) modelDeg else measuredDeg
 
     override fun writeHardware() {
         if (!started) startedNs = clock.nanos()
@@ -567,7 +567,7 @@ class TurretSubsystem(
     }
 
     override fun health(): String = when {
-        encoderFault -> "FAULT: turret not following, possible jam (or encoder unplugged), aiming by the servo model"
+        encoderFault -> "FAULT: turret not following, possible jam (or encoder unplugged)"
         encoder == null -> "no encoder, aiming by the servo model"
         abs(stopErrorDeg) > CONFIRM_DEG -> String.format(Locale.US, "turret stopped %.1f° off its command (servo or encoder slipped?)", stopErrorDeg)
         onTarget -> "on target"
@@ -627,9 +627,6 @@ class TurretSubsystem(
 
         /** Half an encoder turn is 61° of turret: at about 400°/s, reads further apart than this may have missed one. */
         const val MAX_READ_GAP_NS = 100_000_000L
-
-        /** A stopped turret within this of its target, degrees, is taken to be on it; further off it may be jammed. */
-        const val ARRIVED_DEG = 15.0
 
         /** Further than this from the target, degrees, for [FAULT_NS] with the encoder still: [encoderFault], until the encoder moves [FAULT_CLEAR_DEG] of turret. */
         const val FAULT_DEG = 30.0

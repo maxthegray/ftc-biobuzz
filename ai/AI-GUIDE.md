@@ -414,17 +414,17 @@ implements the fault policy in lifecycle rule 5.
   on the robot's half, assumed raised, when the goal is out of view. Never
   shoot without a goal, except Red Teleop with the Limelight disconnected.
   The full HIVE estimator is at git tag `vision-full`.
-- **The turret is positional servos checked by an encoder.** It commands an
-  angle; the servos land on it and hold it, so a stopped turret is at its
-  command. The ELC Encoder V2 (analog, geared 176:60) measures how far it has
-  turned since its last stop (`measuredDeg`) and checks each stop
+- **The turret is positional servos measured by an encoder.** It commands an
+  angle; the servos land on it and hold it. The ELC Encoder V2 (analog,
+  geared 176:60) is the turret angle (`measuredDeg`, jams included) and
+  checks each stop
   (`stopErrorDeg`); it has no zero to calibrate: `track` holds the front
 after Start until the first stop zeroes it there (`ZEROING`, ≤ 2 s). A camera frame is applied to where the turret (measured) and robot
   pointed when its image was taken (heading only, never x/y). `targetDeg` is
   that aim plus a lead (`leadDeg`, from `drive.liveVelocity`) for the turret's lag;
   corrections only ever touch the un-led aim. Past the end of its reach
   `track` swings a whole turn back to the same direction. Without a
-  working encoder it falls back to the servo model. The old
+  measured angle (no encoder, not zeroed, lost count) it falls back to the servo model. The old
   continuous-rotation tracker, quadrature zero and its unwind
   are in git history (861f67f and before); don't bring them back unless
   asked.

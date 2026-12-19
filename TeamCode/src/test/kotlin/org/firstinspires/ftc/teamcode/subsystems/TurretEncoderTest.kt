@@ -143,20 +143,32 @@ class TurretEncoderTest {
     }
 
     @Test
-    fun aStopOffTheCommandIsReportedAndThenTakenAsTheCommand() {
+    fun aStopOffTheCommandIsReportedAndKeepsTheMeasuredAngle() {
         startAt(0.0)
         Scheduler.schedule(turret.aim { 30.0 })
         moveTo(25.0)
         repeat(40) { tick() }
         assertEquals(-5.0, turret.stopErrorDeg, 1e-6)
         assertTrue(turret.health().contains("off its command"))
-        assertEquals(30.0, turret.measuredDeg, 1e-6)
+        assertEquals(25.0, turret.measuredDeg, 1e-6)
+        assertEquals(25.0, turret.angleDeg, 1e-6)
         assertFalse(turret.encoderFault)
 
         Scheduler.schedule(turret.aim { 60.0 })
-        moveTo(55.0)
+        moveTo(60.0)
         repeat(40) { tick() }
         assertEquals(0.0, turret.stopErrorDeg, 1e-6)
+    }
+
+    @Test
+    fun smallCommandStepsOnAStuckTurretDoNotMoveTheMeasuredAngle() {
+        startAt(0.0)
+        for (step in 1..6) {
+            Scheduler.schedule(turret.aim { -13.5 * step })
+            repeat(40) { tick() }
+        }
+        assertEquals(0.0, turret.measuredDeg, 1e-6)
+        assertEquals(0.0, turret.angleDeg, 1e-6)
     }
 
     @Test
@@ -182,6 +194,7 @@ class TurretEncoderTest {
             repeat(100) {
                 tick()
                 assertEquals(stuckDeg, turret.measuredDeg, 1e-6)
+                assertEquals("aims by the encoder through the jam", stuckDeg, turret.angleDeg, 1e-6)
             }
             assertTrue("stuck at $stuckDeg", turret.encoderFault)
             assertTrue(turret.health().contains("possible jam"))
@@ -264,13 +277,12 @@ class TurretEncoderTest {
     }
 
     @Test
-    fun anUnpluggedEncoderFallsBackToTheServoModel() {
+    fun anUnpluggedEncoderIsAFault() {
         unplugged = true
         startAt(0.0)
         Scheduler.schedule(turret.aim { 90.0 })
         repeat(40) { tick() }
         assertTrue(turret.encoderFault)
-        assertEquals(90.0, turret.angleDeg, 1e-9)
     }
 
     @Test
