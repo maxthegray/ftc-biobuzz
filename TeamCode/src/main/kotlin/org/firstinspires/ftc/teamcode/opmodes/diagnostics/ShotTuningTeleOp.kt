@@ -279,7 +279,7 @@ class ShotTuningTeleOp : OpModeBase() {
 @Configurable
 object ShotTuningConfig {
     /** How long the feeder and intake run once the flywheel is at speed. */
-    @JvmField var feedMs = 900.0
+    @JvmField var feedMs = 1200.0
 
     /** Keep spinning and watching this long after the feed stops. */
     @JvmField var tailMs = 400.0
