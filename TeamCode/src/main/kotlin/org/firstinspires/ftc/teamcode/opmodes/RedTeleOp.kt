@@ -140,7 +140,8 @@ class RedTeleOp : TeleOpBase() {
 
     private fun outsideShootZones(): Boolean = poseKnown && RobotConfig.Match.SHOOT_ZONES.none { drive.pose in it }
 
-    private fun shotDistance(): Double = if (cameraOff) odometryGoal.distanceIn else turret.goalDistanceIn
+    private fun shotDistance(): Double =
+        if (cameraOff) odometryGoal.distanceIn else turret.goalDistanceIn.takeIf { it.isFinite() } ?: odometryGoal.distanceIn
 
     private fun ready(): Boolean = when {
         outsideShootZones() -> false

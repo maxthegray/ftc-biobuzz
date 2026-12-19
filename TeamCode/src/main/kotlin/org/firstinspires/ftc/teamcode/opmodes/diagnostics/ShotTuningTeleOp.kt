@@ -140,7 +140,7 @@ class ShotTuningTeleOp : OpModeBase() {
             race(
                 waitUntil(::burstDone),
                 shooter.spin { Shot(testRpm, testHood) },
-                transfer.feed(::feeding),
+                transfer.feed(ready = ::feeding),
                 feedWhile(::feeding, intake.collect()),
             ),
         ),

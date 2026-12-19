@@ -88,6 +88,20 @@ class TransferSubsystemTest {
     }
 
     @Test
+    fun openNowSwingsTheBlockerBeforeReadyButHoldsTheMotor() {
+        var ready = false
+        Scheduler.schedule(transfer.feed(openNow = true) { ready })
+        tick(0.0)
+        tick(TransferConfig.blockerTravelMs)
+        assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
+        assertEquals(0.0, motor.power, 0.0)
+
+        ready = true
+        tick(0.0)
+        assertEquals(TransferConfig.feedPower, motor.power, 0.0)
+    }
+
+    @Test
     fun aMagDumpOpensOnceReadyAndStaysOpenWhileItPauses() {
         var ready = false
         Scheduler.schedule(transfer.feed { ready })

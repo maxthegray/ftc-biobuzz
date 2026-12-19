@@ -17,7 +17,8 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
 
 /**
  * One mag dump, the same from teleop's Cross and from auto: spins the
- * flywheel for [distance], feeds (feeder and intake) for
+ * flywheel for [distance] (re-read every loop) with the blocker open from the
+ * start, feeds (feeder and intake) for
  * [ShotTuningConfig.feedMs] once [ready], then keeps spinning
  * [ShotTuningConfig.tailMs]. Never ready within
  * [ShotTuningConfig.spinUpTimeoutMs] and it ends unfed. Logs
@@ -58,7 +59,7 @@ class Burst(
             race(
                 waitUntil(::done),
                 shooter.forDistance(distance),
-                transfer.feed(::feeding),
+                transfer.feed(openNow = true, ready = ::feeding),
                 feedWhile(::feeding, intake.collect()),
             ),
             instant { if (feedNs == null) robot.recordEvent("BURST $count not fed: never ready to fire") },

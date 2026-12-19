@@ -285,9 +285,10 @@ any match op-mode yet.
   never pushes into a closed blocker:
   - `hold()` is the default (blocker closed, motor off);
   - `stage()` pushes balls up against the closed blocker;
-  - `feed(ready)` is one mag dump: the blocker opens the first time `ready`
-    is true and stays open until it ends; the motor runs while `ready`,
-    after `blockerTravelMs`;
+  - `feed(openNow, ready)` is one mag dump: the blocker opens the first time
+    `ready` is true (at once with `openNow`, as Burst does during spin-up) and
+    stays open until it ends; the motor runs while `ready`, after
+    `blockerTravelMs`;
   - `reverse()` runs the motor backwards with the blocker closed;
   - `manual(tps, open)` is for testing: any velocity, blocker as asked.
 - The intake runs on a power (`collect`, `eject`, `manual`).
