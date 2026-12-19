@@ -6,6 +6,7 @@ import com.pedropathing.ivy.commands.Commands.infinite
 import com.pedropathing.math.Velocity
 import com.qualcomm.robotcore.hardware.AnalogInput
 import com.qualcomm.robotcore.hardware.HardwareMap
+import com.qualcomm.robotcore.hardware.PwmControl
 import com.qualcomm.robotcore.hardware.Servo
 import java.util.Locale
 import kotlin.math.PI
@@ -141,6 +142,14 @@ class TurretSubsystem(
     /** The turret isn't getting to its target and the encoder is still (jammed or unplugged), until the encoder moves; still aiming by [measuredDeg]. */
     var encoderFault: Boolean = false
         private set
+
+    /**
+     * Diagnostics: which servos get the command, "both", "left" or "right"
+     * (the other gets no pulses and goes limp), to see if they fight.
+     */
+    var servoPower: String = "both"
+
+    private var appliedServoPower = "both"
 
     /** The servos' commanded position (0..1), for calibration. */
     var servoPosition: Double = Double.NaN
@@ -289,7 +298,20 @@ class TurretSubsystem(
         if (!started) startedNs = clock.nanos()
         started = true
         servoPosition = (TurretConfig.forwardPosition + targetDeg / TurretConfig.degPerPosition).coerceIn(servoPositions)
-        servos.forEach { it.position = servoPosition }
+        if (servoPower != appliedServoPower) {
+            servos.forEachIndexed { i, servo ->
+                val pwm = servo as? PwmControl
+                if (powers(i)) pwm?.setPwmEnable() else pwm?.setPwmDisable()
+            }
+            appliedServoPower = servoPower
+        }
+        servos.forEachIndexed { i, servo -> if (powers(i)) servo.position = servoPosition }
+    }
+
+    private fun powers(index: Int): Boolean = when (servoPower) {
+        "left" -> index == 0
+        "right" -> index == 1
+        else -> true
     }
 
     /**

@@ -587,6 +587,21 @@ class TurretTrackingTest {
     }
 
     @Test
+    fun anUnpoweredServoGetsNoCommand() {
+        Scheduler.schedule(turret.aim { 20.0 })
+        tick()
+        val heldRight = servos[1].position
+        turret.servoPower = "left"
+        Scheduler.schedule(turret.aim { 40.0 })
+        tick()
+        assertEquals(0.5 + 40.0 / 500.0, servos[0].position, 1e-9)
+        assertEquals(heldRight, servos[1].position, 1e-9)
+        turret.servoPower = "both"
+        tick()
+        assertEquals(servos[0].position, servos[1].position, 1e-9)
+    }
+
+    @Test
     fun theServosAreNeverSentPastTheirSafePositions() {
         val safe = TurretSubsystem(clock, travel = { -1000.0..1000.0 })
         val hardwareMap = FakeHardwareMap()
