@@ -15,23 +15,34 @@ if ! command -v adb >/dev/null 2>&1; then
     exit 1
 fi
 
-reachable() {
-    adb devices 2>/dev/null | awk 'NR>1 && $2=="device" {found=1} END {exit found?0:1}'
+# Runs adb with a time limit: a wedged adb server makes every call hang,
+# and adb connect can hang for over a minute when the address doesn't answer.
+adb_for() {
+    secs=$1; shift
+    adb "$@" &
+    pid=$!
+    ( sleep "$secs"; kill "$pid" 2>/dev/null ) >/dev/null 2>&1 &
+    watchdog=$!
+    wait "$pid" 2>/dev/null
+    status=$?
+    kill "$watchdog" 2>/dev/null || true
+    wait "$watchdog" 2>/dev/null || true
+    return $status
 }
 
-# adb connect can hang for over a minute when the address doesn't answer,
-# so give each attempt 3 seconds.
+reachable() {
+    adb_for 5 devices 2>/dev/null | awk 'NR>1 && $2=="device" {found=1} END {exit found?0:1}'
+}
+
 try() {
     reachable && return 0
-    adb connect "$HUB_IP:$HUB_PORT" >/dev/null 2>&1 &
-    pid=$!
-    ( sleep 3; kill "$pid" 2>/dev/null ) &
-    wait "$pid" 2>/dev/null || true
+    adb_for 3 connect "$HUB_IP:$HUB_PORT" >/dev/null 2>&1 || true
     reachable
 }
 
 try && exit 0
-adb kill-server >/dev/null 2>&1 || true
+# A wedged server ignores kill-server, so kill it outright.
+adb_for 5 kill-server >/dev/null 2>&1 || pkill -x adb 2>/dev/null || true
 try && exit 0
 
 echo "waiting for a Control Hub over USB or Wi-Fi (Ctrl-C to stop)..." >&2
