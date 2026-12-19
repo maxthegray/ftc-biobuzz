@@ -41,8 +41,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **R2 / L2** (held): feeder forward / backward at full power, blocker closed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
  *    `readyToFire` (at speed, on a centred goal) for [ShotTuningConfig.feedMs].
- *    The controller buzzes while the robot is still moving during the burst,
- *    and twice when the burst is done.
+ *    Doesn't start feeding while the robot moves; the controller buzzes until
+ *    it stops, and twice when the burst is done.
  *  - **Dpad right / up / down**: mark the last burst made / too high / too low
  *    (`MADE`, `HIGH`, `LOW` events; the latest mark counts).
  *
@@ -148,6 +148,7 @@ class RedTeleOp : TeleOpBase() {
 
     private fun ready(): Boolean = when {
         outsideShootZones() -> false
+        moving() -> false
         cameraOff -> poseKnown && shooter.atSpeed && turret.aimMode == AimMode.ODOMETRY && turret.onTarget && odometryGoal.distanceIn.isFinite()
         else -> readyToFire(shooter, turret)
     }
@@ -176,6 +177,7 @@ class RedTeleOp : TeleOpBase() {
             put("fitted hood", if (distance.isFinite()) shotHood(distance) else Double.NaN, decimals = 3)
             put("actual rpm", shooter.rpm, decimals = 0)
             put("ready to fire", ready())
+            put("moving (won't feed)", moving())
             put("turret", turret.aimMode.name)
         }
         telemetryBag.section("Pose") {
@@ -202,8 +204,7 @@ class RedTeleOp : TeleOpBase() {
     /** Buzzes gamepad1 while a burst runs with the robot still moving, then twice when the burst ends. */
     private fun buzz(bursting: Boolean) {
         val pad = driver.raw
-        val v = drive.liveVelocity
-        val moving = v != null && (hypot(v.vx, v.vy) > STILL_IN_PER_S || abs(Math.toDegrees(v.omega)) > STILL_DEG_PER_S)
+        val moving = moving()
         when {
             wasBursting && !bursting -> pad.rumbleBlips(2)
             bursting && moving -> if (!pad.isRumbling) pad.rumble(1000)
@@ -213,6 +214,12 @@ class RedTeleOp : TeleOpBase() {
     }
 
     private var wasBursting = false
+
+    /** Faster than [STILL_IN_PER_S] or turning faster than [STILL_DEG_PER_S]; a burst won't start feeding. */
+    private fun moving(): Boolean {
+        val v = drive.liveVelocity ?: return false
+        return hypot(v.vx, v.vy) > STILL_IN_PER_S || abs(Math.toDegrees(v.omega)) > STILL_DEG_PER_S
+    }
 
     private companion object {
         const val STILL_IN_PER_S = 2.0
