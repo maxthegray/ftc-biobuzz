@@ -11,7 +11,7 @@ make viewer
 ```
 
 Open <http://127.0.0.1:8008>. The newest run opens on its own. Choose another
-from `robot-logs/`, including its subdirectories, or use **Open WPILOG** for
+from `robot-logs/`, including its subdirectories except `robot-logs/archive/` (move runs there to hide them), or use **Open WPILOG** for
 another file. Imported files are temporary copies removed when the server
 stops; original logs are never modified. The viewer does not connect to the
 robot: run `make pull-logs` as usual and new runs appear within a few seconds,

@@ -98,6 +98,11 @@ class ViewerTest(unittest.TestCase):
         (self.logs / "escape.wpilog").symlink_to(outside)
         self.assertEqual(1, len(self.library.catalog()))
 
+    def test_archived_runs_are_not_listed(self):
+        (self.logs / "archive").mkdir()
+        (self.logs / "archive" / "Old-20260101-120000-000-1.wpilog").write_bytes(fixture())
+        self.assertEqual([self.path.name], [log["name"] for log in self.library.catalog()])
+
     def test_empty_and_wrong_format_files(self):
         empty = self.logs / "empty.wpilog"
         empty.write_bytes(b"WPILOG\x00\x01\x00\x00\x00\x00")

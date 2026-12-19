@@ -351,8 +351,10 @@ class LogLibrary:
 
     def catalog(self):
         with self.lock:
+            archive = self.directory / "archive"
             paths = [p for p in self.directory.rglob("*.wpilog")
-                     if p.is_file() and p.resolve().is_relative_to(self.directory)]
+                     if p.is_file() and p.resolve().is_relative_to(self.directory)
+                     and not p.is_relative_to(archive)]
             paths.sort(key=analyze_wpilog.run_time, reverse=True)
             return [self.register(p) for p in paths]
 
