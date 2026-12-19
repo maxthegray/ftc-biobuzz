@@ -39,6 +39,7 @@ import re
 import statistics
 import struct
 import sys
+import time
 
 
 DOUBLE = struct.Struct("<d")
@@ -531,11 +532,19 @@ def dump_channels(records, names, zero=0.0):
 _RUN_TIMESTAMP_RE = re.compile(r"-(\d{8})-(\d{6})-(\d{3})-.*[.]wpilog$")
 
 
-def run_timestamp_from_filename(path):
+def run_time(path):
+    """Sort key for when the run was recorded: (True, the name's hub-clock stamp), or
+    (False, mtime) when the name has none or one from the future (the hub's clock was
+    wrong), so those sort below every run with a real stamp."""
     match = _RUN_TIMESTAMP_RE.search(os.path.basename(path))
-    if match is None:
-        return None
-    return "".join(match.groups())
+    if match is not None:
+        try:
+            stamp = time.mktime(time.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S"))
+        except ValueError:
+            stamp = None
+        if stamp is not None and stamp <= time.time() + 86400:
+            return True, stamp
+    return False, os.path.getmtime(path)
 
 
 def resolve_paths(paths):
@@ -544,14 +553,7 @@ def resolve_paths(paths):
     candidates = glob.glob("robot-logs/**/*.wpilog", recursive=True)
     if not candidates:
         return []
-    timestamped = [
-        (timestamp, os.path.getmtime(path), path)
-        for path in candidates
-        if (timestamp := run_timestamp_from_filename(path)) is not None
-    ]
-    if timestamped:
-        return [max(timestamped)[2]]
-    return [max(candidates, key=os.path.getmtime)]
+    return [max(candidates, key=run_time)]
 
 
 def main():

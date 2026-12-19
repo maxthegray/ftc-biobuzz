@@ -44,6 +44,19 @@ class AnalyzeWpiLogTest(unittest.TestCase):
 
         self.assertEqual([newer], resolved)
 
+    def test_default_path_ignores_a_stamp_from_the_future(self):
+        with tempfile.TemporaryDirectory() as directory:
+            wrong_clock = os.path.join(directory, "RedTeleOp-29990616-152425-609-1.wpilog")
+            newer = os.path.join(directory, "BlueTeleOp-20261219-154254-030-2.wpilog")
+            open(wrong_clock, "wb").close()
+            open(newer, "wb").close()
+            os.utime(wrong_clock, (100, 100))
+
+            with mock.patch.object(analyze_wpilog.glob, "glob", return_value=[wrong_clock, newer]):
+                resolved = analyze_wpilog.resolve_paths([])
+
+        self.assertEqual([newer], resolved)
+
     def test_truncated_final_record_is_reported_without_crashing(self):
         data = b"WPILOG" + struct.pack("<H", 0x0100) + struct.pack("<I", 0)
         name = b"battery"

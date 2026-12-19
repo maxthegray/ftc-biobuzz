@@ -353,8 +353,7 @@ class LogLibrary:
         with self.lock:
             paths = [p for p in self.directory.rglob("*.wpilog")
                      if p.is_file() and p.resolve().is_relative_to(self.directory)]
-            paths.sort(key=lambda p: (analyze_wpilog.run_timestamp_from_filename(p) or "",
-                                      p.stat().st_mtime), reverse=True)
+            paths.sort(key=analyze_wpilog.run_time, reverse=True)
             return [self.register(p) for p in paths]
 
     def cached(self, ident):
