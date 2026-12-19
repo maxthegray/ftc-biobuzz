@@ -37,7 +37,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
  * RED auto without the FLOWER pickup (noflowerpushpathnamed.pp): shoot the
- * preload, sweep the GARDEN and check whether the HIVE tipped (logged only),
+ * preload, sweep the GARDEN (ending with a [slowPush] into the wall) and check whether the HIVE tipped (logged only),
  * drive out, cross and push along the RED wall, shoot from the far side, park.
  * Shots and the turret work as in [RedAuto].
  */
@@ -134,8 +134,11 @@ class RedAutoNoFlower : OpModeBase() {
      */
     private fun spun(command: Command): Command = deadline(command, shooter.forDistance(::goalDistance))
 
-    private fun collecting(path: Path, name: String): Command =
-        deadline(drive.followCommand(path, name = name), parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)))
+    /** Follows [path], then [slowPush]es, with the intake collecting and the transfer staging throughout. */
+    private fun collecting(path: Path, name: String): Command = deadline(
+        sequential(drive.followCommand(path, name = name), slowPush(drive, name)),
+        parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)),
+    )
 
     /** Holds at [at] until our audience CELL's tags show or [RedAutoConfig.tipCheckMs] passes; none means tipped. */
     private fun checkHiveTip(at: Pose): Command {

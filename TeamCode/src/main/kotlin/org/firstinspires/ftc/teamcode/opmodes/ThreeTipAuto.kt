@@ -38,8 +38,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
 /**
  * The 3tip-assumption autos: we assume our partner tips the HIVE our way, so
  * a shot that needs it waits until our CELL on the robot's half has stayed in
- * view for [ThreeTipConfig.settleMs]. Each pickup ends with a slow push into
- * the wall/FLOWER. At [ThreeTipConfig.parkAtMs] whatever is running stops and
+ * view for [ThreeTipConfig.settleMs]. Each pickup ends with a [slowPush]. At [ThreeTipConfig.parkAtMs] whatever is running stops and
  * the robot parks from where it is. Shots and the turret work as in [RedAuto].
  */
 abstract class ThreeTipAuto : OpModeBase() {
@@ -123,12 +122,9 @@ abstract class ThreeTipAuto : OpModeBase() {
     /** [path] with the flywheel kept at speed. */
     protected fun drive(path: Path, name: String): Command = spun(drive.followCommand(path, name = name))
 
-    /** The path, then a slow push forward for [ThreeTipConfig.pushMs], the intake running throughout. */
+    /** Follows [path], then [slowPush]es, with the intake collecting and the transfer staging throughout. */
     protected fun collecting(path: Path, name: String): Command = deadline(
-        sequential(
-            drive.followCommand(path, name = name),
-            race(drive.pushCommand(ThreeTipConfig.pushPower, name = "$name push"), waitMs(ThreeTipConfig.pushMs)),
-        ),
+        sequential(drive.followCommand(path, name = name), slowPush(drive, name)),
         parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)),
     )
 
@@ -223,12 +219,6 @@ abstract class ThreeTipAuto : OpModeBase() {
 
 @Configurable
 object ThreeTipConfig {
-    /** Forward power of the slow push into the wall or FLOWER at the end of each pickup. */
-    @JvmField var pushPower = 0.2
-
-    /** How long that push lasts, ms. */
-    @JvmField var pushMs = 1500.0
-
     /** How long our CELL's tags must stay in view after a tip before shooting, ms. */
     @JvmField var settleMs = 1000.0
 

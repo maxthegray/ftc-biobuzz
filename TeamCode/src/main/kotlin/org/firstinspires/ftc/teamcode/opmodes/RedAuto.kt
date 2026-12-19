@@ -24,6 +24,7 @@ import org.firstinspires.ftc.teamcode.core.OpModeBase
 import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.pedro.Constants
+import org.firstinspires.ftc.teamcode.subsystems.FlowerSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.HiveSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
@@ -44,9 +45,9 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *    there to tip it, then cross to the far side;
  *  - tipped (none of them in view; the raised far CELL faces away): cross to
  *    the far side and shoot them there.
- * Then drive into the far FLOWER, shoot, park in the LOADING ZONE. Pickup
- * paths run the intake and stage the balls; each place holds four, so a pickup
- * is done when its path is. Each shot settles where it is and fires a [Burst], the same command as teleop's Cross: it feeds once
+ * Then drive slowly into the far FLOWER with the FLOWER mechanism collecting,
+ * shoot, park in the LOADING ZONE. Pickups run the intake and stage the
+ * balls; each ends with a [slowPush] into the wall or FLOWER. Each shot settles where it is and fires a [Burst], the same command as teleop's Cross: it feeds once
  * `readyToFire` (camera on a centred goal, at speed), or ends unfed after
  * `spinUpTimeoutMs` when the raised CELL can't be seen from there.
  *
@@ -70,12 +71,13 @@ class RedAuto : OpModeBase() {
     private lateinit var auto: AutoRoutine
     private lateinit var burst: Burst
     private lateinit var hive: HiveSubsystem
+    private lateinit var flower: FlowerSubsystem
     private var hiveTipped = false
 
     override val initialAlliance: Alliance get() = Alliance.RED
 
     override val requiredDevices: List<Preflight.Requirement>
-        get() = Preflight.standard + Preflight.mechanisms + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
+        get() = Preflight.standard + Preflight.mechanisms + Preflight.flower + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
 
     // Poses (x, y, heading°) in RED coordinates.
     private val poses get() = alliance.poses()
@@ -106,6 +108,7 @@ class RedAuto : OpModeBase() {
         transfer = robot.register(TransferSubsystem(robot.clock))
         intake = robot.register(IntakeSubsystem())
         hive = robot.register(HiveSubsystem())
+        flower = robot.register(FlowerSubsystem())
 
         val goalLock = GoalLock(alliance, robot.clock)
         turret.defaultCommand = turret.track(
@@ -144,6 +147,7 @@ class RedAuto : OpModeBase() {
     ).linear(gardenShot, crossToFarSide)
 
     private fun intoFarFlowerPath(): Path = line(crossToFarSide, intoFarFlower).linear(crossToFarSide, intoFarFlower)
+        .with(Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed))
 
     private fun parkInLoadingZonePath(): Path = curve(
         intoFarFlower,
@@ -151,15 +155,17 @@ class RedAuto : OpModeBase() {
         parkInLoadingZone,
     ).linear(intoFarFlower, parkInLoadingZone)
 
-    /** Follows [path] with the intake collecting and the transfer staging, ending with the path. */
     /**
      * Runs [command] with the flywheel kept at speed. The routine holds the shooter
      * (its bursts need it), which blocks the shooter's default command until the end.
      */
     private fun spun(command: Command): Command = deadline(command, shooter.forDistance(::goalDistance))
 
-    private fun collecting(path: Path, name: String): Command =
-        deadline(drive.followCommand(path, name = name), parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)))
+    /** Follows [path], then [slowPush]es, with the intake collecting and the transfer staging throughout. */
+    private fun collecting(path: Path, name: String): Command = deadline(
+        sequential(drive.followCommand(path, name = name), slowPush(drive, name)),
+        parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)),
+    )
 
     /** Holds at [gardenShot] until our audience CELL's tags show or [RedAutoConfig.tipCheckMs] passes; none means tipped. */
     private fun checkHiveTip(): Command {
@@ -205,7 +211,9 @@ class RedAuto : OpModeBase() {
                         spun(drive.followCommand(crossToFarSidePath(), name = "Cross to far side")),
                     ),
                 ),
+                flower.collect(),
                 collecting(intoFarFlowerPath(), "Into far FLOWER"),
+                flower.up(),
                 shootAt(intoFarFlower, "FLOWER"),
                 drive.followCommand(parkInLoadingZonePath(), name = "Park in LOADING ZONE"),
                 drive.holdCommand(parkInLoadingZone, name = "Settle in LOADING ZONE"),
@@ -244,4 +252,14 @@ object RedAutoConfig {
 
     /** How long to look for our audience CELL's tags at the GARDEN shot before calling the HIVE tipped, ms. */
     @JvmField var tipCheckMs = 1000.0
+
+    /** Forward power of the slow push into the wall or FLOWER at the end of each pickup. */
+    @JvmField var pushPower = 0.2
+
+    /** How long that push lasts, ms. */
+    @JvmField var pushMs = 1500.0
 }
+
+/** A slow push forward at [RedAutoConfig.pushPower] for [RedAutoConfig.pushMs], to finish a pickup against the wall or FLOWER. */
+internal fun slowPush(drive: MecanumDriveSubsystem, name: String): Command =
+    race(drive.pushCommand(RedAutoConfig.pushPower, name = "$name push"), waitMs(RedAutoConfig.pushMs))
