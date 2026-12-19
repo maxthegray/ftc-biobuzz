@@ -35,6 +35,9 @@ enum class AimMode {
     /** No stick, no goal: the turret keeps its field direction while the robot turns. */
     HOLD,
 
+    /** Just after Start: the turret holds the robot's front until the encoder takes its first stop there as its zero. */
+    ZEROING,
+
     /** Not tracking. */
     NONE,
 }
@@ -75,6 +78,7 @@ class TurretSubsystem(
     private var started = false
     private var startedNs = 0L
     private var stopChecked = false
+    private var zeroed = false
     private var lastReadNs = 0L
     private var skippedReads = 0
 
@@ -272,7 +276,11 @@ class TurretSubsystem(
         ) {
             measuredDeg = (bandLowDeg + bandHighDeg) / 2
         }
+        if (measuredDeg.isFinite()) zeroed = true
     }
+
+    /** [AimMode.ZEROING]: an encoder that hasn't had its first stop yet, for at most [ZERO_TIMEOUT_NS] after Start. */
+    private fun zeroing(now: Long): Boolean = encoder != null && !zeroed && (!started || now - startedNs < ZERO_TIMEOUT_NS)
 
     private fun realAngleDeg(): Double = if (encoderFault || measuredDeg.isNaN()) modelDeg else measuredDeg
 
@@ -325,6 +333,21 @@ class TurretSubsystem(
             modelServos(now, dt)
             angleDeg = realAngleDeg()
             history.add(now, headingDeg, targetDeg, angleDeg)
+            if (zeroing(now)) {
+                aimMode = AimMode.ZEROING
+                aimDeg = 0.0
+                leadDeg = 0.0
+                targetDeg = withinTravel(0.0)
+                goalTxDeg = Double.NaN
+                goalCentred = false
+                goalDistanceIn = Double.NaN
+                goalHeightIn = Double.NaN
+                goalAngleDeg = Double.NaN
+                aimErrorDeg = Double.NaN
+                onTargetSinceNs = null
+                onTarget = false
+                return@infinite
+            }
 
             val captureNs = captureNanos()
             val cameraYawDeg = history.at(captureNs)?.let { it.angleDeg + it.headingDeg } ?: Double.NaN
@@ -595,6 +618,9 @@ class TurretSubsystem(
 
         /** No stop counts this soon after Start: the servos get their first command then. */
         const val FIRST_STOP_NS = 1_000_000_000L
+
+        /** [AimMode.ZEROING] gives up this long after Start (a turret that never holds still) and tracks on the servo model. */
+        const val ZERO_TIMEOUT_NS = 2_000_000_000L
 
         /** A stop further than this from the command, degrees, is reported in Health. The servos' deadband is about 1.3°. */
         const val CONFIRM_DEG = 3.0

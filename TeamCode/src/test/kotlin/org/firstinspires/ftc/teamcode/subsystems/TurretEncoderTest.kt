@@ -84,6 +84,29 @@ class TurretEncoderTest {
     }
 
     @Test
+    fun trackingHoldsTheFrontUntilTheEncoderIsZeroedThere() {
+        physicalDeg = 40.0
+        Scheduler.schedule(
+            turret.track(
+                goal = { GoalSighting(listOf(34), 20.0, 10.0) },
+                captureNanos = { clock.nanos() },
+                robotHeading = { 0.0 },
+                robotVelocity = { Velocity.zero() },
+            ),
+        )
+        tick()
+        follow = true
+        repeat(40) {
+            tick()
+            assertEquals(AimMode.ZEROING, turret.aimMode)
+            assertEquals(0.0, turret.targetDeg, 1e-6)
+        }
+        repeat(30) { tick() }
+        assertEquals(AimMode.CAMERA, turret.aimMode)
+        assertEquals(physicalDeg, turret.measuredDeg, 1e-6)
+    }
+
+    @Test
     fun aStillTurretUnderAJitteringCommandStillAnchorsTheMeasuredAngle() {
         var jitter = 0
         Scheduler.schedule(turret.aim { if (jitter++ % 4 < 2) -8.0 else -4.0 })

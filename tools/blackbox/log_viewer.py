@@ -99,7 +99,7 @@ STATUS_CHANNELS = {"Drive": ("driveMode", "velocity", "Drive/motors/power"), "In
                    "Shooter": ("Shooter/targetRpm", "Shooter/atSpeed", "Transfer/blockerOpen"),
                    "Turret": ("Turret/aimMode", "Turret/onTarget")}
 # MANUAL is the stick input; Red Teleop feeds it the scan that looks for the goal.
-TURRET_STATUS = {"CAMERA": "Camera aim", "ODOMETRY": "Odometry aim", "MANUAL": "Seeking", "HOLD": "Holding"}
+TURRET_STATUS = {"CAMERA": "Camera aim", "ODOMETRY": "Odometry aim", "MANUAL": "Seeking", "HOLD": "Holding", "ZEROING": "Zeroing"}
 
 
 def subsystem_status(now, coasted, teleop):

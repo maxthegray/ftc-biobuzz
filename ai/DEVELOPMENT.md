@@ -317,6 +317,12 @@ any match op-mode yet.
   analog output slewing through its wrap can be caught halfway, which counted
   a whole encoder turn wrong on 2026-12-16. A `measuredDeg` over 15° outside
   `reachDeg()` is impossible, so it goes NaN (the model) until the next stop.
+- `track` starts in `ZEROING`: it holds the robot's front (0°) until that
+  first stop zeroes `measuredDeg` there (about 1.3 s after Start; it gives up
+  after 2 s and tracks on the model), so camera tracking can't keep the
+  command moving and leave the encoder unzeroed (Blue Teleop 2026-12-19: 62 s
+  on the model). Only the first stop of the op-mode; a later loss re-anchors
+  as before.
 - `angleDeg` is `measuredDeg`, or without a working encoder a model: the
   target from `servoLagMs` ago, reached at `maxTurretDegPerS`. If the measured
   angle stays over 30° from the target for 0.5 s with the encoder still (a jam,
