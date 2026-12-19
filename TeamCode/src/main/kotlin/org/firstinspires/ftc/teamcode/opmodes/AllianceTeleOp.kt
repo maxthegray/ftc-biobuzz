@@ -14,6 +14,7 @@ import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
 import org.firstinspires.ftc.teamcode.RobotConfig
+import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
 import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
@@ -35,7 +36,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalAim
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
- * The match teleop for RED, one driver. Field-centric driving with
+ * The match teleop, one driver, for [initialAlliance]: [RedTeleOp] and
+ * [BlueTeleOp] are the same but for the alliance. Field-centric driving with
  * [TeleOpBase]'s sticks, **Triangle** heading reset and **Circle**
  * field-centric toggle, but no precision mode; the turret tracks our
  * alliance's goal, and with nothing seen or remembered sweeps back and forth
@@ -71,8 +73,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * missing, the flywheel spins for that CELL's distance from a known pose,
  * else keeps its last speed.
  */
-@TeleOp(name = "Red Teleop", group = "Match")
-class RedTeleOp : TeleOpBase() {
+abstract class AllianceTeleOp : TeleOpBase() {
 
     override val precisionOnR2: Boolean get() = false
 
@@ -235,7 +236,7 @@ class RedTeleOp : TeleOpBase() {
             put("distance in", distance, decimals = 1)
             put("from", if (cameraOff) "odometry (camera off)" else "camera")
             put("camera / odometry in", String.format(Locale.US, "%.1f / %.1f", turret.goalDistanceIn, odometryDistanceIn()))
-            put("odometry aim", if (poseKnown) "our ${if (drive.pose.y() > RobotConfig.Field.LENGTH_INCHES / 2.0) "far" else "audience"} CELL" else "pose not known: sweeping")
+            put("odometry aim", if (poseKnown) "our ${if (alliance.mirror(drive.pose).y() > RobotConfig.Field.LENGTH_INCHES / 2.0) "far" else "audience"} CELL" else "pose not known: sweeping")
             put("fitted rpm", if (distance.isFinite()) shotRpm(distance) else Double.NaN, decimals = 0)
             put("fitted hood", if (distance.isFinite()) shotHood(distance) else Double.NaN, decimals = 3)
             put("actual rpm", shooter.rpm, decimals = 0)
@@ -294,4 +295,12 @@ class RedTeleOp : TeleOpBase() {
         const val SCAN_DELAY_MS = 300.0
         const val SWINGING_DEG = 90.0
     }
+}
+
+@TeleOp(name = "Red Teleop", group = "Match")
+class RedTeleOp : AllianceTeleOp()
+
+@TeleOp(name = "Blue Teleop", group = "Match")
+class BlueTeleOp : AllianceTeleOp() {
+    override val initialAlliance: Alliance get() = Alliance.BLUE
 }

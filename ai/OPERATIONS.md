@@ -327,7 +327,7 @@ the functions in `shotRpm` and `shotHood` (`ShooterSubsystem.kt`).
 
 ### Red Teleop
 
-The match teleop **Red Teleop** (`opmodes/RedTeleOp.kt`) drives field-centric on gamepad1 with
+The match teleops **Red Teleop** and **Blue Teleop** (`opmodes/AllianceTeleOp.kt`, the same but for the alliance) drives field-centric on gamepad1 with
 **Triangle** heading reset and **Circle** field-centric toggle, but no precision
 mode (`precisionOnR2 = false`), and
 shoots with the fitted `shotRpm`/`shotHood` for the camera's goal distance;
