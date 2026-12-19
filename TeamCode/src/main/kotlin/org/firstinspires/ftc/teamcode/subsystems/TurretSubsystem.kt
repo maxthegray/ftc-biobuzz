@@ -685,10 +685,11 @@ private class AimHistory {
 @Configurable
 object TurretConfig {
     /**
-     * Servo position (0..1) that points the turret at the robot's front, set in
-     * Turret Test 2026-12-16. Position 0 is then −0.4 × 589 ≈ −236°.
+     * Servo position (0..1) that points the turret at the robot's front: the
+     * higher-torque servos are meshed at 0.5 facing front (Servo Zeroer,
+     * 2026-12-19); confirm with Touchpad in Turret Test.
      */
-    @JvmField var forwardPosition = 0.400
+    @JvmField var forwardPosition = 0.5
 
     /**
      * How far the turret may turn each way from the robot's front, degrees

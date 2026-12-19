@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
-import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.Servo
 import org.firstinspires.ftc.teamcode.RobotConfig
@@ -11,9 +10,9 @@ import org.firstinspires.ftc.teamcode.RobotConfig
  * Start sends them to 0.5; then, on either gamepad, each press of **dpad up /
  * down** moves them ±0.01 (about 6° of turret) and **dpad right / left** ±0.001.
  * Nothing else runs: no aiming, no encoder. Disengage the servos first: a
- * meshed turret swings.
+ * meshed turret swings. Mesh them at 0.5 with the turret facing the robot's
+ * front: that is [org.firstinspires.ftc.teamcode.subsystems.TurretConfig.forwardPosition].
  */
-@Disabled
 @TeleOp(name = "Servo Zeroer", group = "Diagnostics")
 class ServoZeroerTeleOp : LinearOpMode() {
     override fun runOpMode() {

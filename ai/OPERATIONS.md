@@ -192,9 +192,9 @@ tracking; the rest is in the log (`Turret/`, `Limelight/`).
 **Meshing the servos:** with both disengaged from the turret gear, start
 **Servo Zeroer**: both go to position 0.5 and nothing else runs. The dpad moves
 them (up/down 0.01, right/left 0.001) and the screen shows the position. Stop, power off, and mesh them
-without turning them. Now: position 1.0 with the turret at its +270° end, so
-`forwardPosition` would be 1 − 270/589 = 0.5416; measured in Turret Test on
-2026-12-16 it is 0.400. `TurretConfig.minDeg`/`maxDeg` (Panels) are −90° and +180°, a 90° blind spot since it jammed near the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19 (the servos reach about +353°). If you mesh them differently, change it
+without turning them. Now (higher-torque servos, 2026-12-19): meshed at 0.5
+facing the robot's front, so `forwardPosition` is 0.5; confirm with Touchpad
+in Turret Test. `TurretConfig.minDeg`/`maxDeg` (Panels) are −90° and +180°, a 90° blind spot since it jammed near the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19 (the servos reach about +353°). If you mesh them differently, change it
 and deploy before running the turret again. Then do steps 0–2.
 
 0. **Encoder:** hold **dpad left** through more than 115° of turret (one
