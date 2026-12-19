@@ -193,30 +193,32 @@ tracking; the rest is in the log (`Turret/`, `Limelight/`).
 **Servo Zeroer**: both go to position 0.5 and nothing else runs. Left / right
 stick X moves the left / right servo alone (to see how far each turns), the dpad
 moves both (up/down 0.01, right/left 0.001), and the screen shows the positions. Stop, power off, and mesh them
-without turning them. Now (higher-torque servos, 2026-12-19): meshed at 0.5
-facing the robot's front, so `forwardPosition` is 0.5; confirm with Touchpad
-in Turret Test. **The turret servos break internally past positions 0.110 and 0.890** (`RobotConfig.Turret.SERVO_POSITIONS`; every turret servo write is clamped to it). `TurretConfig.minDeg`/`maxDeg` (Panels) are −230° and +358°, 5° inside the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19 (the servos reach about +353°). If you mesh them differently, change it
+without turning them. Now (goBILDA 5-turn servos, 2026-12-19): meshed at 0.5
+facing the robot's front, so `forwardPosition` is 0.5. They run at 500–2500 µs
+(`RobotConfig.Turret.SERVO_PWM`, goBILDA's rated range), which reaches about
+±354°. `TurretConfig.minDeg`/`maxDeg` (Panels) are −230° and +358°, 5° inside the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19; past about +354° the servos run out first. If you mesh them differently, change it
 and deploy before running the turret again. Then do steps 0–2.
 
-**After changing the turret servos** (the 7-turn higher-torque ones went in on
-2026-12-19), every value below was measured on the old servos. Redo all of it:
+**After changing the turret servos** (goBILDA 5-turn ones went in on
+2026-12-19, after 7-turn ones that took unprogrammable slow steps and lost
+their position), redo all of it:
 
-1. **Safe positions:** `RobotConfig.Turret.SERVO_POSITIONS` (0.110–0.890 for
-   these: they crack internally past it). Never widen it.
+1. **Range:** `RobotConfig.Turret.SERVO_PWM` (the servos' rated pulse range)
+   and `SERVO_POSITIONS` (narrow it for servos that break before their ends).
 2. **Mesh** at 0.5 facing front with Servo Zeroer: `forwardPosition` 0.5. Done
    2026-12-19.
-3. **`degPerPosition`:** 1150 from the encoder (they turn 1.95× as far as the
-   5-turn ones). **Turret Servo Test**, Cross (automatic, robot still, about
+3. **`degPerPosition`:** 708 (637 measured at the SDK's 600–2400 µs, scaled
+   to 500–2500; confirm). **Turret Servo Test**, Cross (automatic, robot still, about
    1.5 min): its `TURRET SCALE` event gives the value it should be.
 4. **Encoder direction:** turning left reads positive. Checked 2026-12-19.
 5. **Fighting:** the same run's `TURRET AMPS both / left / right` events, held
    at the front: both ≈ left + right alone. Much more means re-mesh.
 6. **Speed and delay:** its `TURRET STEP` events (10, 30, 90, 180° each way:
    start delay, peak speed, time to 90 %); have the log read for
-   `maxTurretDegPerS` and `servoLagMs` (the old 305°/s and 160 ms; these
-   looked about 150°/s on 2026-12-19, unconfirmed).
+   `maxTurretDegPerS` and `servoLagMs`: 230°/s and 130 ms (log 184810:
+   210–245°/s peak, starting about 95 ms late).
 7. **Lead:** `leadMs` and `maxLeadDeg`, tracking a goal while the robot turns.
-8. **Stick and sweep:** `manualDegPerS` (300) and `scanDegPerS` (60) must not
+8. **Stick and sweep:** `manualDegPerS` (230) and `scanDegPerS` (60) must not
    be faster than the turret really turns.
 9. **Code constants from the old servos' timing** (`TurretSubsystem`
    companion): `COMMAND_HOLD_NS` (they started up to 0.23 s late),

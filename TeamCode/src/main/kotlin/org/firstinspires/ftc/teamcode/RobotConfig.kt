@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode
 
 import com.pedropathing.math.Pose
+import com.qualcomm.robotcore.hardware.PwmControl
 
 /**
  * Central list of hardware-map names, wiring-level knobs, and season constants.
@@ -88,11 +89,14 @@ object RobotConfig {
         val SERVOS = listOf("turretLeft", "turretRight")
 
         /**
-         * The positions the turret servos may be sent to: the higher-torque
-         * servos crack and die internally past these (2026-12-19). Every
-         * turret servo write is clamped to them.
+         * The positions the turret servos may be sent to; every turret servo
+         * write is clamped to them. The goBILDA 5-turn servos (2026-12-19) take
+         * the full range; the 7-turn ones before them cracked past 0.110 / 0.890.
          */
-        val SERVO_POSITIONS: ClosedFloatingPointRange<Double> = 0.110..0.890
+        val SERVO_POSITIONS: ClosedFloatingPointRange<Double> = 0.0..1.0
+
+        /** The turret servos' pulse range: goBILDA's rated 500–2500 µs, wider than the SDK's 600–2400. */
+        val SERVO_PWM = PwmControl.PwmRange(500.0, 2500.0)
 
         /** ELC Encoder V2, analog (absolute) output on an analog port. */
         const val ENCODER = "turretEncoder"

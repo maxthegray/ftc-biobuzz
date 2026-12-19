@@ -295,7 +295,10 @@ class TurretSubsystem(
     private fun realAngleDeg(): Double = if (measuredDeg.isNaN()) modelDeg else measuredDeg
 
     override fun writeHardware() {
-        if (!started) startedNs = clock.nanos()
+        if (!started) {
+            startedNs = clock.nanos()
+            servos.forEach { (it as? PwmControl)?.pwmRange = RobotConfig.Turret.SERVO_PWM }
+        }
         started = true
         servoPosition = (TurretConfig.forwardPosition + targetDeg / TurretConfig.degPerPosition).coerceIn(servoPositions)
         if (servoPower != appliedServoPower) {
@@ -728,21 +731,21 @@ object TurretConfig {
 
     /**
      * Turret degrees per 1.0 of servo position; negative if a higher position
-     * turns the turret clockwise. The 7-turn higher-torque servos (2026-12-19)
-     * turned the turret 1.95× as far as the 589° the 5-turn ones did (encoder,
-     * Turret Servo Test log 173526), so about 1150; check 90° commanded is 90°.
+     * turns the turret clockwise. goBILDA 5-turn servos (2026-12-19): 637
+     * measured at the SDK's 600–2400 µs (Turret Servo Test log 184810), so 708
+     * at [RobotConfig.Turret.SERVO_PWM]'s 500–2500; check 90° commanded is 90°.
      */
-    @JvmField var degPerPosition = 1150.0
+    @JvmField var degPerPosition = 708.0
 
-    /** How fast the turret really turns, degrees/second, for [TurretSubsystem.angleDeg]'s model. */
-    @JvmField var maxTurretDegPerS = 305.0
+    /** How fast the turret really turns, degrees/second, for [TurretSubsystem.angleDeg]'s model: 210–245 peak (log 184810). */
+    @JvmField var maxTurretDegPerS = 230.0
 
     /**
      * How far the turret runs behind a new position, ms, for the same model: the
-     * servos start about 100 ms late and then speed up and slow down gradually.
+     * servos start about 95 ms late and then speed up and slow down gradually.
      * Too low and it overshoots and swings; too high and it's slow.
      */
-    @JvmField var servoLagMs = 160.0
+    @JvmField var servoLagMs = 130.0
 
     /** While the goal is still, camera errors smaller than this aren't corrected, degrees: stops jitter. */
     @JvmField var cameraDeadbandDeg = 1.0
@@ -763,7 +766,7 @@ object TurretConfig {
     @JvmField var onTargetMs = 100.0
 
     /** Turret speed at full operator stick, degrees/second. */
-    @JvmField var manualDegPerS = 300.0
+    @JvmField var manualDegPerS = 230.0
 
     /** Operator stick curve: 1 linear, 2 squared (fine control near centre), 3 cubic. */
     @JvmField var manualExponent = 2.0

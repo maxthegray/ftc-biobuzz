@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
+import com.qualcomm.robotcore.hardware.PwmControl
 import com.qualcomm.robotcore.hardware.Servo
 import com.qualcomm.robotcore.util.ElapsedTime
 import kotlin.math.abs
@@ -12,9 +13,9 @@ import org.firstinspires.ftc.teamcode.RobotConfig
  * Start sends both to 0.5. On either gamepad, **left stick X** moves the left
  * servo and **right stick X** the right one (up to [STICK_PER_S] of position a
  * second, to see how far they turn); each press of **dpad up / down** moves
- * both ±0.01 (about 6° of turret) and **dpad right / left** ±0.001.
- * Positions stay inside [RobotConfig.Turret.SERVO_POSITIONS] (0.110–0.890):
- * the servos break past them. Nothing else runs: no aiming, no encoder. Disengage the servos first: a
+ * both ±0.01 (about 7° of turret) and **dpad right / left** ±0.001.
+ * Positions stay inside [RobotConfig.Turret.SERVO_POSITIONS], at the
+ * turret's pulse range [RobotConfig.Turret.SERVO_PWM]. Nothing else runs: no aiming, no encoder. Disengage the servos first: a
  * meshed turret swings, and meshed servos at different positions fight. Mesh
  * them both at 0.5 with the turret facing the robot's front: that is
  * [org.firstinspires.ftc.teamcode.subsystems.TurretConfig.forwardPosition].
@@ -27,6 +28,7 @@ class ServoZeroerTeleOp : LinearOpMode() {
         var leftPosition = 0.5
         var rightPosition = 0.5
         waitForStart()
+        for (servo in listOf(left, right)) (servo as? PwmControl)?.pwmRange = RobotConfig.Turret.SERVO_PWM
         val timer = ElapsedTime()
         while (opModeIsActive()) {
             val dt = timer.seconds()

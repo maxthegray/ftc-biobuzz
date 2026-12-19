@@ -300,7 +300,7 @@ any match op-mode yet.
   `RobotConfig.Turret.SERVOS`), geared 2.75:1, both commanded to one angle:
   `targetDeg` (the aim plus the lead, below), degrees CCW from the robot's front, clamped to
   `TurretConfig.minDeg`..`maxDeg` (Panels), and to servo positions
-  `RobotConfig.Turret.SERVO_POSITIONS` (0.110–0.890: the servos break past them). The servos hold it themselves. Servo
+  `RobotConfig.Turret.SERVO_POSITIONS`, at pulse range `RobotConfig.Turret.SERVO_PWM` (500–2500 µs, set at Start). The servos hold it themselves. Servo
   position = `forwardPosition` + `targetDeg` / `degPerPosition`
   (calibrate both in Turret Test).
 - **Encoder** (`RobotConfig.Turret.ENCODER`, an ELC Encoder V2 on an analog

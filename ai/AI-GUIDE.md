@@ -414,9 +414,9 @@ implements the fault policy in lifecycle rule 5.
   on the robot's half, assumed raised, when the goal is out of view. Never
   shoot without a goal, except Red Teleop with the Limelight disconnected.
   The full HIVE estimator is at git tag `vision-full`.
-- **The turret is positional servos measured by an encoder.** Its servos break
-  past positions 0.110 / 0.890 (`RobotConfig.Turret.SERVO_POSITIONS`): every
-  turret servo write is clamped to that, never widen it. It commands an
+- **The turret is positional servos measured by an encoder.** Its servos (goBILDA
+  5-turn) run at 500–2500 µs (`RobotConfig.Turret.SERVO_PWM`), and every turret
+  servo write is clamped to `RobotConfig.Turret.SERVO_POSITIONS`. It commands an
   angle; the servos land on it and hold it. The ELC Encoder V2 (analog,
   geared 176:60) is the turret angle (`measuredDeg`, jams included) and
   checks each stop
