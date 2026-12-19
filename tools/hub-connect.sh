@@ -30,11 +30,33 @@ adb_for() {
     return $status
 }
 
+listing() {
+    adb_for 5 devices 2>/dev/null | awk 'NR>1 && NF'
+}
+
 reachable() {
-    adb_for 5 devices 2>/dev/null | awk 'NR>1 && $2=="device" {found=1} END {exit found?0:1}'
+    listing | awk '$2=="device" {found=1} END {exit found?0:1}'
+}
+
+# Drops Wi-Fi entries that are offline (adb connect won't redo a listed address),
+# and every Wi-Fi entry when a hub is on USB, so adb sees one device: with two,
+# Gradle's own adb calls fail with "more than one device".
+tidy() {
+    list=$(listing)
+    usb=$(printf '%s\n' "$list" | awk '$2=="device" && $1 !~ /:/ {print $1}')
+    stale=$(printf '%s\n' "$list" | awk -v usb="$usb" '$1 ~ /:/ && (usb != "" || $2 != "device") {print $1}')
+    [ -n "$stale" ] || return 0
+    for serial in $stale; do
+        adb_for 3 disconnect "$serial" >/dev/null 2>&1 || true
+    done
+    # adb can keep listing an offline address after disconnect; only a restart clears it.
+    if listing | awk '$1 ~ /:/ && $2 != "device" {found=1} END {exit found?0:1}'; then
+        adb_for 5 kill-server >/dev/null 2>&1 || pkill -x adb 2>/dev/null || true
+    fi
 }
 
 try() {
+    tidy
     reachable && return 0
     adb_for 3 connect "$HUB_IP:$HUB_PORT" >/dev/null 2>&1 || true
     reachable
