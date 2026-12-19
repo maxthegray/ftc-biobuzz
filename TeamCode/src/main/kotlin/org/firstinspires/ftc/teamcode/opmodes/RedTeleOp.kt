@@ -64,8 +64,10 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * out of view for [SCAN_DELAY_MS] the turret aims by odometry at our CELL on
  * the robot's half, assumed raised, as in auto; before that it sweeps. Only
  * with the Limelight disconnected does a burst shoot by odometry: that CELL's
- * distance, and ready once the turret is on it. Once the pose is known, Cross
- * does nothing outside [RobotConfig.Match.SHOOT_ZONES].
+ * distance, and ready once the turret is on it. A Pinpoint fault or a pose
+ * off the field makes the pose unknown again. With the camera's distance
+ * missing, the flywheel spins for that CELL's distance from a known pose,
+ * else keeps its last speed.
  */
 @TeleOp(name = "Red Teleop", group = "Match")
 class RedTeleOp : TeleOpBase() {
@@ -109,9 +111,7 @@ class RedTeleOp : TeleOpBase() {
         burst = Burst(robot, shooter, transfer, intake, turret, ::shotDistance, ::ready) { if (cameraOff) "odometry" else "camera" }
         burstCommand = burst.command()
         driver.button(Button.CROSS).onTrue(
-            instant {
-                if (outsideShootZones()) robot.recordEvent("BURST refused: outside the shoot zones") else Scheduler.schedule(burstCommand)
-            },
+            instant { Scheduler.schedule(burstCommand) },
         )
         val idle = shooter.defaultCommand
         val spin = shooter.forDistance(::shotDistance)
@@ -158,14 +158,17 @@ class RedTeleOp : TeleOpBase() {
 
     private val cameraOff: Boolean get() = !limelight.connected
 
-    /** A tag fix has placed the robot, or auto handed its pose over: the field position can be trusted. */
-    private val poseKnown: Boolean get() = tagFix.snapped || localizer.poseSource == PoseSource.AUTO
+    /** A tag fix has placed the robot or auto handed its pose over, the Pinpoint hasn't faulted since, and the pose is on the field. */
+    private val poseKnown: Boolean get() = (tagFix.snapped || localizer.poseSource == PoseSource.AUTO) && !drive.odometryFallback && onField()
 
-    private fun outsideShootZones(): Boolean = poseKnown && RobotConfig.Match.SHOOT_ZONES.none { drive.pose in it }
+    private fun onField(): Boolean {
+        val field = 0.0..RobotConfig.Field.LENGTH_INCHES
+        return drive.pose.x() in field && drive.pose.y() in field
+    }
 
-    /** The camera's distance, else our CELL's from the pose (even an unknown one: it only sets the flywheel). */
+    /** The camera's distance, else our CELL's from a known pose, else NaN (the flywheel keeps its last speed). */
     private fun shotDistance(): Double =
-        turret.goalDistanceIn.takeIf { it.isFinite() && !cameraOff } ?: odometryDistanceIn()
+        turret.goalDistanceIn.takeIf { it.isFinite() && !cameraOff } ?: if (poseKnown) odometryDistanceIn() else Double.NaN
 
     /** From the turret axis to our CELL on the robot's half, assumed raised (as in auto). */
     private fun odometryDistanceIn(): Double {
@@ -189,7 +192,6 @@ class RedTeleOp : TeleOpBase() {
     }
 
     private fun ready(): Boolean = when {
-        outsideShootZones() -> false
         moving() -> false
         cameraOff -> poseKnown && shooter.atSpeed && turret.aimMode == AimMode.ODOMETRY && turret.onTarget
         else -> readyToFire(shooter, turret)
@@ -214,7 +216,6 @@ class RedTeleOp : TeleOpBase() {
             put("from", if (cameraOff) "odometry (camera off)" else "camera")
             put("camera / odometry in", String.format(Locale.US, "%.1f / %.1f", turret.goalDistanceIn, odometryDistanceIn()))
             put("odometry aim", if (poseKnown) "our ${if (drive.pose.y() > RobotConfig.Field.LENGTH_INCHES / 2.0) "far" else "audience"} CELL" else "pose not known: sweeping")
-            put("in a shoot zone", if (!poseKnown) "pose not known" else (!outsideShootZones()).toString())
             put("fitted rpm", if (distance.isFinite()) shotRpm(distance) else Double.NaN, decimals = 0)
             put("fitted hood", if (distance.isFinite()) shotHood(distance) else Double.NaN, decimals = 3)
             put("actual rpm", shooter.rpm, decimals = 0)

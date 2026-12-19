@@ -357,16 +357,17 @@ or too close to the pivot (`raisedRowFromPivotIn`, 12.5 in, not measured)
 shows as a y error that flips sign between the two HIVE sides. `heading off
 by °` is the camera's view of the heading + turret error, not corrected.
 
-Once the pose is known (tag fix snap or auto handoff), with the goal out of
+The pose is known after a tag fix snap or the auto handoff, as long as the
+Pinpoint hasn't faulted since and the pose is on the field. Once known, with the goal out of
 view for 300 ms the turret aims by odometry (`ODOMETRY` aim mode) at our
 CELL on the robot's half, assumed raised, as the autos do; before that it
 sweeps. Nothing is remembered from the camera. Bursts use the camera's
 distance; only with the Limelight disconnected do they use that CELL's
 odometry distance and fire once the turret is on it (`source=odometry` in the
 `BURST` event), and only with a known pose. The flywheel spins for that
-odometry distance whenever the camera has no distance. Once the pose is known (tag fix
-or auto handoff), **Cross** works only in `RobotConfig.Match.SHOOT_ZONES`:
-the 36 in strips along the audience and far walls, robot centre inside. Compare the camera and odometry distances on the Shot telemetry
+odometry distance whenever the camera has no distance and the pose is known,
+else keeps its last speed. The shoot zones (`RobotConfig.Match.SHOOT_ZONES`)
+are not enforced for now: Cross works anywhere. Compare the camera and odometry distances on the Shot telemetry
 to see how far odometry distances wander.
 
 ## Logging
