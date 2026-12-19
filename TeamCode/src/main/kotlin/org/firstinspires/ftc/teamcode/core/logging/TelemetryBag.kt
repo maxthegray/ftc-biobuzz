@@ -36,7 +36,8 @@ class TelemetryBag internal constructor(
         listOf(
             object : Sink {
                 override fun addLine(text: String) { dsTelemetry.addLine(text) }
-                override fun addData(key: String, value: String) { dsTelemetry.addData(key, value) }
+                // "%s" keeps a % in the value from being read as a format (the SDK formats later, outside the op-mode's try).
+                override fun addData(key: String, value: String) { dsTelemetry.addData(key, "%s", value) }
                 override fun update() { dsTelemetry.update() }
             },
             object : Sink {
