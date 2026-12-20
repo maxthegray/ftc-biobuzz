@@ -6,6 +6,7 @@ import com.pedropathing.ivy.Command
 import com.pedropathing.math.Pose
 import com.pedropathing.paths.Path
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous
+import org.firstinspires.ftc.teamcode.core.Alliance
 
 /**
  * RED from the audience side (3tip first.pp): the preload tips the HIVE, then
@@ -13,9 +14,9 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous
  * sweep the GARDEN, shoot, collect at the RED alliance FLOWER, shoot, park.
  */
 @Autonomous(name = "Audience Red 3Tip Assumption", group = "Match")
-class AudienceRed3TipAuto : ThreeTipAuto() {
+open class AudienceRed3TipAuto : ThreeTipAuto() {
 
-    override val routineName = "Audience Red 3Tip"
+    override val routineName get() = "Audience Red 3Tip"
 
     // Poses (x, y, heading°) in RED coordinates.
     override val start get() = poses.of(55.6, 8.8, 90.0)
@@ -45,4 +46,10 @@ class AudienceRed3TipAuto : ThreeTipAuto() {
         drive(line(intoFlower, flowerShot).linear(intoFlower, flowerShot), "To FLOWER shot"),
         shootAt(flowerShot, "FLOWER"),
     )
+}
+
+@Autonomous(name = "Audience Blue 3Tip Assumption", group = "Match")
+class AudienceBlue3TipAuto : AudienceRed3TipAuto() {
+    override val initialAlliance: Alliance get() = Alliance.BLUE
+    override val routineName get() = "Audience Blue 3Tip"
 }

@@ -6,6 +6,7 @@ import com.pedropathing.ivy.Command
 import com.pedropathing.math.Pose
 import com.pedropathing.paths.Path
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous
+import org.firstinspires.ftc.teamcode.core.Alliance
 
 /**
  * RED from the far side (3tip assumption far side red): every volley,
@@ -14,9 +15,9 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous
  * shoot, park.
  */
 @Autonomous(name = "Far Red 3Tip Assumption", group = "Match")
-class FarRed3TipAuto : ThreeTipAuto() {
+open class FarRed3TipAuto : ThreeTipAuto() {
 
-    override val routineName = "Far Red 3Tip"
+    override val routineName get() = "Far Red 3Tip"
 
     // Poses (x, y, heading°) in RED coordinates.
     override val start get() = poses.of(29.4, 132.5, 90.0)
@@ -36,4 +37,10 @@ class FarRed3TipAuto : ThreeTipAuto() {
         drive(line(intoFlower, flowerShot).linear(intoFlower, flowerShot), "To FLOWER shot"),
         shootAt(flowerShot, "FLOWER"),
     )
+}
+
+@Autonomous(name = "Far Blue 3Tip Assumption", group = "Match")
+class FarBlue3TipAuto : FarRed3TipAuto() {
+    override val initialAlliance: Alliance get() = Alliance.BLUE
+    override val routineName get() = "Far Blue 3Tip"
 }

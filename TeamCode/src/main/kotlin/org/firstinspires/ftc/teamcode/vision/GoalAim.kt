@@ -164,11 +164,16 @@ object GoalAim {
         return alliance.mirror(Pose(centre - HIVE_OFFSET_FROM_CENTRE_IN, centre, 0.0))
     }
 
-    /** [alliance]'s CELL on [robot]'s half of the field (far past the centre line), seen from above, Pedro field inches. */
+    /** [alliance]'s CELL on [robot]'s half of the field (far past the centre line). */
+    fun cellOnHalf(robot: Pose, alliance: Alliance): Cell {
+        val far = robot.y() > RobotConfig.Field.LENGTH_INCHES / 2.0
+        return Cell.entries.first { it.alliance == alliance && it.far == far }
+    }
+
+    /** [cellOnHalf], seen from above, Pedro field inches. */
     fun odometryGoal(robot: Pose, alliance: Alliance): Pose {
         val p = pivot(alliance)
-        val far = robot.y() > RobotConfig.Field.LENGTH_INCHES / 2.0
-        return Pose(p.x(), p.y() + if (far) CELL_FROM_PIVOT_IN else -CELL_FROM_PIVOT_IN, 0.0)
+        return Pose(p.x(), p.y() + if (cellOnHalf(robot, alliance).far) CELL_FROM_PIVOT_IN else -CELL_FROM_PIVOT_IN, 0.0)
     }
 
     /** Bearing from the robot's heading to [odometryGoal]: radians, CCW positive, in (-π, π]. */

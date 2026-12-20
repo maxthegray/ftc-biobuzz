@@ -192,9 +192,11 @@ scheduled.
   `turnToCommand` ends on its timeout too and the routine moves on.
 - **Turning along a path:** `.linear(a, b)` (see `backPath()` in the
   example), or `.constant(...)` to keep one heading.
-- **Alliances:** one `@Autonomous` class per alliance/routine; the BLUE copy
-  overrides `initialAlliance` only. Map poses with `alliance.poses()`, not
-  `PoseFactory.mirrorX`.
+- **Alliances:** one `@Autonomous` class per alliance/routine; the BLUE one
+  subclasses the RED one and overrides `initialAlliance` only. Map poses with
+  `alliance.poses()`, not `PoseFactory.mirrorX`. Pick a CELL by the half it is
+  on (`GoalAim.cellOnHalf`), not by `Cell.far`: the rotation turns RED's
+  audience CELL into BLUE's far one.
 
 ## Logging
 

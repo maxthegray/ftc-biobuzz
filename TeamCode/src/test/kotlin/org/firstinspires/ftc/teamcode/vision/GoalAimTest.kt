@@ -56,6 +56,14 @@ class GoalAimTest {
     }
 
     @Test
+    fun theCellOnARotatedPoseIsTheRotatedCell() {
+        val redCheck = Alliance.RED.poses().of(48.0, 9.0, 180.0)
+        val blueCheck = Alliance.BLUE.poses().of(48.0, 9.0, 180.0)
+        assertEquals(Cell.RED_AUDIENCE, GoalAim.cellOnHalf(redCheck, Alliance.RED))
+        assertEquals(Cell.BLUE_FAR, GoalAim.cellOnHalf(blueCheck, Alliance.BLUE))
+    }
+
+    @Test
     fun odometryBearingIsRelativeToTheRobotHeading() {
         assertEquals(0.0, GoalAim.odometryBearingRad(Pose(58.0, 20.0, PI / 2), Alliance.RED), eps)
         assertEquals(PI / 2, GoalAim.odometryBearingRad(Pose(58.0, 20.0, 0.0), Alliance.RED), eps)

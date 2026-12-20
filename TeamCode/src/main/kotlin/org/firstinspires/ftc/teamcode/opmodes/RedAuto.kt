@@ -34,16 +34,15 @@ import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.readyToFire
-import org.firstinspires.ftc.teamcode.vision.Cell
 import org.firstinspires.ftc.teamcode.vision.GoalAim
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
- * The match auto for RED: shoot the preload, sweep the GARDEN, drive out and
+ * The match auto (Red Auto, and Blue Auto turned onto BLUE): shoot the preload, sweep the GARDEN, drive out and
  * check whether the preload tipped our HIVE, then:
- *  - not tipped (our audience CELL's tags in view): shoot the GARDEN balls
+ *  - not tipped (tags of our CELL raised at setup in view: RED audience, BLUE far): shoot the GARDEN balls
  *    there to tip it, then cross to the far side;
- *  - tipped (none of them in view; the raised far CELL faces away): cross to
+ *  - tipped (none of them in view; the other CELL is raised): cross to
  *    the far side and shoot them there.
  * Then drive slowly into the far FLOWER with the FLOWER mechanism collecting,
  * shoot, park in the LOADING ZONE. Pickups run the intake and stage the
@@ -57,7 +56,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * the teleop.
  */
 @Autonomous(name = "Red Auto", group = "Match")
-class RedAuto : OpModeBase() {
+open class RedAuto : OpModeBase() {
 
     private lateinit var drive: MecanumDriveSubsystem
     private lateinit var localizer: LocalizerSubsystem
@@ -167,10 +166,10 @@ class RedAuto : OpModeBase() {
         parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)),
     )
 
-    /** Holds at [gardenShot] until our audience CELL's tags show or [RedAutoConfig.tipCheckMs] passes; none means tipped. */
+    /** Holds at [gardenShot] until our CELL on its half (raised at setup) shows or [RedAutoConfig.tipCheckMs] passes; none means tipped. */
     private fun checkHiveTip(): Command {
-        val audience = Cell.entries.first { it.alliance == alliance && !it.far }
-        val seen = { GoalAim.cellTags(audience, limelight.tags).isNotEmpty() }
+        val cell = GoalAim.cellOnHalf(gardenShot, alliance)
+        val seen = { GoalAim.cellTags(cell, limelight.tags).isNotEmpty() }
         return logged(
             "Check HIVE tip",
             sequential(
@@ -178,7 +177,7 @@ class RedAuto : OpModeBase() {
                 race(waitUntil(seen), waitMs(RedAutoConfig.tipCheckMs)),
                 instant {
                     hiveTipped = !seen()
-                    hive.seen(alliance, far = hiveTipped)
+                    hive.seen(alliance, far = cell.far != hiveTipped)
                     robot.recordEvent(if (hiveTipped) "HIVE TIP: tipped, GARDEN shot on the far side" else "HIVE TIP: not tipped, GARDEN shot here")
                 },
             ),
@@ -192,7 +191,7 @@ class RedAuto : OpModeBase() {
     )
 
     private fun buildRoutine(): Command = logged(
-        "Red Auto routine",
+        "${alliance.name} Auto routine",
         race(
             sequential(
                 logged("Start delay", waitMs(startDelaySec * 1000.0)),
@@ -244,7 +243,12 @@ class RedAuto : OpModeBase() {
     }
 }
 
-/** Red Auto tuning, live-editable in Panels; takes effect at the next START. */
+@Autonomous(name = "Blue Auto", group = "Match")
+class BlueAuto : RedAuto() {
+    override val initialAlliance: Alliance get() = Alliance.BLUE
+}
+
+/** Red Auto and Blue Auto tuning, live-editable in Panels; takes effect at the next START. */
 @Configurable
 object RedAutoConfig {
     /** The GARDEN sweep's top speed, as a share of the drive's top speed. */

@@ -129,10 +129,7 @@ abstract class ThreeTipAuto : OpModeBase() {
     )
 
     /** Our CELL on the robot's half of the field: the one we shoot at from here. */
-    private fun ourCell(): Cell {
-        val far = drive.pose.y() > RobotConfig.Field.LENGTH_INCHES / 2.0
-        return Cell.entries.first { it.alliance == alliance && it.far == far }
-    }
+    private fun ourCell(): Cell = GoalAim.cellOnHalf(drive.pose, alliance)
 
     private fun ourCellSeen(): Boolean = GoalAim.cellTags(ourCell(), limelight.tags).isNotEmpty()
 

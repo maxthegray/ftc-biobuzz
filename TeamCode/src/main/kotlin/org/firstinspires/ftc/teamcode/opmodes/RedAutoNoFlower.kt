@@ -33,12 +33,11 @@ import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.readyToFire
-import org.firstinspires.ftc.teamcode.vision.Cell
 import org.firstinspires.ftc.teamcode.vision.GoalAim
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
- * RED auto without the FLOWER pickup (finalnoflowerpushpathnamed.pp): shoot the
+ * Red Auto (and Blue Auto No Flower, turned onto BLUE) without the FLOWER pickup (finalnoflowerpushpathnamed.pp): shoot the
  * preload, sweep the GARDEN, swing out and back in facing the wall (Path 2,
  * Path 3; ending with a [slowPush] into the wall), drive back to the preload
  * spot and check whether the HIVE tipped. Not tipped: shoot the GARDEN balls
@@ -47,7 +46,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Shots and the turret work as in [RedAuto].
  */
 @Autonomous(name = "Red Auto No Flower", group = "Match")
-class RedAutoNoFlower : OpModeBase() {
+open class RedAutoNoFlower : OpModeBase() {
 
     private lateinit var drive: MecanumDriveSubsystem
     private lateinit var localizer: LocalizerSubsystem
@@ -130,7 +129,7 @@ class RedAutoNoFlower : OpModeBase() {
     private fun gardenWallPath(): Path = line(gardenTurn, gardenWall).linear(gardenTurn, gardenWall)
         .with(Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed))
 
-    /** Back to where the preload was shot, the spot that sees our audience CELL, to check the tip. */
+    /** Back to where the preload was shot, the spot that sees our CELL raised at setup, to check the tip. */
     private fun toTipCheckPath(): Path = line(gardenWall, start).linear(gardenWall, start)
 
     private fun crossToPushPath(): Path =
@@ -162,10 +161,10 @@ class RedAutoNoFlower : OpModeBase() {
         parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)),
     )
 
-    /** Holds at [at] until our audience CELL's tags show or [RedAutoConfig.tipCheckMs] passes; none means tipped. */
+    /** Holds at [at] until our CELL on its half (raised at setup) shows or [RedAutoConfig.tipCheckMs] passes; none means tipped. */
     private fun checkHiveTip(at: Pose): Command {
-        val audience = Cell.entries.first { it.alliance == alliance && !it.far }
-        val seen = { GoalAim.cellTags(audience, limelight.tags).isNotEmpty() }
+        val cell = GoalAim.cellOnHalf(at, alliance)
+        val seen = { GoalAim.cellTags(cell, limelight.tags).isNotEmpty() }
         return logged(
             "Check HIVE tip",
             sequential(
@@ -173,7 +172,7 @@ class RedAutoNoFlower : OpModeBase() {
                 race(waitUntil(seen), waitMs(RedAutoConfig.tipCheckMs)),
                 instant {
                     hiveTipped = !seen()
-                    hive.seen(alliance, far = hiveTipped)
+                    hive.seen(alliance, far = cell.far != hiveTipped)
                     robot.recordEvent(if (hiveTipped) "HIVE TIP: tipped, GARDEN shot on the far side" else "HIVE TIP: not tipped, GARDEN shot here")
                 },
             ),
@@ -191,7 +190,7 @@ class RedAutoNoFlower : OpModeBase() {
     )
 
     private fun buildRoutine(): Command = logged(
-        "Red Auto No Flower routine",
+        "${alliance.name} Auto No Flower routine",
         race(
             sequential(
                 instant { shotDone = false },
@@ -249,6 +248,11 @@ class RedAutoNoFlower : OpModeBase() {
             put("ready to fire", readyToFire(shooter, turret))
         }
     }
+}
+
+@Autonomous(name = "Blue Auto No Flower", group = "Match")
+class BlueAutoNoFlower : RedAutoNoFlower() {
+    override val initialAlliance: Alliance get() = Alliance.BLUE
 }
 
 /** Pause after the first GARDEN sweep, as the .pp's 400 ms wait, before swinging out. */

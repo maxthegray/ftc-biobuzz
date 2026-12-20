@@ -57,7 +57,7 @@ assumes the park pose (16, 106, 90°) and says so.
 2. Stop and init Red Teleop again: the handoff is used once, so Health
    shows `POSE ASSUMED AT PARK` and the events show
    `TELEOP POSE: assumed park (no healthy auto pose saved)`.
-3. (Once a BLUE teleop exists) run Red Auto, then init it: falls back (`auto was RED`).
+3. Run Red Auto, then init Blue Teleop: falls back (`auto was RED`).
 
 ## 5. AutoTune (clear carpet, full battery)
 
@@ -91,6 +91,11 @@ only on the camera's goal; with the raised CELL out of sight it ends unfed
 after `spinUpTimeoutMs` (`BURST <n> not fed`) and the balls are kept.
 Endpoint drift with low `follow/translationalErrorIn` is localization; high
 error is following or battery.
+
+**Blue Auto** is the same routine turned 180° about the field centre: start
+at (93.5, 132.5, 0°). Every Blue auto starts at its Red start turned the same
+way, so Audience Blue 3Tip starts at the far wall and Far Blue 3Tip at the
+audience wall.
 
 ## 7. Fault drills (on blocks)
 
