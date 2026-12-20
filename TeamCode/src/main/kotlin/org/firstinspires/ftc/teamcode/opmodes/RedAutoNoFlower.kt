@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.opmodes
 import com.pedropathing.api.Paths.curve
 import com.pedropathing.api.Paths.line
 import com.pedropathing.ivy.Command
+import com.pedropathing.ivy.commands.Commands.conditional
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitMs
 import com.pedropathing.ivy.commands.Commands.waitUntil
@@ -38,8 +39,10 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
 /**
  * RED auto without the FLOWER pickup (noflowerpushpathnamed.pp): shoot the
  * preload, sweep the GARDEN, swing out and back in facing the wall (Path 2,
- * Path 3; ending with a [slowPush] into the wall) and check whether the HIVE tipped (logged only),
- * drive out, cross and push along the RED wall, shoot from the far side, park.
+ * Path 3; ending with a [slowPush] into the wall), drive back to the preload
+ * spot and check whether the HIVE tipped. Not tipped: shoot the GARDEN balls
+ * there to tip it. Then cross and push along the RED wall; tipped, shoot them
+ * from the far side. Park.
  * Shots and the turret work as in [RedAuto].
  */
 @Autonomous(name = "Red Auto No Flower", group = "Match")
@@ -55,6 +58,7 @@ class RedAutoNoFlower : OpModeBase() {
     private lateinit var hive: HiveSubsystem
     // Picked on dpad left/right during init.
     private var startDelaySec = 0
+    private var hiveTipped = false
     private lateinit var auto: AutoRoutine
     private lateinit var burst: Burst
 
@@ -69,7 +73,6 @@ class RedAutoNoFlower : OpModeBase() {
     private val gardenSweep get() = poses.of(46.2, 8.74, 180.0)
     private val gardenTurn get() = poses.of(6.7, 18.2, 270.0)
     private val gardenWall get() = poses.of(6.74, 11.3, 270.0)
-    private val shootPlace get() = poses.of(46.9, 18.8, 0.0)
     private val crossToPush get() = poses.of(13.3, 67.0, 0.0)
     private val push get() = poses.of(19.3, 84.9, 0.0)
     private val shootPose get() = poses.of(46.8, 119.2, 270.0)
@@ -124,11 +127,11 @@ class RedAutoNoFlower : OpModeBase() {
     private fun gardenWallPath(): Path = line(gardenTurn, gardenWall).linear(gardenTurn, gardenWall)
         .with(Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed))
 
-    private fun shootPlacePath(): Path =
-        curve(gardenWall, poses.of(26.0, 21.5, 0.0), shootPlace).linear(gardenWall, shootPlace)
+    /** Back to where the preload was shot, the spot that sees our audience CELL, to check the tip. */
+    private fun toTipCheckPath(): Path = line(gardenWall, start).linear(gardenWall, start)
 
     private fun crossToPushPath(): Path =
-        curve(shootPlace, poses.of(30.9, 34.5, 0.0), crossToPush).linear(shootPlace, crossToPush)
+        curve(start, poses.of(30.9, 34.5, 0.0), crossToPush).linear(start, crossToPush)
 
     private fun pushPath(): Path =
         curve(crossToPush, poses.of(2.8, 87.6, 0.0), push).linear(crossToPush, push)
@@ -165,17 +168,21 @@ class RedAutoNoFlower : OpModeBase() {
                 drive.holdCommand(at, name = "Settle to check tip"),
                 race(waitUntil(seen), waitMs(RedAutoConfig.tipCheckMs)),
                 instant {
-                    val tipped = !seen()
-                    hive.seen(alliance, far = tipped)
-                    robot.recordEvent(if (tipped) "HIVE TIP: tipped" else "HIVE TIP: not tipped")
+                    hiveTipped = !seen()
+                    hive.seen(alliance, far = hiveTipped)
+                    robot.recordEvent(if (hiveTipped) "HIVE TIP: tipped, GARDEN shot on the far side" else "HIVE TIP: not tipped, GARDEN shot here")
                 },
             ),
         )
     }
 
-    private fun shootAt(at: Pose, name: String): Command = logged(
+    private fun shootAt(at: Pose, name: String, settleMs: Double = 0.0): Command = logged(
         "Shoot $name",
-        sequential(spun(drive.holdCommand(at, name = "Settle to shoot $name")), burst.command()),
+        sequential(
+            spun(drive.holdCommand(at, name = "Settle to shoot $name")),
+            spun(logged("Settle wait", waitMs(settleMs))),
+            burst.command(),
+        ),
     )
 
     private fun buildRoutine(): Command = logged(
@@ -183,7 +190,7 @@ class RedAutoNoFlower : OpModeBase() {
         race(
             sequential(
                 logged("Start delay", waitMs(startDelaySec * 1000.0)),
-                shootAt(start, "preload"),
+                shootAt(start, "preload", RedAutoConfig.preloadSettleMs),
                 collecting(
                     "Sweep GARDEN",
                     drive.followCommand(gardenSweepPath(), name = "Sweep GARDEN"),
@@ -191,12 +198,13 @@ class RedAutoNoFlower : OpModeBase() {
                     intoWall(gardenTurnPath(), "GARDEN turn"),
                     intoWall(gardenWallPath(), "GARDEN wall"),
                 ),
-                spun(checkHiveTip(gardenWall)),
-                spun(drive.followCommand(shootPlacePath(), name = "To shoot place")),
+                spun(drive.followCommand(toTipCheckPath(), name = "To tip check")),
+                spun(checkHiveTip(start)),
+                conditional({ !hiveTipped }, shootAt(start, "GARDEN"), instant {}),
                 spun(drive.followCommand(crossToPushPath(), name = "Cross to push")),
                 spun(intoWall(pushPath(), "Push")),
                 spun(drive.followCommand(shootPosePath(), name = "To shoot pose")),
-                shootAt(shootPose, "GARDEN"),
+                conditional({ hiveTipped }, shootAt(shootPose, "GARDEN on far side"), instant {}),
                 drive.followCommand(parkPath(), name = "Park"),
                 drive.holdCommand(park, name = "Settle in park"),
                 instant { robot.recordEvent("AUTO: complete") },

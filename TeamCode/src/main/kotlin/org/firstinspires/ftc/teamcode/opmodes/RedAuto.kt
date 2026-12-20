@@ -250,8 +250,11 @@ object RedAutoConfig {
     /** The GARDEN sweep's top speed, as a share of the drive's top speed. */
     @JvmField var gardenSweepSpeed = 0.4
 
-    /** How long to look for our audience CELL's tags at the GARDEN shot before calling the HIVE tipped, ms. */
-    @JvmField var tipCheckMs = 1000.0
+    /** How long to look for our audience CELL's tags before calling the HIVE tipped, ms: 1000 called it tipped when it wasn't. */
+    @JvmField var tipCheckMs = 2500.0
+
+    /** Extra wait at the preload shot before the burst, ms: the flywheel and turret had just started, and 3 of 4 missed. */
+    @JvmField var preloadSettleMs = 1000.0
 
     /** Forward power of the slow push into the wall or FLOWER at the end of each pickup. */
     @JvmField var pushPower = 0.2
