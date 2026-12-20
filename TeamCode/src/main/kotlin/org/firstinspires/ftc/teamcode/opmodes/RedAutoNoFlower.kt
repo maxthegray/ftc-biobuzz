@@ -145,6 +145,10 @@ class RedAutoNoFlower : OpModeBase() {
      */
     private fun spun(command: Command): Command = deadline(command, shooter.forDistance(::goalDistance))
 
+    /** Follows [path], which runs into or along a wall, giving up after [RedAutoConfig.wallPathTimeoutMs]. */
+    private fun intoWall(path: Path, name: String): Command =
+        race(drive.followCommand(path, name = name), logged("$name timeout", waitMs(RedAutoConfig.wallPathTimeoutMs)))
+
     /** Runs [steps] in turn, then [slowPush]es, with the intake collecting and the transfer staging throughout. */
     private fun collecting(name: String, vararg steps: Command): Command = deadline(
         sequential(*steps, slowPush(drive, name)),
@@ -184,13 +188,13 @@ class RedAutoNoFlower : OpModeBase() {
                     "Sweep GARDEN",
                     drive.followCommand(gardenSweepPath(), name = "Sweep GARDEN"),
                     logged("GARDEN wait", waitMs(GARDEN_WAIT_MS)),
-                    drive.followCommand(gardenTurnPath(), name = "GARDEN turn"),
-                    drive.followCommand(gardenWallPath(), name = "GARDEN wall"),
+                    intoWall(gardenTurnPath(), "GARDEN turn"),
+                    intoWall(gardenWallPath(), "GARDEN wall"),
                 ),
                 spun(checkHiveTip(gardenWall)),
                 spun(drive.followCommand(shootPlacePath(), name = "To shoot place")),
                 spun(drive.followCommand(crossToPushPath(), name = "Cross to push")),
-                spun(drive.followCommand(pushPath(), name = "Push")),
+                spun(intoWall(pushPath(), "Push")),
                 spun(drive.followCommand(shootPosePath(), name = "To shoot pose")),
                 shootAt(shootPose, "GARDEN"),
                 drive.followCommand(parkPath(), name = "Park"),

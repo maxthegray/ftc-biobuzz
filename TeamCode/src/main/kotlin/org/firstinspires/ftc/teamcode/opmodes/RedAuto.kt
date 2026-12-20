@@ -258,6 +258,9 @@ object RedAutoConfig {
 
     /** How long that push lasts, ms. */
     @JvmField var pushMs = 1500.0
+
+    /** A path into or along a wall gives up after this and the routine moves on, ms: the wall can stop the robot short of its end. */
+    @JvmField var wallPathTimeoutMs = 5000.0
 }
 
 /** A slow push forward at [RedAutoConfig.pushPower] for [RedAutoConfig.pushMs], to finish a pickup against the wall or FLOWER. */
