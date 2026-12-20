@@ -54,7 +54,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * second or more without it.
  * Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, aimed or not, moving or not. Gamepad2 **Cross** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
- * Gamepad2 **Square / Circle** (held) run the intake forward / backward.
+ * Gamepad2 **Square** (held) runs the intake forward; **Circle** (held) runs the intake and feeder backward.
  * Gamepad2 **Dpad right / R1 / L1** mark the last burst made / too high / too low,
  * as gamepad1's dpad.
  *
@@ -115,7 +115,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
                 driver.l2 > 0.5 || operator.held(Button.CIRCLE),
             )
         }
-        transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
+        transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5 || operator.held(Button.CIRCLE)) }, open = { false })
 
         burst = Burst(robot, shooter, transfer, intake, turret, ::shotDistance, ::ready) { if (cameraOff) "odometry" else "camera" }
         burstCommand = burst.command(held = { driver.held(Button.CROSS) || operator.held(Button.TRIANGLE) || operator.l2 > 0.5 })
