@@ -260,7 +260,7 @@ drive.pathProgress()                             // latched 0..1 over all segmen
 drive.pose / drive.velocity / drive.atPose(target) / drive.toggleFieldCentric()
 ```
 
-- Arrival uses `DriveConfig.holdToleranceInches/Radians`.
+- Arrival uses `DriveConfig.holdToleranceInches` / `holdToleranceDeg` (Panels).
 - Teleop input is staged by the command and applied in `writeHardware()`.
   Field-centric rotation uses the measured heading; a non-finite heading is
   never used.

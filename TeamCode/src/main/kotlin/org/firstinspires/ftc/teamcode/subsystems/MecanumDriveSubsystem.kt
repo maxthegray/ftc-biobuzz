@@ -190,7 +190,7 @@ class MecanumDriveSubsystem(
 
     /**
      * Hold [pose] (position and heading) until the measured pose is within
-     * [DriveConfig.holdToleranceInches]/[DriveConfig.holdToleranceRadians],
+     * [DriveConfig.holdToleranceInches]/[DriveConfig.holdToleranceDeg],
      * or [timeoutMs] passes. Either way the follower keeps holding afterwards;
      * the timeout only bounds how long a routine waits, so FINISH in the log is
      * not proof of arrival.
@@ -222,7 +222,7 @@ class MecanumDriveSubsystem(
 
     /**
      * Hold the current position while turning to an absolute heading. Done
-     * when the measured heading is within [DriveConfig.holdToleranceRadians],
+     * when the measured heading is within [DriveConfig.holdToleranceDeg],
      * or after [timeoutMs], so a turn that can't quite converge doesn't stall
      * the routine; FINISH in the log is not proof it got there. Always stops
      * the follower when it ends.
@@ -246,7 +246,7 @@ class MecanumDriveSubsystem(
                 val heading = pose.heading()
                 check(heading.isFinite()) { "turnTo lost its heading measurement" }
                 val reached = updateCount > updatesAtStart &&
-                    abs(shortestAngleDelta(heading, radians)) < DriveConfig.holdToleranceRadians
+                    abs(shortestAngleDelta(heading, radians)) < Math.toRadians(DriveConfig.holdToleranceDeg)
                 reached || (clock.nanos() - startNs) / 1e6 >= timeoutMs
             }
             .setEnd {
@@ -277,7 +277,7 @@ class MecanumDriveSubsystem(
         val current = pose
         return abs(target.x() - current.x()) < DriveConfig.holdToleranceInches &&
             abs(target.y() - current.y()) < DriveConfig.holdToleranceInches &&
-            abs(shortestAngleDelta(current.heading(), target.heading())) < DriveConfig.holdToleranceRadians
+            abs(shortestAngleDelta(current.heading(), target.heading())) < Math.toRadians(DriveConfig.holdToleranceDeg)
     }
 
     fun toggleFieldCentric() {
@@ -490,7 +490,7 @@ object DriveConfig {
     /** Brake when the sticks are released. Read when the follower is created, so it applies at the next init. */
     @JvmField var brakeOnTeleop = true
 
-    /** How close a hold or turn must get to its target to count as arrived. */
+    /** How close a hold or turn must get to its target to count as arrived, as an auto shot's settle: inches, and heading degrees. */
     @JvmField var holdToleranceInches = 1.0
-    @JvmField var holdToleranceRadians = Math.toRadians(2.0)
+    @JvmField var holdToleranceDeg = 2.0
 }

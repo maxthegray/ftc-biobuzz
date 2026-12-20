@@ -54,7 +54,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Gamepad2 **right stick X** turns the turret, overriding the camera and the
  * sweep while held; gamepad2 buzzes when the camera picks up our goal after a
  * second or more without it. Gamepad2 **Dpad up / down** puts the FLOWER mechanism up / down
- * (collecting); it starts up. Gamepad2 **Triangle** bursts, as gamepad1's Cross. Gamepad2 **Square** toggles keeping the flywheel spinning for the shot
+ * (collecting); it starts up. Gamepad2 **Triangle** or **R2** bursts, as gamepad1's Cross. Gamepad2 **Square** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
  *
  * Each fed burst logs `BURST <n> distance rpm target hood aimError` at feed
@@ -122,6 +122,9 @@ abstract class AllianceTeleOp : TeleOpBase() {
             instant { Scheduler.schedule(burstCommand) },
         )
         operator.button(Button.TRIANGLE).onTrue(
+            instant { Scheduler.schedule(burstCommand) },
+        )
+        operator.trigger { operator.r2 > 0.5 }.onTrue(
             instant { Scheduler.schedule(burstCommand) },
         )
         val idle = shooter.defaultCommand
