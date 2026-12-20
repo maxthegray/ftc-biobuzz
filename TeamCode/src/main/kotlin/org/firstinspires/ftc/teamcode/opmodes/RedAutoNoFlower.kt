@@ -66,9 +66,9 @@ class RedAutoNoFlower : OpModeBase() {
     // Poses (x, y, heading°) in RED coordinates.
     private val poses get() = alliance.poses()
     private val start get() = poses.of(48.0, 9.0, 180.0)
-    private val gardenSweep get() = poses.of(11.5, 9.1, 180.0)
-    private val gardenTurn get() = poses.of(9.34, 11.3, 270.0)
-    private val gardenWall get() = poses.of(9.59, 8.4, 270.0)
+    private val gardenSweep get() = poses.of(46.2, 8.74, 180.0)
+    private val gardenTurn get() = poses.of(8.47, 18.43, 270.0)
+    private val gardenWall get() = poses.of(8.49, 8.63, 270.0)
     private val shootPlace get() = poses.of(46.9, 18.8, 0.0)
     private val crossToPush get() = poses.of(13.3, 67.0, 0.0)
     private val push get() = poses.of(19.3, 84.9, 0.0)
@@ -145,9 +145,9 @@ class RedAutoNoFlower : OpModeBase() {
      */
     private fun spun(command: Command): Command = deadline(command, shooter.forDistance(::goalDistance))
 
-    /** Follows [paths] in turn, then [slowPush]es, with the intake collecting and the transfer staging throughout. */
-    private fun collecting(name: String, vararg paths: Pair<Path, String>): Command = deadline(
-        sequential(*paths.map { (path, step) -> drive.followCommand(path, name = step) }.toTypedArray(), slowPush(drive, name)),
+    /** Runs [steps] in turn, then [slowPush]es, with the intake collecting and the transfer staging throughout. */
+    private fun collecting(name: String, vararg steps: Command): Command = deadline(
+        sequential(*steps, slowPush(drive, name)),
         parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)),
     )
 
@@ -182,9 +182,10 @@ class RedAutoNoFlower : OpModeBase() {
                 shootAt(start, "preload"),
                 collecting(
                     "Sweep GARDEN",
-                    gardenSweepPath() to "Sweep GARDEN",
-                    gardenTurnPath() to "GARDEN turn",
-                    gardenWallPath() to "GARDEN wall",
+                    drive.followCommand(gardenSweepPath(), name = "Sweep GARDEN"),
+                    logged("GARDEN wait", waitMs(GARDEN_WAIT_MS)),
+                    drive.followCommand(gardenTurnPath(), name = "GARDEN turn"),
+                    drive.followCommand(gardenWallPath(), name = "GARDEN wall"),
                 ),
                 spun(checkHiveTip(gardenWall)),
                 spun(drive.followCommand(shootPlacePath(), name = "To shoot place")),
@@ -220,3 +221,6 @@ class RedAutoNoFlower : OpModeBase() {
         }
     }
 }
+
+/** Pause after the first GARDEN sweep, as the .pp's 400 ms wait, before swinging out. */
+private const val GARDEN_WAIT_MS = 400.0
