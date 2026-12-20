@@ -41,7 +41,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * a shot that needs it waits until our CELL on the robot's half has stayed in
  * view for [ThreeTipConfig.settleMs]. Not tipped by [ThreeTipConfig.blindShotAtMs]
  * and it shoots blind: the camera is ignored, and the turret, flywheel and hood
- * aim at our CELL from the odometry pose. Each pickup ends with a [slowPush]. At [ThreeTipConfig.parkAtMs] whatever is running stops and
+ * aim at our CELL from the odometry pose. A burst still not ready
+ * [ThreeTipConfig.forceFeedMs] after it starts feeds anyway. Each pickup ends with a [slowPush]. At [ThreeTipConfig.parkAtMs] whatever is running stops and
  * the robot parks from where it is. Shots and the turret work as in [RedAuto].
  */
 abstract class ThreeTipAuto : OpModeBase() {
@@ -186,7 +187,7 @@ abstract class ThreeTipAuto : OpModeBase() {
         sequential(
             spun(drive.holdCommand(at, name = "Settle to shoot $name")),
             if (waitForTip) spun(waitForTip(name)) else instant {},
-            burst.command(),
+            burst.command(forceAtTimeout = true, timeoutMs = ThreeTipConfig.forceFeedMs),
             instant { blind = false },
         ),
     )
@@ -241,7 +242,10 @@ object ThreeTipConfig {
     @JvmField var settleMs = 1000.0
 
     /** Routine time at which a shot still waiting for the tip goes blind, from odometry, ms. */
-    @JvmField var blindShotAtMs = 20_000.0
+    @JvmField var blindShotAtMs = 15_000.0
+
+    /** A burst not ready to fire this long after it starts feeds anyway, aimed or not, ms. */
+    @JvmField var forceFeedMs = 5_000.0
 
     /** Routine time at which anything still running stops and the robot parks, ms. */
     @JvmField var parkAtMs = 28_000.0

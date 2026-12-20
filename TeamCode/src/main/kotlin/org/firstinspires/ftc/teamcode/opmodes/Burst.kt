@@ -21,7 +21,7 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * start, feeds (feeder and intake) for
  * [ShotTuningConfig.feedMs] once [ready], then keeps spinning
  * [ShotTuningConfig.tailMs]. Never ready within
- * [ShotTuningConfig.spinUpTimeoutMs] and it ends unfed. Logs
+ * [ShotTuningConfig.spinUpTimeoutMs] (or the command's `timeoutMs`) and it ends unfed. Logs
  * `BURST <n> distance rpm target hood aimError source` at feed start, or
  * `BURST <n> not fed: never ready to fire`. An [override] burst feeds as
  * soon as the flywheel is at speed, aimed or not, moving or not (`override`
@@ -55,6 +55,7 @@ class Burst(
     private var forcing = false
     private var forced = false
     private var feedForMs = 0.0
+    private var spinUpMs: Double? = null
     private var holding: () -> Boolean = { false }
     private var lastFeedingNs = 0L
 
@@ -64,6 +65,7 @@ class Burst(
         feedMs: Double = ShotTuningConfig.feedMs,
         closeAfterFeed: Boolean = false,
         forceAtTimeout: Boolean = false,
+        timeoutMs: Double? = null,
         held: () -> Boolean = { false },
     ): Command = logged(
         if (override) "Burst override" else "Burst",
@@ -73,6 +75,7 @@ class Burst(
                 forcing = forceAtTimeout
                 forced = false
                 feedForMs = feedMs
+                spinUpMs = timeoutMs
                 holding = held
                 count++
                 startNs = robot.clock.nanos()
@@ -91,7 +94,7 @@ class Burst(
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
 
-    private fun timedOut() = msSince(startNs) >= ShotTuningConfig.spinUpTimeoutMs
+    private fun timedOut() = msSince(startNs) >= (spinUpMs ?: ShotTuningConfig.spinUpTimeoutMs)
 
     private fun done(): Boolean = feedNs?.let { !feeding() && msSince(lastFeedingNs) >= ShotTuningConfig.tailMs }
         ?: (!forcing && timedOut())
