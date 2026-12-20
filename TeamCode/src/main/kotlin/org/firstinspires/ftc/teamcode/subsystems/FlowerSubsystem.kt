@@ -42,8 +42,8 @@ class FlowerSubsystem : SubsystemBase("Flower") {
 /** FLOWER servo positions, live-editable in Panels, measured in Flower Test. The servos face opposite ways. */
 @Configurable
 object FlowerConfig {
-    @JvmField var leftUpPosition = 1.0
-    @JvmField var leftCollectingPosition = 0.0
-    @JvmField var rightUpPosition = 0.0
-    @JvmField var rightCollectingPosition = 1.0
+    @JvmField var leftUpPosition = 0.0
+    @JvmField var leftCollectingPosition = 0.95
+    @JvmField var rightUpPosition = 1.0
+    @JvmField var rightCollectingPosition = 0.05
 }
