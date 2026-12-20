@@ -114,14 +114,15 @@ class RedAutoNoFlower : OpModeBase() {
     }
 
     private fun gardenSweepPath(): Path = line(start, gardenSweep).linear(start, gardenSweep)
-        .with(Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed))
 
-    /** Swings back out and turns to face the wall (Path 2). */
+    /** Swings back out and turns to face the wall (Path 2), slowed to [RedAutoConfig.gardenSweepSpeed] for the intake. */
     private fun gardenTurnPath(): Path =
         curve(gardenSweep, poses.of(32.59, 42.2, 0.0), gardenTurn).linear(gardenSweep, gardenTurn)
+        .with(Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed))
 
-    /** Into the wall facing it (Path 3). */
+    /** Into the wall facing it (Path 3), slowed the same. */
     private fun gardenWallPath(): Path = line(gardenTurn, gardenWall).linear(gardenTurn, gardenWall)
+        .with(Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed))
 
     private fun shootPlacePath(): Path =
         curve(gardenWall, poses.of(26.0, 21.5, 0.0), shootPlace).linear(gardenWall, shootPlace)
