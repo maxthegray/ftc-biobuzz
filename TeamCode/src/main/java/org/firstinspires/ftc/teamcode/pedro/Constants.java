@@ -39,7 +39,7 @@ import org.firstinspires.ftc.teamcode.subsystems.DriveConfig;
  *       spins in the April RobotCentricDrive logs hold position within 1 in with
  *       these offsets; PinpointTuner's x -3.22 in (23209-biobuzz) has the wrong
  *       sign and would swing the pose through about a foot.</li>
- *   <li>Foresight: AutoTune output for the competition chassis (2026-12-17).</li>
+ *   <li>Foresight: AutoTune output for the competition chassis (2026-12-19).</li>
  * </ul>
  *
  * <p>Pedro 3 has no voltage compensation for mecanum; {@link VoltageCompensatedMecanum}
@@ -87,29 +87,29 @@ public final class Constants {
         c.resetMode.set(PinpointLocalizer.ResetMode.NONE);
     });
 
-    /** AutoTune's Foresight output (competition chassis, 2026-12-17). */
+    /** AutoTune's Foresight output (competition chassis, 2026-12-19, after the forward pod fix). */
     public static final ForesightConfig foresightConfig = new ForesightConfig(c -> {
-        Controller primaryTranslationalForward = Controller.proportional(0.39871953181710346);
-        Controller secondaryTranslationalForward = Controller.proportional(0.14731621302431236);
-        Controller primaryTranslationalLateral = Controller.proportional(0.5954009561734117);
-        Controller secondaryTranslationalLateral = Controller.proportional(0.21998474389951894);
+        Controller primaryTranslationalForward = Controller.proportional(0.455342672250831);
+        Controller secondaryTranslationalForward = Controller.proportional(0.16823695041639705);
+        Controller primaryTranslationalLateral = Controller.proportional(0.8912911328122777);
+        Controller secondaryTranslationalLateral = Controller.proportional(0.3293082578364472);
 
         c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
         c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
 
-        c.coast.set(Controller.proportionalFeedforward(0.010682225721373064));
-        c.brake.set(Controller.proportionalFeedforward(0.009079891863167103));
+        c.coast.set(Controller.proportionalFeedforward(0.011697125249657424));
+        c.brake.set(Controller.proportionalFeedforward(0.009942556462208811));
 
-        c.headingFeedback.set(Controller.proportional(4.755289672520769));
-        c.headingBrakeCoefficients.set(Vector2D.cartesian(0.05910418919476076, 0.00357831859494725));
+        c.headingFeedback.set(Controller.proportional(7.4738151956752406));
+        c.headingBrakeCoefficients.set(Vector2D.cartesian(0.07496002601103507, 0.004228972674082338));
 
-        c.linearBrakeCoefficients.set(Matrix.diag(0.1387167863833191, 0.07966605951522869));
-        c.quadraticBrakeCoefficients.set(Matrix.diag(0.0016557410896898962, 0.0017717365404201087));
+        c.linearBrakeCoefficients.set(Matrix.diag(0.1296915848514165, 0.07459041914647127));
+        c.quadraticBrakeCoefficients.set(Matrix.diag(0.0020579267470816607, 0.001959327260227153));
 
-        c.maxAchievableForwardVelocity.set(77.09587182941932);
-        c.maxAchievableStrafeVelocity.set(64.5095820027243);
-        c.naturalForwardDeceleration.set(19.520767695097305);
-        c.naturalStrafeDeceleration.set(57.92863472864758);
+        c.maxAchievableForwardVelocity.set(85.50310779892945);
+        c.maxAchievableStrafeVelocity.set(66.95550188687619);
+        c.naturalForwardDeceleration.set(28.31694696718535);
+        c.naturalStrafeDeceleration.set(67.3383091951736);
     });
 
     /**
