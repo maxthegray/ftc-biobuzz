@@ -839,7 +839,8 @@ object TurretConfig {
     /** The lead's limit each way, degrees: 60° at 210 ms is a goal moving 286°/s, about the turret's top speed; it trails one that moves faster. */
     @JvmField var maxLeadDeg = 60.0
 
-    @JvmField var onTargetDeg = 1.5
+    /** Aim error that counts as on target, degrees: shots 1.5-5° off still went in (2026-12-19). */
+    @JvmField var onTargetDeg = 5.0
     @JvmField var onTargetMs = 100.0
 
     /** Turret speed at full operator stick, degrees/second. */
