@@ -23,7 +23,9 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * [ShotTuningConfig.tailMs]. Never ready within
  * [ShotTuningConfig.spinUpTimeoutMs] and it ends unfed. Logs
  * `BURST <n> distance rpm target hood aimError source` at feed start, or
- * `BURST <n> not fed: never ready to fire`.
+ * `BURST <n> not fed: never ready to fire`. An [override] burst feeds as
+ * soon as the flywheel is at speed, aimed or not, moving or not (`override`
+ * at the end of its line).
  */
 class Burst(
     private val robot: Robot,
@@ -45,12 +47,14 @@ class Burst(
 
     private var startNs = 0L
     private var feedNs: Long? = null
+    private var overriding = false
 
     /** A new burst command; each can run once at a time. */
-    fun command(): Command = logged(
-        "Burst",
+    fun command(override: Boolean = false): Command = logged(
+        if (override) "Burst override" else "Burst",
         sequential(
             instant {
+                overriding = override
                 count++
                 startNs = robot.clock.nanos()
                 feedNs = null
@@ -72,13 +76,14 @@ class Burst(
         ?: (msSince(startNs) >= ShotTuningConfig.spinUpTimeoutMs)
 
     private fun feeding(): Boolean {
-        if (feedNs == null && ready()) {
+        if (feedNs == null && (if (overriding) shooter.atSpeed else ready())) {
             feedNs = robot.clock.nanos()
             val d = distance()
             fed = String.format(
                 Locale.US,
-                "%d distance=%.1f rpm=%.0f target=%.0f hood=%.3f aimError=%.2f source=%s",
+                "%d distance=%.1f rpm=%.0f target=%.0f hood=%.3f aimError=%.2f source=%s%s",
                 count, d, shooter.rpm, shooter.targetRpm, shotHood(d), turret.aimErrorDeg, source(),
+                if (overriding) " override" else "",
             )
             robot.recordEvent("BURST $fed")
         }

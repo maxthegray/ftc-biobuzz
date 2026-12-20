@@ -54,7 +54,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Gamepad2 **right stick X** turns the turret, overriding the camera and the
  * sweep while held; gamepad2 buzzes when the camera picks up our goal after a
  * second or more without it. Gamepad2 **Dpad up / down** puts the FLOWER mechanism up / down
- * (collecting); it starts up. Gamepad2 **Triangle** or **R2** bursts, as gamepad1's Cross. Gamepad2 **Square** toggles keeping the flywheel spinning for the shot
+ * (collecting); it starts up. Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, aimed or not, moving or not. Gamepad2 **Square** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
  *
  * Each fed burst logs `BURST <n> distance rpm target hood aimError` at feed
@@ -86,6 +86,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
     private lateinit var tagFix: TagFixSubsystem
     private lateinit var burst: Burst
     private lateinit var burstCommand: Command
+    private lateinit var overrideCommand: Command
 
     private var mark: String? = null
     private var markedBurst = 0
@@ -118,14 +119,18 @@ abstract class AllianceTeleOp : TeleOpBase() {
 
         burst = Burst(robot, shooter, transfer, intake, turret, ::shotDistance, ::ready) { if (cameraOff) "odometry" else "camera" }
         burstCommand = burst.command()
+        overrideCommand = burst.command(override = true)
         driver.button(Button.CROSS).onTrue(
             instant { Scheduler.schedule(burstCommand) },
         )
         operator.button(Button.TRIANGLE).onTrue(
             instant { Scheduler.schedule(burstCommand) },
         )
-        operator.trigger { operator.r2 > 0.5 }.onTrue(
+        operator.trigger { operator.l2 > 0.5 }.onTrue(
             instant { Scheduler.schedule(burstCommand) },
+        )
+        operator.trigger { operator.r2 > 0.5 }.onTrue(
+            instant { Scheduler.schedule(overrideCommand) },
         )
         val idle = shooter.defaultCommand
         val spin = shooter.forDistance(::shotDistance)
@@ -223,16 +228,18 @@ abstract class AllianceTeleOp : TeleOpBase() {
         else -> readyToFire(shooter, turret)
     }
 
+    private fun bursting(): Boolean = Scheduler.isScheduled(burstCommand) || Scheduler.isScheduled(overrideCommand)
+
     private fun mark(what: String) {
         val last = burst.fed ?: return
-        if (Scheduler.isScheduled(burstCommand)) return
+        if (bursting()) return
         mark = what
         markedBurst = burst.count
         robot.recordEvent("$what $last")
     }
 
     override fun onLoop() {
-        val bursting = Scheduler.isScheduled(burstCommand)
+        val bursting = bursting()
         robot.logEveryLoop = bursting
         buzz(bursting)
         buzzOnGoal()
