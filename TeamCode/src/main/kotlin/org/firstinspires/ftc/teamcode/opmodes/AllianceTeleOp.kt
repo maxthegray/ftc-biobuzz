@@ -10,8 +10,6 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.pow
-import kotlin.math.sign
 import kotlin.math.sin
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
@@ -40,8 +38,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * [BlueTeleOp] are the same but for the alliance. Field-centric driving with
  * [TeleOpBase]'s sticks, **Triangle** heading reset and **Circle**
  * field-centric toggle, but no precision mode; the turret tracks our
- * alliance's goal, and with nothing seen or remembered sweeps back and forth
- * over ±180° at [TurretConfig.scanDegPerS] to find one. Gamepad1:
+ * alliance's goal, and with nothing seen or remembered holds its direction.
+ * Gamepad1:
  *  - **R1 / L1** (held): intake forward / backward at full power.
  *  - **R2 / L2** (held): feeder and intake forward / backward at full power, blocker closed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
@@ -51,8 +49,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **Dpad right / up / down**: mark the last burst made / too high / too low
  *    (`MADE`, `HIGH`, `LOW` events; the latest mark counts).
  *
- * Gamepad2 **right stick X** turns the turret, overriding the camera and the
- * sweep while held; gamepad2 buzzes when the camera picks up our goal after a
+ * Gamepad2 **right stick X** turns the turret, overriding the camera while held; gamepad2 buzzes when the camera picks up our goal after a
  * second or more without it. Gamepad2 **Dpad up / down** puts the FLOWER mechanism up / down
  * (collecting); it starts up. Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, aimed or not, moving or not. Gamepad2 **Square** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
@@ -65,8 +62,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * square up and press Triangle first.
  *
  * Once the pose is known (a tag fix snap or the auto handoff), with the goal
- * out of view for [SCAN_DELAY_MS] the turret aims by odometry at our CELL on
- * the robot's half, assumed raised, as in auto; before that it sweeps. Only
+ * out of view for [ODOMETRY_DELAY_MS] the turret aims by odometry at our CELL on
+ * the robot's half, assumed raised, as in auto; before that it holds. Only
  * with the Limelight disconnected does a burst shoot by odometry: that CELL's
  * distance, and ready once the turret is on it. A Pinpoint fault or a pose
  * off the field makes the pose unknown again. With the camera's distance
@@ -90,7 +87,6 @@ abstract class AllianceTeleOp : TeleOpBase() {
 
     private var mark: String? = null
     private var markedBurst = 0
-    private var scanDirection = 1.0
     private var goalSeenNs = 0L
 
     override val requiredDevices: List<Preflight.Requirement>
@@ -108,10 +104,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
 
         turret.defaultCommand = trackGoal(turret, limelight, { tags, yaw ->
             goalLock.goal(tags, yaw)
-        }, manual = {
-            val sweep = scan()
-            operatorTurn().takeIf { abs(it) > TurretConfig.manualDeadband } ?: sweep
-        }, override = { abs(operatorTurn()) > TurretConfig.manualDeadband }, odometryGoal = ::odometryAim)
+        }, manual = ::operatorTurn, override = { abs(operatorTurn()) > TurretConfig.manualDeadband }, odometryGoal = ::odometryAim)
         intake.defaultCommand = intake.manual {
             direction(driver.held(Button.R1) || driver.r2 > 0.5, driver.held(Button.L1) || driver.l2 > 0.5)
         }
@@ -152,25 +145,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         driver.button(Button.DPAD_DOWN).onTrue(instant { mark("LOW") })
     }
 
-    /**
-     * The stick that sweeps the turret across the field at
-     * [TurretConfig.scanDegPerS], reversing near ±180° or the end of its reach.
-     * It holds the goal's last direction for [SCAN_DELAY_MS] after losing it,
-     * while a swing hasn't landed, and while odometry remembers the goal.
-     */
-    private fun scan(): Double {
-        if (turret.goalTxDeg.isFinite()) goalSeenNs = robot.clock.nanos()
-        val swinging = abs(turret.targetDeg - turret.leadDeg - turret.angleDeg) > SWINGING_DEG
-        if (msSince(goalSeenNs) < SCAN_DELAY_MS || swinging || odometryBearingDeg().isFinite()) return 0.0
-        val reach = turret.reachDeg()
-        if (turret.angleDeg >= minOf(reach.endInclusive, 180.0) - SCAN_MARGIN_DEG) scanDirection = -1.0
-        if (turret.angleDeg <= maxOf(reach.start, -180.0) + SCAN_MARGIN_DEG) scanDirection = 1.0
-        val turnDegPerS = drive.liveVelocity?.omega?.takeIf { it.isFinite() }?.let { Math.toDegrees(it) } ?: 0.0
-        val degPerS = scanDirection * TurretConfig.scanDegPerS - turnDegPerS
-        return sign(degPerS) * (abs(degPerS) / TurretConfig.manualDegPerS).coerceAtMost(1.0).pow(1.0 / TurretConfig.manualExponent)
-    }
-
-    /** Where odometry puts the remembered goal, once the camera has lost it for [SCAN_DELAY_MS]; else NaN. */
+    /** Where odometry puts the remembered goal, once the camera has lost it for [ODOMETRY_DELAY_MS]; else NaN. */
     /** Gamepad2 right stick X, CCW positive: turns the turret, over the camera too. */
     private fun operatorTurn(): Double = -operator.rightStickX
 
@@ -183,7 +158,10 @@ abstract class AllianceTeleOp : TeleOpBase() {
         goalBuzzNs = robot.clock.nanos()
     }
 
-    private fun odometryAim(): Double = if (msSince(goalSeenNs) < SCAN_DELAY_MS) Double.NaN else odometryBearingDeg()
+    private fun odometryAim(): Double {
+        if (turret.goalTxDeg.isFinite()) goalSeenNs = robot.clock.nanos()
+        return if (msSince(goalSeenNs) < ODOMETRY_DELAY_MS) Double.NaN else odometryBearingDeg()
+    }
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
 
@@ -249,7 +227,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
             put("distance in", distance, decimals = 1)
             put("from", if (cameraOff) "odometry (camera off)" else "camera")
             put("camera / odometry in", String.format(Locale.US, "%.1f / %.1f", turret.goalDistanceIn, odometryDistanceIn()))
-            put("odometry aim", if (poseKnown) "our ${if (alliance.mirror(drive.pose).y() > RobotConfig.Field.LENGTH_INCHES / 2.0) "far" else "audience"} CELL" else "pose not known: sweeping")
+            put("odometry aim", if (poseKnown) "our ${if (alliance.mirror(drive.pose).y() > RobotConfig.Field.LENGTH_INCHES / 2.0) "far" else "audience"} CELL" else "pose not known: holding")
             put("fitted rpm", if (distance.isFinite()) shotRpm(distance) else Double.NaN, decimals = 0)
             put("fitted hood", if (distance.isFinite()) shotHood(distance) else Double.NaN, decimals = 3)
             put("actual rpm", shooter.rpm, decimals = 0)
@@ -304,9 +282,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         const val GOAL_BUZZ_GAP_MS = 1000.0
         const val STILL_IN_PER_S = 2.0
         const val STILL_DEG_PER_S = 10.0
-        const val SCAN_MARGIN_DEG = 10.0
-        const val SCAN_DELAY_MS = 300.0
-        const val SWINGING_DEG = 90.0
+        const val ODOMETRY_DELAY_MS = 300.0
     }
 }
 

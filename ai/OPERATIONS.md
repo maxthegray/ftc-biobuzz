@@ -218,7 +218,7 @@ their position), redo all of it:
    `maxTurretDegPerS` and `servoLagMs`: 230°/s and 150 ms (log 185750:
    245–258°/s peak, starting 85–105 ms late).
 7. **Lead:** `leadMs` and `maxLeadDeg`, tracking a goal while the robot turns.
-8. **Stick and sweep:** `manualDegPerS` (230) and `scanDegPerS` (60) must not
+8. **Stick:** `manualDegPerS` (230) must not
    be faster than the turret really turns.
 9. **Code constants from the old servos' timing** (`TurretSubsystem`
    companion): `COMMAND_HOLD_NS` (they started up to 0.23 s late),
@@ -366,12 +366,8 @@ The match teleops **Red Teleop** and **Blue Teleop** (`opmodes/AllianceTeleOp.kt
 **Triangle** heading reset and **Circle** field-centric toggle, but no precision
 mode (`precisionOnR2 = false`), and
 shoots with the fitted `shotRpm`/`shotHood` for the camera's goal distance;
-the turret tracks our alliance's goal, and while it sees none sweeps back
-and forth over ±180° (inside its reach) at `TurretConfig.scanDegPerS` across
-the field (the robot's turn is taken out; the
-sweep is fed to `track` as a manual stick, so a sighting takes over at once).
-After losing the goal it holds its direction for 300 ms, and it doesn't sweep
-while a swing hasn't landed. **R1/L1** intake and **R2/L2**
+the turret tracks our alliance's goal, and while it sees none holds its
+field direction (gamepad2 right stick X turns it). **R1/L1** intake and **R2/L2**
 feeder as in Shot Tuning; **Cross** burst (feeds once `readyToFire`, for
 `ShotTuningConfig.feedMs`); **dpad right** made, **dpad up** too high,
 **dpad down** too low, each an event (`MADE`/`HIGH`/`LOW` followed by the burst's
@@ -396,7 +392,7 @@ The pose is known after a tag fix snap or the auto handoff, as long as the
 Pinpoint hasn't faulted since and the pose is on the field. Once known, with the goal out of
 view for 300 ms the turret aims by odometry (`ODOMETRY` aim mode) at our
 CELL on the robot's half, assumed raised, as the autos do; before that it
-sweeps. Nothing is remembered from the camera. Bursts use the camera's
+holds. Nothing is remembered from the camera. Bursts use the camera's
 distance; only with the Limelight disconnected do they use that CELL's
 odometry distance and fire once the turret is on it (`source=odometry` in the
 `BURST` event), and only with a known pose. The flywheel spins for that
