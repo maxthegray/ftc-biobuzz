@@ -810,9 +810,11 @@ object TurretConfig {
      * Turret degrees per 1.0 of servo position; negative if a higher position
      * turns the turret clockwise. goBILDA 5-turn servos at
      * [RobotConfig.Turret.SERVO_PWM]: 690 from 90° steps (Turret Servo Test log
-     * 185750); 180° steps land about 15° short under the turret's drag.
+     * 185750), but on the robot the turret settles short in proportion to its
+     * angle: the trim it learned across Dec 19–20 logs is 4.4% of the angle
+     * (−4° at −90°, +11° at +180°), so 661.
      */
-    @JvmField var degPerPosition = 690.0
+    @JvmField var degPerPosition = 661.0
 
     /** How fast the turret really turns, degrees/second, for [TurretSubsystem.angleDeg]'s model: 245–258 peak, 230 fits 10–180° steps (log 185750). */
     @JvmField var maxTurretDegPerS = 230.0
@@ -839,8 +841,8 @@ object TurretConfig {
     /** The lead's limit each way, degrees: 60° at 210 ms is a goal moving 286°/s, about the turret's top speed; it trails one that moves faster. */
     @JvmField var maxLeadDeg = 60.0
 
-    /** Aim error that counts as on target, degrees: shots 1.5-5° off still went in (2026-12-19). */
-    @JvmField var onTargetDeg = 5.0
+    /** Aim error that counts as on target, degrees: tight, so a burst waits for the turret on the CELL's centre (5° fed the first auto shot at its edge). */
+    @JvmField var onTargetDeg = 2.0
     @JvmField var onTargetMs = 100.0
 
     /** Turret speed at full operator stick, degrees/second. */

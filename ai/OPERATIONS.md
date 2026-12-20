@@ -213,8 +213,8 @@ their position), redo all of it:
    and `SERVO_POSITIONS` (narrow it for servos that break before their ends).
 2. **Mesh** at 0.5 facing front with Servo Zeroer: `forwardPosition` 0.5. Done
    2026-12-19.
-3. **`degPerPosition`:** 690 (log 185750, 90° steps; 180° steps land about
-   15° short from drag). **Turret Servo Test**, Cross (automatic, robot still, about
+3. **`degPerPosition`:** 661 (2026-12-20: the trim learned on the robot across
+   Dec 19–20 logs was 4.4% of the angle at 690; the bench's 90° steps gave 690). **Turret Servo Test**, Cross (automatic, robot still, about
    1.5 min): its `TURRET SCALE` event gives the value it should be.
 4. **Encoder direction:** turning left reads positive. Checked 2026-12-19.
 5. **Fighting:** the same run's `TURRET AMPS both / left / right` events, held
