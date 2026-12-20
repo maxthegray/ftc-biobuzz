@@ -141,7 +141,7 @@ class RedAutoNoFlower : OpModeBase() {
     private fun backOutPath(): Path = line(push, backOut).tangent()
 
     private fun shootPosePath(): Path =
-        curve(backOut, poses.of(33.93, 122.12, 0.0), shootPose).linear(backOut, shootPose)
+        curve(backOut, poses.of(18.63, 109.2, 0.0), shootPose).linear(backOut, shootPose)
 
     private fun parkPath(): Path =
         curve(shootPose, poses.of(28.7, 118.0, 0.0), park).linear(shootPose, park)
