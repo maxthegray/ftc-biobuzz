@@ -31,8 +31,9 @@ import org.firstinspires.ftc.teamcode.subsystems.DriveConfig;
  *       (FR/BR reversed, 2026-12-02). Re-check with AutoTune's Mecanum
  *       procedure on the competition chassis.</li>
  *   <li>Pinpoint offsets: competition-chassis CAD (2026-12-02). Encoder
- *       directions: confirmed on the sensorbot (commit 2f13376); re-check with
- *       PinpointTuner on the competition chassis. Pedro 2's forwardPodY/strafePodX map to
+ *       directions: the forward pod flipped to FORWARD on 2026-12-19, when every
+ *       teleop that day had odometry forward opposite the drive motors (strafe
+ *       still agreed) and was REVERSED before; re-check with PinpointTuner. Pedro 2's forwardPodY/strafePodX map to
  *       xPodOffset/yPodOffset: both versions pass them to
  *       {@code GoBildaPinpointDriver.setOffsets(x, y)} in that order. In-place
  *       spins in the April RobotCentricDrive logs hold position within 1 in with
@@ -76,7 +77,7 @@ public final class Constants {
         c.yPodOffset.set(0.0);
         c.offsetUnits.set(DistanceUnit.MM);
         c.globalDistanceUnit.set(DistanceUnit.INCH);
-        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);
+        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
         // No device command at construction. LocalizerSubsystem writes the start
