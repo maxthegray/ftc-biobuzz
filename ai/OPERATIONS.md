@@ -207,16 +207,16 @@ their position), redo all of it:
    and `SERVO_POSITIONS` (narrow it for servos that break before their ends).
 2. **Mesh** at 0.5 facing front with Servo Zeroer: `forwardPosition` 0.5. Done
    2026-12-19.
-3. **`degPerPosition`:** 708 (637 measured at the SDK's 600–2400 µs, scaled
-   to 500–2500; confirm). **Turret Servo Test**, Cross (automatic, robot still, about
+3. **`degPerPosition`:** 690 (log 185750, 90° steps; 180° steps land about
+   15° short from drag). **Turret Servo Test**, Cross (automatic, robot still, about
    1.5 min): its `TURRET SCALE` event gives the value it should be.
 4. **Encoder direction:** turning left reads positive. Checked 2026-12-19.
 5. **Fighting:** the same run's `TURRET AMPS both / left / right` events, held
    at the front: both ≈ left + right alone. Much more means re-mesh.
 6. **Speed and delay:** its `TURRET STEP` events (10, 30, 90, 180° each way:
    start delay, peak speed, time to 90 %); have the log read for
-   `maxTurretDegPerS` and `servoLagMs`: 230°/s and 130 ms (log 184810:
-   210–245°/s peak, starting about 95 ms late).
+   `maxTurretDegPerS` and `servoLagMs`: 230°/s and 150 ms (log 185750:
+   245–258°/s peak, starting 85–105 ms late).
 7. **Lead:** `leadMs` and `maxLeadDeg`, tracking a goal while the robot turns.
 8. **Stick and sweep:** `manualDegPerS` (230) and `scanDegPerS` (60) must not
    be faster than the turret really turns.

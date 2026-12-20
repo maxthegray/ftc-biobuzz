@@ -731,21 +731,21 @@ object TurretConfig {
 
     /**
      * Turret degrees per 1.0 of servo position; negative if a higher position
-     * turns the turret clockwise. goBILDA 5-turn servos (2026-12-19): 637
-     * measured at the SDK's 600–2400 µs (Turret Servo Test log 184810), so 708
-     * at [RobotConfig.Turret.SERVO_PWM]'s 500–2500; check 90° commanded is 90°.
+     * turns the turret clockwise. goBILDA 5-turn servos at
+     * [RobotConfig.Turret.SERVO_PWM]: 690 from 90° steps (Turret Servo Test log
+     * 185750); 180° steps land about 15° short under the turret's drag.
      */
-    @JvmField var degPerPosition = 708.0
+    @JvmField var degPerPosition = 690.0
 
-    /** How fast the turret really turns, degrees/second, for [TurretSubsystem.angleDeg]'s model: 210–245 peak (log 184810). */
+    /** How fast the turret really turns, degrees/second, for [TurretSubsystem.angleDeg]'s model: 245–258 peak, 230 fits 10–180° steps (log 185750). */
     @JvmField var maxTurretDegPerS = 230.0
 
     /**
      * How far the turret runs behind a new position, ms, for the same model: the
-     * servos start about 95 ms late and then speed up and slow down gradually.
+     * servos start about 85–105 ms late and then speed up and slow down gradually.
      * Too low and it overshoots and swings; too high and it's slow.
      */
-    @JvmField var servoLagMs = 130.0
+    @JvmField var servoLagMs = 150.0
 
     /** While the goal is still, camera errors smaller than this aren't corrected, degrees: stops jitter. */
     @JvmField var cameraDeadbandDeg = 1.0
