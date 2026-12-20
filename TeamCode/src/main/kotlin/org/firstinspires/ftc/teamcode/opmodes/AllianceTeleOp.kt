@@ -40,7 +40,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * field-centric toggle, but no precision mode; the turret tracks our
  * alliance's goal, and with nothing seen or remembered holds its direction.
  * Gamepad1:
- *  - **R1**: toggle the FLOWER mechanism up / down (collecting); it starts up.
+ *  - **R1**: toggle the FLOWER mechanism up / down (collecting); it starts up. Once the
+ *    intake has run forward with it down, it goes up [FLOWER_UP_DELAY_MS] after the intake stops.
  *  - **R2 / L2** (held): feeder and intake forward / backward at full power, blocker closed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
  *    `readyToFire` (at speed, on a centred goal) for [ShotTuningConfig.feedMs].
@@ -92,6 +93,8 @@ abstract class AllianceTeleOp : TeleOpBase() {
     private var mark: String? = null
     private var markedBurst = 0
     private var goalSeenNs = 0L
+    private var intakedSinceDown = false
+    private var intakeStoppedNs: Long? = null
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.standard + Preflight.mechanisms + Preflight.flower + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
@@ -111,7 +114,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         }, manual = ::operatorTurn, override = { abs(operatorTurn()) > TurretConfig.manualDeadband }, odometryGoal = ::odometryAim)
         intake.defaultCommand = intake.manual {
             direction(
-                driver.r2 > 0.5 || operator.held(Button.SQUARE),
+                intakeForward(),
                 driver.l2 > 0.5 || operator.held(Button.CIRCLE),
             )
         }
@@ -174,6 +177,25 @@ abstract class AllianceTeleOp : TeleOpBase() {
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
 
+    private fun intakeForward() = driver.r2 > 0.5 || operator.held(Button.SQUARE)
+
+    /** Raises the flower [FLOWER_UP_DELAY_MS] after the intake stops, once it has run forward with the flower down. */
+    private fun raiseFlowerAfterIntake() {
+        if (!flower.collecting) {
+            intakedSinceDown = false
+            intakeStoppedNs = null
+        } else if (intakeForward()) {
+            intakedSinceDown = true
+            intakeStoppedNs = null
+        } else if (intakedSinceDown) {
+            val stopped = intakeStoppedNs ?: robot.clock.nanos().also { intakeStoppedNs = it }
+            if (msSince(stopped) >= FLOWER_UP_DELAY_MS) {
+                intakedSinceDown = false
+                Scheduler.schedule(flower.up())
+            }
+        }
+    }
+
     private val cameraOff: Boolean get() = !limelight.connected
 
     /** A tag fix has placed the robot or auto handed its pose over, the Pinpoint hasn't faulted since, and the pose is on the field. */
@@ -230,6 +252,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         robot.logEveryLoop = bursting
         buzz(bursting)
         buzzOnGoal()
+        raiseFlowerAfterIntake()
 
         val distance = shotDistance()
         telemetryBag.section("Shot") {
@@ -292,6 +315,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         const val STILL_IN_PER_S = 2.0
         const val STILL_DEG_PER_S = 10.0
         const val ODOMETRY_DELAY_MS = 300.0
+        const val FLOWER_UP_DELAY_MS = 1000.0
     }
 }
 
