@@ -21,18 +21,15 @@ open class FarRed3TipAuto : ThreeTipAuto() {
 
     // Poses (x, y, heading°) in RED coordinates.
     override val start get() = poses.of(29.4, 132.5, 90.0)
-    protected val preloadShot get() = poses.of(46.8, 122.3, 90.0)
+    private val preloadShot get() = poses.of(46.8, 122.3, 90.0)
     private val intoFlower get() = poses.of(46.7, 130.7, 90.0)
     private val flowerShot get() = poses.of(47.1, 118.7, 90.0)
     override val park get() = poses.of(8.3, 118.4, 180.0)
 
     override fun parkPath(here: Pose): Path = line(here, park).tangent()
 
-    protected fun toPreloadShot(): Command =
-        drive(curve(start, poses.of(30.05, 107.0, 0.0), preloadShot).linear(start, preloadShot), "To preload shot")
-
     override fun steps(): List<Command> = listOf(
-        toPreloadShot(),
+        drive(curve(start, poses.of(30.05, 107.0, 0.0), preloadShot).linear(start, preloadShot), "To preload shot"),
         shootAt(preloadShot, "preload"),
         flower.collect(),
         collecting(line(preloadShot, intoFlower).linear(preloadShot, intoFlower).with(slow), "Into FLOWER"),
