@@ -369,6 +369,9 @@ class TurretSubsystem(
      * direction, unless [odometryGoal] (degrees CCW from the robot's front;
      * NaN for none) says where the goal is: then it points there. At the end
      * of its reach (with [leadDeg]) it swings 360° back and carries on.
+     * Given [preferredDeg] (an auto's next shot angle; NaN for none), of the
+     * angles that point the same way it takes the one nearest it, so the
+     * turret never winds a turn away from where it will shoot.
      *
      * [goal] gets the camera's yaw when the image was taken ([angleDeg]
      * + robot heading, degrees CCW), for `GoalLock`. [captureNanos] is when the camera took the current frame's image
@@ -391,10 +394,12 @@ class TurretSubsystem(
         manual: () -> Double = { 0.0 },
         override: () -> Boolean = { false },
         odometryGoal: () -> Double = { Double.NaN },
+        preferredDeg: () -> Double = { Double.NaN },
     ): Command = logged(
         "Turret track",
         infinite {
             val now = clock.nanos()
+            preferDeg = preferredDeg()
             val dt = lastLoopNs?.let { (now - it) / 1e9 } ?: 0.0
             if (lastLoopNs == null) modelDeg = targetDeg
             lastLoopNs = now
@@ -579,12 +584,23 @@ class TurretSubsystem(
         return true
     }
 
-    /** The whole turn that brings [deg] back inside the reach, or 0 if it is inside, can't be brought in, or the turret is jammed. */
+    /**
+     * The whole turn that brings [deg] back inside the reach (or, with
+     * [preferDeg], nearest it by over [PREFER_HYSTERESIS_DEG]), or 0 if none
+     * is needed, none is in reach, or the turret is jammed.
+     */
     private fun swingFor(deg: Double): Double {
         val reach = reachDeg()
+        if (preferDeg.isFinite() && !encoderFault && deg in reach) {
+            val best = listOf(-720.0, -360.0, 360.0, 720.0).filter { deg + it in reach }
+                .minByOrNull { abs(deg + it - preferDeg) } ?: return 0.0
+            return if (abs(deg - preferDeg) - abs(deg + best - preferDeg) > PREFER_HYSTERESIS_DEG) best else 0.0
+        }
         val turn = if (deg > reach.endInclusive) -360.0 else if (deg < reach.start) 360.0 else 0.0
         return if (turn != 0.0 && !encoderFault && deg + turn in reach) turn else 0.0
     }
+
+    private var preferDeg = Double.NaN
 
     private fun withinTravel(deg: Double): Double = deg.coerceIn(reachDeg())
 
@@ -673,6 +689,9 @@ class TurretSubsystem(
     }
 
     private companion object {
+        /** A turn toward the preferred angle must bring the aim this much nearer, so a goal near the halfway point doesn't flip it back and forth. */
+        const val PREFER_HYSTERESIS_DEG = 40.0
+
         /** Time constant smoothing [goalRateDegPerS]: frames are ~11 ms apart and the goal angle jitters ~0.2°. */
         const val RATE_SMOOTHING_S = 0.15
 

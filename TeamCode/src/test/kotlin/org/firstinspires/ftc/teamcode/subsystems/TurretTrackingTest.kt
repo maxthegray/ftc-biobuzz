@@ -204,6 +204,35 @@ class TurretTrackingTest {
     }
 
     @Test
+    fun aPreferredAngleKeepsTheTurretOnItsSideOfTheTurn() {
+        val wide = TurretSubsystem(clock, travel = { -300.0..300.0 }, servoPositions = 0.0..1.0)
+        val hardwareMap = FakeHardwareMap()
+        RobotConfig.Turret.SERVOS.forEachIndexed { i, name -> hardwareMap.put(name, ServoProbe().device) }
+        wide.init(hardwareMap)
+        var prefer = Double.NaN
+        Scheduler.schedule(
+            wide.track(
+                goal = { null },
+                captureNanos = { 0L },
+                robotHeading = { 0.0 },
+                robotVelocity = { Velocity.zero() },
+                odometryGoal = { 170.0 },
+                preferredDeg = { prefer },
+            ),
+        )
+        repeat(3) { clock.advanceMs(20.0); wide.periodic(); Scheduler.execute(); wide.writeHardware() }
+        assertEquals(170.0, wide.targetDeg, 1e-6)
+
+        prefer = -90.0
+        clock.advanceMs(20.0); wide.periodic(); Scheduler.execute(); wide.writeHardware()
+        assertEquals(-190.0, wide.targetDeg, 1e-6)
+
+        prefer = 0.0
+        clock.advanceMs(20.0); wide.periodic(); Scheduler.execute(); wide.writeHardware()
+        assertEquals(-190.0, wide.targetDeg, 1e-6)
+    }
+
+    @Test
     fun theOdometryAimTakesTheNearestTurn() {
         track()
         tick()

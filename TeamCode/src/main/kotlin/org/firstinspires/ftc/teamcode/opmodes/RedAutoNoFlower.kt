@@ -60,6 +60,7 @@ class RedAutoNoFlower : OpModeBase() {
     // Picked on dpad left/right during init.
     private var startDelaySec = 0
     private var hiveTipped = false
+    private var shotDone = false
     private lateinit var auto: AutoRoutine
     private lateinit var burst: Burst
 
@@ -106,6 +107,7 @@ class RedAutoNoFlower : OpModeBase() {
             robotHeading = { drive.pose.heading() },
             robotVelocity = { drive.liveVelocity },
             odometryGoal = { Math.toDegrees(GoalAim.odometryBearingRad(drive.pose, alliance)) },
+            preferredDeg = { Math.toDegrees(GoalAim.odometryBearingRad(if (shotDone) shootPose else start, alliance)) },
         )
         shooter.defaultCommand = shooter.forDistance(::goalDistance)
         burst = Burst(robot, shooter, transfer, intake, turret, ::goalDistance, { readyToFire(shooter, turret) })
@@ -191,6 +193,7 @@ class RedAutoNoFlower : OpModeBase() {
         "Red Auto No Flower routine",
         race(
             sequential(
+                instant { shotDone = false },
                 logged("Start delay", waitMs(startDelaySec * 1000.0)),
                 shootAt(
                     start,
@@ -212,6 +215,7 @@ class RedAutoNoFlower : OpModeBase() {
                 spun(drive.followCommand(toTipCheckPath(), name = "To tip check")),
                 spun(checkHiveTip(start)),
                 conditional({ !hiveTipped }, shootAt(start, "GARDEN"), instant {}),
+                instant { shotDone = true },
                 spun(drive.followCommand(crossToPushPath(), name = "Cross to push")),
                 spun(intoWall(pushPath(), "Push")),
                 spun(drive.followCommand(shootPosePath(), name = "To shoot pose")),
