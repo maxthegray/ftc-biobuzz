@@ -40,7 +40,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * field-centric toggle, but no precision mode; the turret tracks our
  * alliance's goal, and with nothing seen or remembered holds its direction.
  * Gamepad1:
- *  - **R1 / L1**: FLOWER mechanism up / down (collecting); it starts up.
+ *  - **R1**: toggle the FLOWER mechanism up / down (collecting); it starts up.
  *  - **R2 / L2** (held): feeder and intake forward / backward at full power, blocker closed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
  *    `readyToFire` (at speed, on a centred goal) for [ShotTuningConfig.feedMs].
@@ -54,7 +54,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * second or more without it.
  * Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, aimed or not, moving or not. Gamepad2 **Cross** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
- * Gamepad2 **Square** (held) runs the intake forward; **Circle** (held) runs the intake and feeder backward.
+ * Gamepad2 **Square** (held) runs the intake forward; **Circle** (held) runs the intake and feeder backward with the blocker open.
  * Gamepad2 **Dpad right / R1 / L1** mark the last burst made / too high / too low,
  * as gamepad1's dpad.
  *
@@ -115,7 +115,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
                 driver.l2 > 0.5 || operator.held(Button.CIRCLE),
             )
         }
-        transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5 || operator.held(Button.CIRCLE)) }, open = { false })
+        transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5 || operator.held(Button.CIRCLE)) }, open = { operator.held(Button.CIRCLE) })
 
         burst = Burst(robot, shooter, transfer, intake, turret, ::shotDistance, ::ready) { if (cameraOff) "odometry" else "camera" }
         burstCommand = burst.command(held = { driver.held(Button.CROSS) || operator.held(Button.TRIANGLE) || operator.l2 > 0.5 })
@@ -135,8 +135,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         val idle = shooter.defaultCommand
         val spin = shooter.forDistance(::shotDistance)
         shooter.defaultCommand = spin
-        driver.button(Button.R1).onTrue(flower.up())
-        driver.button(Button.L1).onTrue(flower.collect())
+        driver.button(Button.R1).onTrue(flower.toggle())
         operator.button(Button.CROSS).onTrue(
             logged(
                 "Flywheel spin toggle",
@@ -245,7 +244,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
             put("ready to fire", ready())
             put("moving (won't feed)", moving())
             put("turret", turret.aimMode.name)
-            put("flower (gamepad1 R1 / L1)", if (flower.collecting) "down" else "up")
+            put("flower (gamepad1 R1)", if (flower.collecting) "down" else "up")
         }
         telemetryBag.section("Pose") {
             val pose = drive.pose

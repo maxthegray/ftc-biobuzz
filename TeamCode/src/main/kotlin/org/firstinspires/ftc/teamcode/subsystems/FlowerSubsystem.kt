@@ -35,6 +35,8 @@ class FlowerSubsystem : SubsystemBase("Flower") {
     fun collect(): Command = logged("Flower collect", instant { collecting = true }.requiring(this))
 
     fun up(): Command = logged("Flower up", instant { collecting = false }.requiring(this))
+
+    fun toggle(): Command = logged("Flower toggle", instant { collecting = !collecting }.requiring(this))
 }
 
 /** FLOWER servo positions, live-editable in Panels, measured in Flower Test. The servos face opposite ways. */
