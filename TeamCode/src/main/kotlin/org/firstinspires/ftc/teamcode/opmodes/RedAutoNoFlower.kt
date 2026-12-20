@@ -37,7 +37,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
  * RED auto without the FLOWER pickup (noflowerpushpathnamed.pp): shoot the
- * preload, sweep the GARDEN (ending with a [slowPush] into the wall) and check whether the HIVE tipped (logged only),
+ * preload, sweep the GARDEN, swing out and back in facing the wall (Path 2,
+ * Path 3; ending with a [slowPush] into the wall) and check whether the HIVE tipped (logged only),
  * drive out, cross and push along the RED wall, shoot from the far side, park.
  * Shots and the turret work as in [RedAuto].
  */
@@ -66,6 +67,8 @@ class RedAutoNoFlower : OpModeBase() {
     private val poses get() = alliance.poses()
     private val start get() = poses.of(48.0, 9.0, 180.0)
     private val gardenSweep get() = poses.of(11.5, 9.1, 180.0)
+    private val gardenTurn get() = poses.of(9.34, 11.3, 270.0)
+    private val gardenWall get() = poses.of(9.59, 8.4, 270.0)
     private val shootPlace get() = poses.of(46.9, 18.8, 0.0)
     private val crossToPush get() = poses.of(13.3, 67.0, 0.0)
     private val push get() = poses.of(19.3, 84.9, 0.0)
@@ -113,8 +116,15 @@ class RedAutoNoFlower : OpModeBase() {
     private fun gardenSweepPath(): Path = line(start, gardenSweep).linear(start, gardenSweep)
         .with(Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed))
 
+    /** Swings back out and turns to face the wall (Path 2). */
+    private fun gardenTurnPath(): Path =
+        curve(gardenSweep, poses.of(32.59, 42.2, 0.0), gardenTurn).linear(gardenSweep, gardenTurn)
+
+    /** Into the wall facing it (Path 3). */
+    private fun gardenWallPath(): Path = line(gardenTurn, gardenWall).linear(gardenTurn, gardenWall)
+
     private fun shootPlacePath(): Path =
-        curve(gardenSweep, poses.of(26.0, 21.5, 0.0), shootPlace).linear(gardenSweep, shootPlace)
+        curve(gardenWall, poses.of(26.0, 21.5, 0.0), shootPlace).linear(gardenWall, shootPlace)
 
     private fun crossToPushPath(): Path =
         curve(shootPlace, poses.of(30.9, 34.5, 0.0), crossToPush).linear(shootPlace, crossToPush)
@@ -134,9 +144,9 @@ class RedAutoNoFlower : OpModeBase() {
      */
     private fun spun(command: Command): Command = deadline(command, shooter.forDistance(::goalDistance))
 
-    /** Follows [path], then [slowPush]es, with the intake collecting and the transfer staging throughout. */
-    private fun collecting(path: Path, name: String): Command = deadline(
-        sequential(drive.followCommand(path, name = name), slowPush(drive, name)),
+    /** Follows [paths] in turn, then [slowPush]es, with the intake collecting and the transfer staging throughout. */
+    private fun collecting(name: String, vararg paths: Pair<Path, String>): Command = deadline(
+        sequential(*paths.map { (path, step) -> drive.followCommand(path, name = step) }.toTypedArray(), slowPush(drive, name)),
         parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)),
     )
 
@@ -169,8 +179,13 @@ class RedAutoNoFlower : OpModeBase() {
             sequential(
                 logged("Start delay", waitMs(startDelaySec * 1000.0)),
                 shootAt(start, "preload"),
-                collecting(gardenSweepPath(), "Sweep GARDEN"),
-                spun(checkHiveTip(gardenSweep)),
+                collecting(
+                    "Sweep GARDEN",
+                    gardenSweepPath() to "Sweep GARDEN",
+                    gardenTurnPath() to "GARDEN turn",
+                    gardenWallPath() to "GARDEN wall",
+                ),
+                spun(checkHiveTip(gardenWall)),
                 spun(drive.followCommand(shootPlacePath(), name = "To shoot place")),
                 spun(drive.followCommand(crossToPushPath(), name = "Cross to push")),
                 spun(drive.followCommand(pushPath(), name = "Push")),
