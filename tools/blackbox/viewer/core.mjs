@@ -93,11 +93,14 @@ export function servoTurretAngles(playback) {
 }
 
 // The turret angle to draw: modelled from the servo commands where the log has them.
-const turretAngles = playback => playback['Turret/servoAngleDeg']?.length ? playback['Turret/servoAngleDeg'] : playback['Turret/angleDeg'];
+// With the turret encoder (Turret/measuredDeg logged), the robot's own Turret/angleDeg is the measured angle:
+// the servo model is several degrees off under load, which put the tags and the goal line in different frames.
+const encoderLogged = playback => (playback['Turret/measuredDeg'] || []).some(([, value]) => finite(value));
+const turretAngles = playback => !encoderLogged(playback) && playback['Turret/servoAngleDeg']?.length ? playback['Turret/servoAngleDeg'] : playback['Turret/angleDeg'];
 
 // The turret at [time] on the field: the logged angles are degrees CCW from the robot's front, so
 // each becomes a field bearing by adding the pose heading. angleDeg is where the camera points, by
-// servoTurretAngles (or the robot's own Turret/angleDeg in logs without servo positions); goalAngleDeg is where the goal is (NaN with no goal in view), and
+// the encoder, else servoTurretAngles (or the robot's own Turret/angleDeg in logs without servo positions); goalAngleDeg is where the goal is (NaN with no goal in view), and
 // goalDistanceIn places it while the camera sees the CELL opening's centre.
 export function turretAim(pose, playback, time) {
   const angleDeg = sampleAt(turretAngles(playback), time);

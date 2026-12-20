@@ -233,6 +233,12 @@ test('turret aim turns the logged robot-relative angles into field bearings from
   assert.equal(turretAim([0, NaN, 0], playback, 1), null);
 });
 
+test('with the encoder logged, the turret is drawn at its measured angle, not the servo model', () => {
+  const playback = {'Turret/servoAngleDeg': [[1, -93]], 'Turret/angleDeg': [[1, -87.5]], 'Turret/measuredDeg': [[0, NaN], [1, -87.5]]};
+  assert.equal(turretAim([0, 0, 0], playback, 1).angleDeg, -87.5);
+  assert.equal(turretAim([0, 0, 0], {...playback, 'Turret/measuredDeg': [[1, NaN]]}, 1).angleDeg, -93);
+});
+
 test('tags are placed from where the robot and turret were when the image was taken', () => {
   const close = (a, b) => Math.abs(a - b) < 1e-9;
   const pitch = LIMELIGHT_PITCH_UP_DEG * Math.PI / 180;
