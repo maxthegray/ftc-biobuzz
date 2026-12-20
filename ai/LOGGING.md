@@ -76,6 +76,8 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `Turret/targetDeg`, `Turret/angleDeg`, `Turret/servoPosition` | double | commanded angle (CCW from the robot's front, includes `leadDeg`), the real angle the aim uses (`measuredDeg`, or the servo model without a working encoder), and the first servo's commanded position |
 | `Turret/encoderVolts`, `Turret/encoderRawDeg`, `Turret/measuredDeg` | double | the ELC encoder's analog voltage, that voltage as the encoder's own 0–360° (over `encoderFullScaleVolts`), and the turret angle: `targetDeg` at the last stop plus the encoder's turn since; NaN without an encoder and until the first stop (it keeps going through an `encoderFault`). A sweep's `encoderVolts` peak just before the wrap is the real full-scale voltage |
 | `Turret/stopErrorDeg` | double | at the turret's last stop, `measuredDeg` minus `targetDeg` before the measured angle took the target; over 3° the servos didn't land where told or the encoder slipped. NaN before the second stop |
+| `Turret/trimDeg` | double | added to `targetDeg` in the servo command so the encoder reaches the target (drag and backlash); 0 when `trimEnabled` is off |
+| `Shooter/smoothedRpm` | double | `rpm` smoothed over `rpmSmoothingMs`; `atSpeed` compares it to the target |
 | `Turret/encoderFault` | boolean | whether the turret isn't following (possible jam; clears when the encoder moves) |
 | `Turret/goalTxDeg`, `Turret/goalAngleDeg`, `Turret/aimErrorDeg` | double | the camera's tx, the goal's angle after the image-delay correction, and goal minus `angleDeg`; NaN without a goal |
 | `Turret/goalRateDegPerS` | double | how fast the goal's field direction moves as the camera sees it (robot heading taken out), smoothed |

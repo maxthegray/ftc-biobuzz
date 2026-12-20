@@ -177,6 +177,16 @@ class ShooterSubsystemTest {
     }
 
     @Test
+    fun atSpeedHoldsThroughTheRpmReadingsSteps() {
+        spin { Shot(2061.0, 0.2) }
+        repeat(30) { i ->
+            setRpm(if (i % 3 == 2) 2142.86 else 2100.0)
+            tick()
+        }
+        assertTrue(shooter.atSpeed)
+    }
+
+    @Test
     fun atSpeedDropsInTheTickTheTargetJumps() {
         var shot = Shot(3000.0, 0.2)
         setRpm(3000.0)

@@ -161,6 +161,34 @@ class TurretEncoderTest {
     }
 
     @Test
+    fun aTurretThatLandsShortIsTrimmedOntoItsTarget() {
+        follow = true
+        startAt(0.0)
+        servoErrorDeg = -3.0
+        Scheduler.schedule(turret.aim { 40.0 })
+        repeat(150) { tick() }
+        assertEquals(40.0, turret.measuredDeg, 0.6)
+        assertEquals(3.0, turret.trimDeg, 0.6)
+        assertFalse(turret.encoderFault)
+
+        Scheduler.schedule(turret.aim { 100.0 })
+        tick()
+        assertEquals("a target far from where it was learned starts it over", 0.0, turret.trimDeg, 0.0)
+    }
+
+    @Test
+    fun theTrimIsOffWhenDisabled() {
+        TurretConfig.trimEnabled = false
+        follow = true
+        startAt(0.0)
+        servoErrorDeg = -3.0
+        Scheduler.schedule(turret.aim { 40.0 })
+        repeat(150) { tick() }
+        assertEquals(37.0, turret.measuredDeg, 1e-6)
+        assertEquals(0.0, turret.trimDeg, 0.0)
+    }
+
+    @Test
     fun smallCommandStepsOnAStuckTurretDoNotMoveTheMeasuredAngle() {
         startAt(0.0)
         for (step in 1..6) {

@@ -54,9 +54,15 @@ class ShooterSubsystem(
     var hood: Double = Double.NaN
         private set
 
-    /** Measured RPM has stayed within [ShooterConfig.atSpeedRpm] of the target for [ShooterConfig.atSpeedMs]. */
+    /** [rpm] smoothed over [ShooterConfig.rpmSmoothingMs]: it reads in about 43 rpm steps. */
+    var smoothedRpm: Double = 0.0
+        private set
+
+    /** [smoothedRpm] has stayed within [ShooterConfig.atSpeedRpm] of the target for [ShooterConfig.atSpeedMs]. */
     var atSpeed: Boolean = false
         private set
+
+    private var lastReadNs: Long? = null
 
     init {
         defaultCommand = idle()
@@ -75,7 +81,11 @@ class ShooterSubsystem(
         val ticksPerSecond = (motor?.velocity ?: 0.0) * if (RobotConfig.Shooter.ENCODER_REVERSED) -1.0 else 1.0
         rpm = ticksPerSecond / RobotConfig.Shooter.TICKS_PER_MOTOR_REV * 60.0 * RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
 
-        val inBand = targetRpm > 0.0 && abs(targetRpm - rpm) <= ShooterConfig.atSpeedRpm
+        val now = clock.nanos()
+        val dtMs = lastReadNs?.let { (now - it) / 1e6 } ?: Double.POSITIVE_INFINITY
+        lastReadNs = now
+        smoothedRpm += (rpm - smoothedRpm) * (dtMs / ShooterConfig.rpmSmoothingMs).coerceIn(0.0, 1.0)
+        val inBand = targetRpm > 0.0 && abs(targetRpm - smoothedRpm) <= ShooterConfig.atSpeedRpm
         if (inBand) {
             val since = inBandSinceNs ?: clock.nanos().also { inBandSinceNs = it }
             atSpeed = (clock.nanos() - since) / 1e6 >= ShooterConfig.atSpeedMs
@@ -179,10 +189,14 @@ object ShooterConfig {
     @JvmField var kP = 1.0
 
     /**
-     * Half-width of the band around the target that counts as up to speed. The
-     * RPM reads in ~43 rpm steps, so below ~22 some targets can never be in it.
+     * Half-width of the band around the target that counts as up to speed,
+     * against [ShooterSubsystem.smoothedRpm]. 75: the flywheel runs about 35
+     * above its target (2026-12-19 teleops), and smoothed it stays within 75.
      */
-    @JvmField var atSpeedRpm = 50.0
+    @JvmField var atSpeedRpm = 75.0
+
+    /** Time constant smoothing the RPM for [ShooterSubsystem.atSpeed], ms. */
+    @JvmField var rpmSmoothingMs = 100.0
 
     /** How long the RPM must stay inside the band before [ShooterSubsystem.atSpeed]. */
     @JvmField var atSpeedMs = 100.0

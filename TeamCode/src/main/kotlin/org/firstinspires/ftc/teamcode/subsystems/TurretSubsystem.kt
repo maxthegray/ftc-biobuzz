@@ -83,6 +83,10 @@ class TurretSubsystem(
     private var zeroed = false
     private var lastReadNs = 0L
     private var skippedReads = 0
+    private var lastTrimNs: Long? = null
+    private var trimAtDeg = 0.0
+    private var trimSteadyDeg = Double.NaN
+    private var trimSteadySinceNs = 0L
 
     /** Where the aim is, without the lead: the camera and the robot's turn move this, never [targetDeg]. */
     private var aimDeg = 0.0
@@ -150,6 +154,14 @@ class TurretSubsystem(
     var servoPower: String = "both"
 
     private var appliedServoPower = "both"
+
+    /**
+     * Added to [targetDeg] in the servo command, degrees, so the turret lands
+     * on the target despite drag and backlash: grows from the encoder's
+     * shortfall while the turret sits still off a steady target ([updateTrim]).
+     */
+    var trimDeg: Double = 0.0
+        private set
 
     /** The servos' commanded position (0..1), for calibration. */
     var servoPosition: Double = Double.NaN
@@ -287,6 +299,33 @@ class TurretSubsystem(
             measuredDeg = (bandLowDeg + bandHighDeg) / 2
         }
         if (measuredDeg.isFinite()) zeroed = true
+        updateTrim(now, stillNs)
+    }
+
+    /**
+     * Closes the loop on the encoder: with the turret still for [STILL_NS] and
+     * the target within [TRIM_STEADY_DEG] for [COMMAND_HOLD_NS], a shortfall
+     * over [TRIM_DEADBAND_DEG] and under [TRIM_WINDOW_DEG] moves [trimDeg] at
+     * [TurretConfig.trimPerS] of it a second, up to [TurretConfig.maxTrimDeg].
+     * Drag differs along the travel, so a target [TRIM_RESET_DEG] from where
+     * the trim was learned starts it over. Frozen through an encoder fault or
+     * without a measured angle; 0 with [TurretConfig.trimEnabled] off.
+     */
+    private fun updateTrim(now: Long, stillNs: Long) {
+        val dt = lastTrimNs?.let { (now - it) / 1e9 } ?: 0.0
+        lastTrimNs = now
+        if (!TurretConfig.trimEnabled) {
+            trimDeg = 0.0
+            return
+        }
+        if (trimSteadyDeg.isNaN() || abs(targetDeg - trimSteadyDeg) > TRIM_STEADY_DEG) {
+            trimSteadyDeg = targetDeg
+            trimSteadySinceNs = now
+        }
+        if (encoderFault || measuredDeg.isNaN() || stillNs < STILL_NS || now - trimSteadySinceNs < COMMAND_HOLD_NS) return
+        val errorDeg = targetDeg - measuredDeg
+        if (abs(errorDeg) <= TRIM_DEADBAND_DEG || abs(errorDeg) >= TRIM_WINDOW_DEG) return
+        trimDeg = (trimDeg + errorDeg * TurretConfig.trimPerS * dt).coerceIn(-TurretConfig.maxTrimDeg, TurretConfig.maxTrimDeg)
     }
 
     /** [AimMode.ZEROING]: an encoder that hasn't had its first stop yet, for at most [ZERO_TIMEOUT_NS] after Start. */
@@ -300,7 +339,11 @@ class TurretSubsystem(
             servos.forEach { (it as? PwmControl)?.pwmRange = RobotConfig.Turret.SERVO_PWM }
         }
         started = true
-        servoPosition = (TurretConfig.forwardPosition + targetDeg / TurretConfig.degPerPosition).coerceIn(servoPositions)
+        if (abs(targetDeg - trimAtDeg) > TRIM_RESET_DEG) {
+            trimDeg = 0.0
+            trimAtDeg = targetDeg
+        }
+        servoPosition = (TurretConfig.forwardPosition + (targetDeg + trimDeg) / TurretConfig.degPerPosition).coerceIn(servoPositions)
         if (servoPower != appliedServoPower) {
             servos.forEachIndexed { i, servo ->
                 val pwm = servo as? PwmControl
@@ -615,6 +658,9 @@ class TurretSubsystem(
         log.put("config/leadMs", TurretConfig.leadMs)
         log.put("config/maxLeadDeg", TurretConfig.maxLeadDeg)
         log.put("config/encoderReversed", TurretConfig.encoderReversed)
+        log.put("config/trimEnabled", TurretConfig.trimEnabled)
+        log.put("config/trimPerS", TurretConfig.trimPerS)
+        log.put("config/maxTrimDeg", TurretConfig.maxTrimDeg)
         log.put("config/encoderFullScaleVolts", RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS)
     }
 
@@ -657,6 +703,18 @@ class TurretSubsystem(
 
         /** Further than this from the target, degrees, for [FAULT_NS] with the encoder still: [encoderFault], until the encoder moves [FAULT_CLEAR_DEG] of turret. */
         const val FAULT_DEG = 30.0
+
+        /** [updateTrim]: errors this small are left alone (the encoder reads to about 0.1°, the servos land within about 0.5°). */
+        const val TRIM_DEADBAND_DEG = 0.5
+
+        /** [updateTrim]: errors this big are a move still to come or a jam, not a shortfall. */
+        const val TRIM_WINDOW_DEG = 20.0
+
+        /** [updateTrim]: the target counts as steady within this, wider than camera jitter (about ±0.3°). */
+        const val TRIM_STEADY_DEG = 2.0
+
+        /** [updateTrim]: a target this far from where the trim was learned starts it over. */
+        const val TRIM_RESET_DEG = 20.0
         const val FAULT_NS = 500_000_000L
         const val FAULT_CLEAR_DEG = 5.0
 
@@ -779,5 +837,14 @@ object TurretConfig {
 
     /** Set if turning the turret CCW (dpad down, 90° left) makes the measured angle go negative. */
     @JvmField var encoderReversed = false
+
+    /** Correct the servo command until the encoder reads the target ([TurretSubsystem.trimDeg]); off, the servos are trusted to land. */
+    @JvmField var trimEnabled = true
+
+    /** How fast the trim closes the shortfall: this fraction of it a second. */
+    @JvmField var trimPerS = 2.0
+
+    /** The trim's limit each way, degrees: the 2026-12-19 drag left it up to 11° short. */
+    @JvmField var maxTrimDeg = 15.0
 
 }

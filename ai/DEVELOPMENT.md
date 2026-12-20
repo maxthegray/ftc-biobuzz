@@ -301,8 +301,14 @@ any match op-mode yet.
   `targetDeg` (the aim plus the lead, below), degrees CCW from the robot's front, clamped to
   `TurretConfig.minDeg`..`maxDeg` (Panels), and to servo positions
   `RobotConfig.Turret.SERVO_POSITIONS`, at pulse range `RobotConfig.Turret.SERVO_PWM` (500–2500 µs, set at Start). The servos hold it themselves. Servo
-  position = `forwardPosition` + `targetDeg` / `degPerPosition`
-  (calibrate both in Turret Test).
+  position = `forwardPosition` + (`targetDeg` + `trimDeg`) / `degPerPosition`.
+  `trimDeg` closes the loop on the encoder: with the turret still off a steady
+  target by 0.5–20°, it grows at `trimPerS` of the shortfall a second (up to
+  `maxTrimDeg`) until the encoder reads the target; drag and backlash otherwise
+  left it up to 11° short and never on target. A target 20° from where it was
+  learned resets it; it freezes through an encoder fault. `trimEnabled` off in
+  Panels trusts the servos. Calibrate `forwardPosition` and `degPerPosition`
+  in Turret Servo Test.
 - **Encoder** (`RobotConfig.Turret.ENCODER`, an ELC Encoder V2 on an analog
   port, its 60-tooth gear on the turret's 176-tooth gear). The servo command
   is `targetDeg` alone. The encoder is zeroed by the first stop (below) and
@@ -387,8 +393,9 @@ any match op-mode yet.
   and stays where it was when `spin` ends. The default command is idle (power 0).
 - The flywheel is open-loop plus P: `(kV * rpm + kS) * nominalVolts / battery
   + kP * error`, forward power only (it coasts down). A NaN battery reading
-  falls back to uncompensated. `atSpeed` is true once the measured RPM has
-  stayed within `atSpeedRpm` of the target for `atSpeedMs`: wait for it before
+  falls back to uncompensated. `atSpeed` is true once the RPM, smoothed over
+  `rpmSmoothingMs` (it reads in 43 rpm steps), has stayed within `atSpeedRpm`
+  (75) of the target for `atSpeedMs`: wait for it before
   feeding. `kV`, `kS`, `kP` are not tuned yet (use Panels).
 - `shotRpm(distanceIn)` and `shotHood(distanceIn)` are plain functions fitted
   to measured shots (Shot Tuning, `MADE` bursts only). The input is
