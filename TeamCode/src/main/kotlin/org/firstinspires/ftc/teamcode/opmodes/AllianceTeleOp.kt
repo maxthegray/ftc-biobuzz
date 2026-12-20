@@ -54,7 +54,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Gamepad2 **right stick X** turns the turret, overriding the camera and the
  * sweep while held; gamepad2 buzzes when the camera picks up our goal after a
  * second or more without it. Gamepad2 **Dpad up / down** puts the FLOWER mechanism up / down
- * (collecting); it starts up. Gamepad2 **Triangle** toggles keeping the flywheel spinning for the shot
+ * (collecting); it starts up. Gamepad2 **Triangle** bursts, as gamepad1's Cross. Gamepad2 **Square** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
  *
  * Each fed burst logs `BURST <n> distance rpm target hood aimError` at feed
@@ -121,12 +121,15 @@ abstract class AllianceTeleOp : TeleOpBase() {
         driver.button(Button.CROSS).onTrue(
             instant { Scheduler.schedule(burstCommand) },
         )
+        operator.button(Button.TRIANGLE).onTrue(
+            instant { Scheduler.schedule(burstCommand) },
+        )
         val idle = shooter.defaultCommand
         val spin = shooter.forDistance(::shotDistance)
         shooter.defaultCommand = spin
         operator.button(Button.DPAD_UP).onTrue(flower.up())
         operator.button(Button.DPAD_DOWN).onTrue(flower.collect())
-        operator.button(Button.TRIANGLE).onTrue(
+        operator.button(Button.SQUARE).onTrue(
             logged(
                 "Flywheel spin toggle",
                 instant {
@@ -240,7 +243,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
             put("fitted rpm", if (distance.isFinite()) shotRpm(distance) else Double.NaN, decimals = 0)
             put("fitted hood", if (distance.isFinite()) shotHood(distance) else Double.NaN, decimals = 3)
             put("actual rpm", shooter.rpm, decimals = 0)
-            put("flywheel kept spinning (gamepad2 Triangle)", shooter.targetRpm > 0.0)
+            put("flywheel kept spinning (gamepad2 Square)", shooter.targetRpm > 0.0)
             put("ready to fire", ready())
             put("moving (won't feed)", moving())
             put("turret", turret.aimMode.name)
