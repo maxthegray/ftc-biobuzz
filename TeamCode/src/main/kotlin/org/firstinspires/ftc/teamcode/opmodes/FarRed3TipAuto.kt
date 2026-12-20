@@ -39,8 +39,9 @@ open class FarRed3TipAuto : ThreeTipAuto() {
     )
 }
 
-@Autonomous(name = "Far Blue 3Tip Assumption", group = "Match")
+/** Far Red 3Tip turned onto BLUE, so it starts at the audience wall: named for where it starts. */
+@Autonomous(name = "Audience Blue 3Tip Assumption", group = "Match")
 class FarBlue3TipAuto : FarRed3TipAuto() {
     override val initialAlliance: Alliance get() = Alliance.BLUE
-    override val routineName get() = "Far Blue 3Tip"
+    override val routineName get() = "Audience Blue 3Tip"
 }

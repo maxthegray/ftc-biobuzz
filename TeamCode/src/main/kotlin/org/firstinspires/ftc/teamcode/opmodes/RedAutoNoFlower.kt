@@ -130,7 +130,8 @@ open class RedAutoNoFlower : OpModeBase() {
         .with(Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed))
 
     /** Back to where the preload was shot, the spot that sees our CELL raised at setup, to check the tip. */
-    private fun toTipCheckPath(): Path = line(gardenWall, start).linear(gardenWall, start)
+    private fun toTipCheckPath(): Path =
+        curve(gardenWall, poses.of(27.0, 26.0, 0.0), start).linear(gardenWall, start)
 
     private fun crossToPushPath(): Path =
         curve(start, poses.of(30.9, 34.5, 0.0), crossToPush).linear(start, crossToPush)

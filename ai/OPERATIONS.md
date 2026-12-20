@@ -94,8 +94,9 @@ error is following or battery.
 
 **Blue Auto** is the same routine turned 180° about the field centre: start
 at (93.5, 132.5, 0°). Every Blue auto starts at its Red start turned the same
-way, so Audience Blue 3Tip starts at the far wall and Far Blue 3Tip at the
-audience wall.
+way. The Blue 3Tips are named for where they start: Far Blue 3Tip is
+Audience Red 3Tip turned onto the far wall, Audience Blue 3Tip is Far Red 3Tip
+turned onto the audience wall.
 
 ## 7. Fault drills (on blocks)
 
