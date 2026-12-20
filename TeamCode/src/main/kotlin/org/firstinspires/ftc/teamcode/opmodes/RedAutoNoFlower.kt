@@ -38,11 +38,11 @@ import org.firstinspires.ftc.teamcode.vision.GoalAim
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
- * RED auto without the FLOWER pickup (noflowerpushpathnamed.pp): shoot the
+ * RED auto without the FLOWER pickup (finalnoflowerpushpathnamed.pp): shoot the
  * preload, sweep the GARDEN, swing out and back in facing the wall (Path 2,
  * Path 3; ending with a [slowPush] into the wall), drive back to the preload
  * spot and check whether the HIVE tipped. Not tipped: shoot the GARDEN balls
- * there to tip it. Then cross and push along the RED wall; tipped, shoot them
+ * there to tip it. Then cross, push up the RED wall and back out; tipped, shoot them
  * from the far side. Park.
  * Shots and the turret work as in [RedAuto].
  */
@@ -76,7 +76,8 @@ class RedAutoNoFlower : OpModeBase() {
     private val gardenTurn get() = poses.of(6.7, 18.2, 270.0)
     private val gardenWall get() = poses.of(6.74, 11.3, 270.0)
     private val crossToPush get() = poses.of(13.3, 67.0, 0.0)
-    private val push get() = poses.of(19.3, 84.9, 0.0)
+    private val push get() = poses.of(12.62, 75.6, 0.0)
+    private val backOut get() = poses.of(33.67, 75.88, 0.0)
     private val shootPose get() = poses.of(46.8, 119.2, 270.0)
     private val park get() = poses.of(11.1, 121.6, 0.0)
 
@@ -135,11 +136,12 @@ class RedAutoNoFlower : OpModeBase() {
     private fun crossToPushPath(): Path =
         curve(start, poses.of(30.9, 34.5, 0.0), crossToPush).linear(start, crossToPush)
 
-    private fun pushPath(): Path =
-        curve(crossToPush, poses.of(2.8, 87.6, 0.0), push).linear(crossToPush, push)
+    private fun pushPath(): Path = line(crossToPush, push).linear(crossToPush, push)
+
+    private fun backOutPath(): Path = line(push, backOut).tangent()
 
     private fun shootPosePath(): Path =
-        curve(push, poses.of(24.6, 102.1, 0.0), shootPose).linear(push, shootPose)
+        curve(backOut, poses.of(33.93, 122.12, 0.0), shootPose).linear(backOut, shootPose)
 
     private fun parkPath(): Path =
         curve(shootPose, poses.of(28.7, 118.0, 0.0), park).linear(shootPose, park)
@@ -217,6 +219,7 @@ class RedAutoNoFlower : OpModeBase() {
                 instant { shotDone = true },
                 spun(drive.followCommand(crossToPushPath(), name = "Cross to push")),
                 spun(intoWall(pushPath(), "Push")),
+                spun(drive.followCommand(backOutPath(), name = "Back out")),
                 spun(drive.followCommand(shootPosePath(), name = "To shoot pose")),
                 conditional({ hiveTipped }, shootAt(shootPose, "GARDEN on far side"), instant {}),
                 drive.followCommand(parkPath(), name = "Park"),
