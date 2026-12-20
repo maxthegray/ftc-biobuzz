@@ -52,8 +52,9 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *
  * Gamepad2 **right stick X** turns the turret, overriding the camera while held; gamepad2 buzzes when the camera picks up our goal after a
  * second or more without it. Gamepad2 **Dpad up / down** puts the FLOWER mechanism up / down
- * (collecting); it starts up. Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, aimed or not, moving or not. Gamepad2 **Square** toggles keeping the flywheel spinning for the shot
+ * (collecting); it starts up. Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, aimed or not, moving or not. Gamepad2 **Cross** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
+ * Gamepad2 **Square / Circle** (held) run the intake forward / backward.
  * Gamepad2 **Dpad right / R1 / L1** mark the last burst made / too high / too low,
  * as gamepad1's dpad.
  *
@@ -109,7 +110,10 @@ abstract class AllianceTeleOp : TeleOpBase() {
             goalLock.goal(tags, yaw)
         }, manual = ::operatorTurn, override = { abs(operatorTurn()) > TurretConfig.manualDeadband }, odometryGoal = ::odometryAim)
         intake.defaultCommand = intake.manual {
-            direction(driver.held(Button.R1) || driver.r2 > 0.5, driver.held(Button.L1) || driver.l2 > 0.5)
+            direction(
+                driver.held(Button.R1) || driver.r2 > 0.5 || operator.held(Button.SQUARE),
+                driver.held(Button.L1) || driver.l2 > 0.5 || operator.held(Button.CIRCLE),
+            )
         }
         transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
 
@@ -133,7 +137,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         shooter.defaultCommand = spin
         operator.button(Button.DPAD_UP).onTrue(flower.up())
         operator.button(Button.DPAD_DOWN).onTrue(flower.collect())
-        operator.button(Button.SQUARE).onTrue(
+        operator.button(Button.CROSS).onTrue(
             logged(
                 "Flywheel spin toggle",
                 instant {
@@ -237,7 +241,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
             put("fitted rpm", if (distance.isFinite()) shotRpm(distance) else Double.NaN, decimals = 0)
             put("fitted hood", if (distance.isFinite()) shotHood(distance) else Double.NaN, decimals = 3)
             put("actual rpm", shooter.rpm, decimals = 0)
-            put("flywheel kept spinning (gamepad2 Square)", shooter.targetRpm > 0.0)
+            put("flywheel kept spinning (gamepad2 Cross)", shooter.targetRpm > 0.0)
             put("ready to fire", ready())
             put("moving (won't feed)", moving())
             put("turret", turret.aimMode.name)
