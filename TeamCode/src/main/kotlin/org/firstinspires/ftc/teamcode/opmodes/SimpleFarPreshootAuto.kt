@@ -6,8 +6,8 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous
 /**
  * RED from the far side, preload only: Far Red 3Tip's drive to the preload
  * shot, the turret watching our CELL (camera, or odometry until it shows),
- * wait there until our partner tips the HIVE our way, shoot, park. Never
- * tipped and it parks at [ThreeTipConfig.parkAtMs] without shooting.
+ * wait there until our partner tips the HIVE our way, shoot, park. Not
+ * tipped by [ThreeTipConfig.blindShotAtMs] and it shoots from odometry.
  */
 @Autonomous(name = "Simple Far Preshoot", group = "Match")
 class SimpleFarPreshootAuto : FarRed3TipAuto() {

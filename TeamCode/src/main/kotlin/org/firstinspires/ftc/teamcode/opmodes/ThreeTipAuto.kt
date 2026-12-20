@@ -21,6 +21,7 @@ import org.firstinspires.ftc.teamcode.core.OpModeBase
 import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.pedro.Constants
+import org.firstinspires.ftc.teamcode.subsystems.AimMode
 import org.firstinspires.ftc.teamcode.subsystems.FlowerSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.HiveSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
@@ -38,7 +39,9 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
 /**
  * The 3tip-assumption autos: we assume our partner tips the HIVE our way, so
  * a shot that needs it waits until our CELL on the robot's half has stayed in
- * view for [ThreeTipConfig.settleMs]. Each pickup ends with a [slowPush]. At [ThreeTipConfig.parkAtMs] whatever is running stops and
+ * view for [ThreeTipConfig.settleMs]. Not tipped by [ThreeTipConfig.blindShotAtMs]
+ * and it shoots blind: the camera is ignored, and the turret, flywheel and hood
+ * aim at our CELL from the odometry pose. Each pickup ends with a [slowPush]. At [ThreeTipConfig.parkAtMs] whatever is running stops and
  * the robot parks from where it is. Shots and the turret work as in [RedAuto].
  */
 abstract class ThreeTipAuto : OpModeBase() {
@@ -58,6 +61,7 @@ abstract class ThreeTipAuto : OpModeBase() {
     private lateinit var burst: Burst
     private var routineStartNs = 0L
     private var seenSinceNs: Long? = null
+    private var blind = false
 
     override val initialAlliance: Alliance get() = Alliance.RED
 
@@ -99,16 +103,19 @@ abstract class ThreeTipAuto : OpModeBase() {
 
         val goalLock = GoalLock(alliance, robot.clock)
         turret.defaultCommand = turret.track(
-            goal = { yaw -> goalLock.goal(limelight.tags, yaw) },
+            goal = { yaw -> if (blind) null else goalLock.goal(limelight.tags, yaw) },
             captureNanos = { limelight.captureNanos },
             robotHeading = { drive.pose.heading() },
             robotVelocity = { drive.liveVelocity },
             odometryGoal = { Math.toDegrees(GoalAim.odometryBearingRad(drive.pose, alliance)) },
         )
         shooter.defaultCommand = shooter.forDistance(::goalDistance)
-        burst = Burst(robot, shooter, transfer, intake, turret, ::goalDistance, { readyToFire(shooter, turret) })
+        burst = Burst(robot, shooter, transfer, intake, turret, ::goalDistance, ::ready) { if (blind) "odometry" else "camera" }
         auto = AutoRoutine(robot, localizer, ::requestOpModeStop, ::buildRoutine)
     }
+
+    private fun ready(): Boolean =
+        if (blind) shooter.atSpeed && turret.aimMode == AimMode.ODOMETRY && turret.onTarget else readyToFire(shooter, turret)
 
     private fun goalDistance(): Double = turret.goalDistanceIn.takeIf { it.isFinite() } ?: run {
         val goal = GoalAim.odometryGoal(drive.pose, alliance)
@@ -142,7 +149,8 @@ abstract class ThreeTipAuto : OpModeBase() {
     /**
      * Waits until our CELL on the robot's half has stayed in view for
      * [ThreeTipConfig.settleMs]: the HIVE tipped our way and stopped rocking.
-     * Losing the tags restarts the count.
+     * Losing the tags restarts the count. At [ThreeTipConfig.blindShotAtMs]
+     * it stops waiting and the shot goes [blind].
      */
     private fun waitForTip(name: String): Command = logged(
         "Wait for tip $name",
@@ -154,11 +162,22 @@ abstract class ThreeTipAuto : OpModeBase() {
                     robot.recordEvent("HIVE TIP: wrong way, waiting to shoot $name")
                 }
             },
-            waitUntil(::settled),
-            instant {
-                hive.seen(alliance, far = ourCell().far)
-                robot.recordEvent("HIVE TIP: our way, shooting $name")
-            },
+            race(
+                sequential(
+                    waitUntil(::settled),
+                    instant {
+                        hive.seen(alliance, far = ourCell().far)
+                        robot.recordEvent("HIVE TIP: our way, shooting $name")
+                    },
+                ),
+                sequential(
+                    waitUntil { msSinceStart() >= ThreeTipConfig.blindShotAtMs },
+                    instant {
+                        blind = true
+                        robot.recordEvent("HIVE TIP: not seen, shooting $name blind from odometry")
+                    },
+                ),
+            ),
         ),
     )
 
@@ -168,6 +187,7 @@ abstract class ThreeTipAuto : OpModeBase() {
             spun(drive.holdCommand(at, name = "Settle to shoot $name")),
             if (waitForTip) spun(waitForTip(name)) else instant {},
             burst.command(),
+            instant { blind = false },
         ),
     )
 
@@ -209,7 +229,8 @@ abstract class ThreeTipAuto : OpModeBase() {
             put("our CELL", ourCell().name)
             put("our CELL seen", ourCellSeen())
             put("goal distance in", turret.goalDistanceIn, decimals = 1)
-            put("ready to fire", readyToFire(shooter, turret))
+            put("ready to fire", ready())
+            put("blind (odometry) shot", blind)
         }
     }
 }
@@ -218,6 +239,9 @@ abstract class ThreeTipAuto : OpModeBase() {
 object ThreeTipConfig {
     /** How long our CELL's tags must stay in view after a tip before shooting, ms. */
     @JvmField var settleMs = 1000.0
+
+    /** Routine time at which a shot still waiting for the tip goes blind, from odometry, ms. */
+    @JvmField var blindShotAtMs = 20_000.0
 
     /** Routine time at which anything still running stops and the robot parks, ms. */
     @JvmField var parkAtMs = 28_000.0
