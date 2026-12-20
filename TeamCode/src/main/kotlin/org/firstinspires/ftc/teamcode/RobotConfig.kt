@@ -73,9 +73,13 @@ object RobotConfig {
         /** Flywheel revolutions per motor revolution; not confirmed on the robot yet. */
         const val FLYWHEEL_REVS_PER_MOTOR_REV = 1.0
 
-        /** Hood servo positions at its two ends of travel, from the Shooter Test. */
-        const val HOOD_MIN = 0.0
-        const val HOOD_MAX = 0.3
+        /**
+         * Hood servo positions at its two ends of travel: flat and highest,
+         * measured in Hood Control after the hood was re-seated (2026-12-19;
+         * the same 0.300 span as before, shifted 0.056 from 0.0–0.3).
+         */
+        const val HOOD_MIN = 0.056
+        const val HOOD_MAX = 0.356
     }
 
     /**

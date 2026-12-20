@@ -192,7 +192,7 @@ object ShooterConfig {
 
     /** Shot used when none has ever been available (no distance yet). */
     @JvmField var defaultRpm = 2000.0
-    @JvmField var defaultHood = 0.15
+    @JvmField var defaultHood = 0.206
 }
 
 /**
@@ -209,11 +209,13 @@ fun shotRpm(distanceIn: Double): Double {
 }
 
 /**
- * Hood servo position for a shot from [distanceIn], as in [shotRpm]: flat (0)
- * from [HOOD_LIFT_IN] out, rising linearly closer in through 0.23 at 26 in,
- * the one close shot made. [ShooterSubsystem] clamps it to the hood's travel.
+ * Hood servo position for a shot from [distanceIn], as in [shotRpm]: flat
+ * ([RobotConfig.Shooter.HOOD_MIN]) from [HOOD_LIFT_IN] out, rising linearly
+ * closer in through 0.23 above flat at 26 in, the one close shot made.
+ * [ShooterSubsystem] clamps it to the hood's travel.
  */
-fun shotHood(distanceIn: Double): Double = 0.23 * (HOOD_LIFT_IN - distanceIn).coerceAtLeast(0.0) / (HOOD_LIFT_IN - 26.0)
+fun shotHood(distanceIn: Double): Double =
+    RobotConfig.Shooter.HOOD_MIN + 0.23 * (HOOD_LIFT_IN - distanceIn).coerceAtLeast(0.0) / (HOOD_LIFT_IN - 26.0)
 
 /** Closer than this the hood lifts; 35 in is the nearest shot made with it flat. */
 private const val HOOD_LIFT_IN = 35.0

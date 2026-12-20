@@ -380,7 +380,7 @@ any match op-mode yet.
 - Hardware names are in `RobotConfig.Shooter`: flywheel `shooterMotor`
   (goBILDA 6000 rpm, 28 ticks
   per revolution, gear ratio 1.0: not confirmed on the robot) and the hood servo `hoodServo`
-  (position `HOOD_MIN` 0.0 to `HOOD_MAX` 0.3).
+  (position `HOOD_MIN` 0.056, flat, to `HOOD_MAX` 0.356, highest; re-seated 2026-12-19, 0.056 above the old 0.0–0.3).
 - `spin { shot }` takes a `Shot(rpm, hood)` every tick and runs until
   interrupted. A `null` shot keeps the previous target; with none ever, it uses
   `ShooterConfig.defaultRpm` / `defaultHood`. The hood is clamped to its range
@@ -393,7 +393,7 @@ any match op-mode yet.
 - `shotRpm(distanceIn)` and `shotHood(distanceIn)` are plain functions fitted
   to measured shots (Shot Tuning, `MADE` bursts only). The input is
   `GoalSighting.distanceIn`. RPM is a quadratic from 26 in (closer reads as
-  26), with no upper limit; the hood is 0 from 35 in out and ramps up closer in (0.23 at 26 in),
+  26), with no upper limit; the hood is flat (`HOOD_MIN`) from 35 in out and ramps up closer in (0.23 above flat at 26 in),
   clamped to its travel by the subsystem. Refit when far (64–70 in) or close
   (< 35 in) shots are added.
 - `forDistance { distanceIn }` is `spin` at those two for the goal distance
