@@ -7,7 +7,6 @@ import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitUntil
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
-import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.AnalogInput
 import java.util.Locale
@@ -26,6 +25,8 @@ import org.firstinspires.ftc.teamcode.subsystems.ShooterConfig
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.shotHood
+import org.firstinspires.ftc.teamcode.subsystems.shotRpm
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
@@ -42,7 +43,11 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **R1 / L1** (held): intake forward / backward at full power.
  *  - **R2 / L2** (held): feeder forward / backward at full power, blocker
  *    closed, to prime balls. A burst overrides these while it runs.
- *  - **Left stick X**: turn the turret while no goal is in view.
+ *  - **Left stick X**: turn the turret while no goal is in view (or tracking is off).
+ *  - **L3** (left stick press): goal tracking on / off (on at start). Off, the
+ *    turret holds where it points and only the stick turns it.
+ *  - **R3** (right stick press): set the test RPM and hood to the fitted
+ *    `shotRpm` / `shotHood` for the camera's distance, to check the fit.
  *
  * After a burst the screen shows its report until the next one: the measured
  * flywheel RPM the moment feeding started (`rpm`; `target` is the set RPM), the camera's
@@ -51,7 +56,6 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * same goes into the log as a `BURST` event, and every loop of a burst is
  * logged.
  */
-@Disabled
 @TeleOp(name = "Shot Tuning", group = "Diagnostics")
 class ShotTuningTeleOp : OpModeBase() {
 
@@ -73,6 +77,7 @@ class ShotTuningTeleOp : OpModeBase() {
     private var report: Report? = null
     private var current: Report? = null
     private var bursting = false
+    private var tracking = true
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.mechanisms + Preflight.Requirement(RobotConfig.Turret.ENCODER, AnalogInput::class.java)
@@ -86,7 +91,7 @@ class ShotTuningTeleOp : OpModeBase() {
         val goalLocks = Alliance.entries.map { GoalLock(it, robot.clock) }
 
         turret.defaultCommand = turret.track(
-            goal = { yaw -> goalLocks.map { it.goal(limelight.tags, yaw) to it.locked }.firstOrNull { it.second != null }?.first },
+            goal = { yaw -> if (!tracking) null else goalLocks.map { it.goal(limelight.tags, yaw) to it.locked }.firstOrNull { it.second != null }?.first },
             captureNanos = { limelight.captureNanos },
             robotHeading = { 0.0 },
             robotVelocity = { null },
@@ -107,6 +112,8 @@ class ShotTuningTeleOp : OpModeBase() {
         driver.button(Button.CROSS).onTrue(burstCommand)
         driver.button(Button.CIRCLE).onTrue(instant { Scheduler.cancel(burstCommand) })
         driver.button(Button.SQUARE).onTrue(instant(::markMade))
+        driver.button(Button.L3).onTrue(instant { tracking = !tracking })
+        driver.button(Button.R3).onTrue(instant(::loadFitted))
 
         intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
         transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
@@ -222,11 +229,15 @@ class ShotTuningTeleOp : OpModeBase() {
     private fun show() {
         telemetryBag.section("Shot") {
             put("flywheel", if (Scheduler.isScheduled(flywheel)) "on" else "off")
+            put("tracking", if (tracking) "on (L3)" else "off (L3)")
             put("test rpm", testRpm, decimals = 0)
             put("hood", testHood, decimals = 3)
             put("actual rpm", shooter.rpm, decimals = 0)
             put("at speed", shooter.atSpeed)
             put("distance in", turret.goalDistanceIn, decimals = 1)
+            turret.goalDistanceIn.takeIf { it.isFinite() }?.let {
+                put("fitted (R3)", String.format(Locale.US, "rpm %.0f  hood %.3f", shotRpm(it), shotHood(it)))
+            }
             put("aim error deg", turret.aimErrorDeg, decimals = 2)
             put("turret", turret.aimMode.name)
         }
@@ -243,6 +254,13 @@ class ShotTuningTeleOp : OpModeBase() {
             put("goal in view", shown.inView)
             put("all 4 made", if (shown.made) "yes (marked)" else "Square to mark")
         }
+    }
+
+    private fun loadFitted() {
+        val d = turret.goalDistanceIn
+        if (!d.isFinite()) return
+        testRpm = Math.round(shotRpm(d) / RPM_STEP) * RPM_STEP
+        testHood = shotHood(d).coerceIn(RobotConfig.Shooter.HOOD_MIN, RobotConfig.Shooter.HOOD_MAX)
     }
 
     private fun nudgeHood(delta: Double) {

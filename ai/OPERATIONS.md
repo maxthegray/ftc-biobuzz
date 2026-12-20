@@ -338,7 +338,9 @@ test RPM and hood; **dpad up/down** RPM ±50; **dpad right/left** hood
 ±0.01; **Cross** burst, **Circle** aborts it; **Square** marks the last fed burst as all
 four balls in (`MADE <burst> rpm target hood distance aimError` event, once per burst); **R1/L1** (held) intake
 forward/backward and **R2/L2** (held) feeder forward/backward, full power,
-blocker closed, for priming balls (a burst overrides them while it runs).
+blocker closed, for priming balls (a burst overrides them while it runs);
+**L3** goal tracking on/off (off, the turret holds and only the stick turns it);
+**R3** loads the fitted `shotRpm`/`shotHood` for the camera's distance (shown as `fitted`).
 
 A burst spins the flywheel up; once `atSpeed` it opens the blocker and runs
 the feeder and intake at full power for `feedMs`, then keeps watching for
