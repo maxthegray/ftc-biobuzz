@@ -53,6 +53,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * second or more without it. Gamepad2 **Dpad up / down** puts the FLOWER mechanism up / down
  * (collecting); it starts up. Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, aimed or not, moving or not. Gamepad2 **Square** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
+ * Gamepad2 **Dpad right / R1 / L1** mark the last burst made / too high / too low,
+ * as gamepad1's dpad.
  *
  * Each fed burst logs `BURST <n> distance rpm target hood aimError` at feed
  * start, with `rpm` measured; every loop of a burst is logged.
@@ -143,6 +145,9 @@ abstract class AllianceTeleOp : TeleOpBase() {
         driver.button(Button.DPAD_RIGHT).onTrue(instant { mark("MADE") })
         driver.button(Button.DPAD_UP).onTrue(instant { mark("HIGH") })
         driver.button(Button.DPAD_DOWN).onTrue(instant { mark("LOW") })
+        operator.button(Button.DPAD_RIGHT).onTrue(instant { mark("MADE") })
+        operator.button(Button.R1).onTrue(instant { mark("HIGH") })
+        operator.button(Button.L1).onTrue(instant { mark("LOW") })
     }
 
     /** Where odometry puts the remembered goal, once the camera has lost it for [ODOMETRY_DELAY_MS]; else NaN. */

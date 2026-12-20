@@ -370,7 +370,7 @@ the turret tracks our alliance's goal, and while it sees none holds its
 field direction (gamepad2 right stick X turns it). **R1/L1** intake and **R2/L2**
 feeder as in Shot Tuning; **Cross** burst (feeds once `readyToFire`, for
 `ShotTuningConfig.feedMs`); **dpad right** made, **dpad up** too high,
-**dpad down** too low, each an event (`MADE`/`HIGH`/`LOW` followed by the burst's
+**dpad down** too low (gamepad2: **dpad right**, **R1**, **L1**), each an event (`MADE`/`HIGH`/`LOW` followed by the burst's
 `<n> distance rpm target hood aimError`; the latest mark counts). A fed burst
 logs `BURST <n> …` at feed start with the measured `rpm`.
 
