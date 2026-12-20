@@ -22,6 +22,7 @@ import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
 import org.firstinspires.ftc.teamcode.core.OpModeBase
 import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
+import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
 import org.firstinspires.ftc.teamcode.pedro.Constants
 import org.firstinspires.ftc.teamcode.subsystems.HiveSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
@@ -176,12 +177,13 @@ class RedAutoNoFlower : OpModeBase() {
         )
     }
 
-    private fun shootAt(at: Pose, name: String, settleMs: Double = 0.0): Command = logged(
+    /** Settles at [at] and bursts; an auto shot is never skipped: unready at the timeout, it feeds anyway. */
+    private fun shootAt(at: Pose, name: String, settleMs: Double = 0.0, burst: Command = this.burst.command(forceAtTimeout = true)): Command = logged(
         "Shoot $name",
         sequential(
             spun(drive.holdCommand(at, name = "Settle to shoot $name")),
             spun(logged("Settle wait", waitMs(settleMs))),
-            burst.command(),
+            burst,
         ),
     )
 
@@ -190,7 +192,16 @@ class RedAutoNoFlower : OpModeBase() {
         race(
             sequential(
                 logged("Start delay", waitMs(startDelaySec * 1000.0)),
-                shootAt(start, "preload", RedAutoConfig.preloadSettleMs),
+                shootAt(
+                    start,
+                    "preload",
+                    RedAutoConfig.preloadSettleMs,
+                    burst.command(
+                        feedMs = (ShotTuningConfig.feedMs - RedAutoConfig.preloadFeedCutMs).coerceAtLeast(0.0),
+                        closeAfterFeed = true,
+                        forceAtTimeout = true,
+                    ),
+                ),
                 collecting(
                     "Sweep GARDEN",
                     drive.followCommand(gardenSweepPath(), name = "Sweep GARDEN"),

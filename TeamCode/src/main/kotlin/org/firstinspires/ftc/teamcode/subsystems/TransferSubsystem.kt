@@ -97,11 +97,12 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
      * Dumps the mag into the turret until interrupted: opens the blocker the
      * first time [ready] is true (at once with [openNow]) and keeps it open,
      * then runs the motor whenever [ready] and the blocker is clear (pausing
-     * while, say, the flywheel recovers between balls).
+     * while, say, the flywheel recovers between balls). Once [close] is true
+     * the blocker shuts and stays shut.
      */
-    fun feed(openNow: Boolean = false, ready: () -> Boolean = { true }): Command = transferCommand("Transfer feed") {
+    fun feed(openNow: Boolean = false, close: () -> Boolean = { false }, ready: () -> Boolean = { true }): Command = transferCommand("Transfer feed") {
         val go = ready()
-        if (go || openNow) openBlocker()
+        if (close()) blockerOpen = false else if (go || openNow) openBlocker()
         motorPower = if (go && blockerSettled) TransferConfig.feedPower else 0.0
     }
 

@@ -88,6 +88,19 @@ class TransferSubsystemTest {
     }
 
     @Test
+    fun closeShutsTheBlockerMidFeedToKeepTheRest() {
+        var close = false
+        Scheduler.schedule(transfer.feed(openNow = true, close = { close }) { !close })
+        tick(0.0)
+        tick(TransferConfig.blockerTravelMs)
+        assertEquals(TransferConfig.feedPower, motor.power, 0.0)
+
+        close = true
+        tick()
+        assertSafe()
+    }
+
+    @Test
     fun openNowSwingsTheBlockerBeforeReadyButHoldsTheMotor() {
         var ready = false
         Scheduler.schedule(transfer.feed(openNow = true) { ready })

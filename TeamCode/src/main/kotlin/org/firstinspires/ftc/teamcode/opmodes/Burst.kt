@@ -25,7 +25,10 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * `BURST <n> distance rpm target hood aimError source` at feed start, or
  * `BURST <n> not fed: never ready to fire`. An [override] burst feeds as
  * soon as the flywheel is at speed, aimed or not, moving or not (`override`
- * at the end of its line).
+ * at the end of its line). A [command] with `forceAtTimeout` (auto) never
+ * ends unfed: at the timeout it feeds anyway (`forced` at the end of its
+ * line). With `closeAfterFeed` the blocker closes when the feed ends, so a
+ * ball not yet through stays in.
  */
 class Burst(
     private val robot: Robot,
@@ -48,13 +51,24 @@ class Burst(
     private var startNs = 0L
     private var feedNs: Long? = null
     private var overriding = false
+    private var forcing = false
+    private var forced = false
+    private var feedForMs = 0.0
 
-    /** A new burst command; each can run once at a time. */
-    fun command(override: Boolean = false): Command = logged(
+    /** A new burst command; each can run once at a time. [feedMs] is how long it feeds. */
+    fun command(
+        override: Boolean = false,
+        feedMs: Double = ShotTuningConfig.feedMs,
+        closeAfterFeed: Boolean = false,
+        forceAtTimeout: Boolean = false,
+    ): Command = logged(
         if (override) "Burst override" else "Burst",
         sequential(
             instant {
                 overriding = override
+                forcing = forceAtTimeout
+                forced = false
+                feedForMs = feedMs
                 count++
                 startNs = robot.clock.nanos()
                 feedNs = null
@@ -63,7 +77,7 @@ class Burst(
             race(
                 waitUntil(::done),
                 shooter.forDistance(distance),
-                transfer.feed(openNow = true, ready = ::feeding),
+                transfer.feed(openNow = true, ready = ::feeding, close = { closeAfterFeed && feedEnded() }),
                 feedWhile(::feeding, intake.collect()),
             ),
             instant { if (feedNs == null) robot.recordEvent("BURST $count not fed: never ready to fire") },
@@ -72,21 +86,27 @@ class Burst(
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
 
-    private fun done(): Boolean = feedNs?.let { msSince(it) >= ShotTuningConfig.feedMs + ShotTuningConfig.tailMs }
-        ?: (msSince(startNs) >= ShotTuningConfig.spinUpTimeoutMs)
+    private fun timedOut() = msSince(startNs) >= ShotTuningConfig.spinUpTimeoutMs
+
+    private fun done(): Boolean = feedNs?.let { msSince(it) >= feedForMs + ShotTuningConfig.tailMs }
+        ?: (!forcing && timedOut())
+
+    private fun feedEnded(): Boolean = feedNs?.let { msSince(it) >= feedForMs } ?: false
 
     private fun feeding(): Boolean {
-        if (feedNs == null && (if (overriding) shooter.atSpeed else ready())) {
+        val go = if (overriding) shooter.atSpeed else ready()
+        if (feedNs == null && (go || (forcing && timedOut()))) {
+            forced = !go
             feedNs = robot.clock.nanos()
             val d = distance()
             fed = String.format(
                 Locale.US,
                 "%d distance=%.1f rpm=%.0f target=%.0f hood=%.3f aimError=%.2f source=%s%s",
                 count, d, shooter.rpm, shooter.targetRpm, shotHood(d), turret.aimErrorDeg, source(),
-                if (overriding) " override" else "",
+                if (overriding) " override" else if (forced) " forced" else "",
             )
             robot.recordEvent("BURST $fed")
         }
-        return feedNs?.let { msSince(it) < ShotTuningConfig.feedMs } ?: false
+        return feedNs?.let { msSince(it) < feedForMs } ?: false
     }
 }
