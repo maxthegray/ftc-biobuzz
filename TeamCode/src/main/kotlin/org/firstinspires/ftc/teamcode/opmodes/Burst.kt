@@ -28,7 +28,8 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * at the end of its line). A [command] with `forceAtTimeout` (auto) never
  * ends unfed: at the timeout it feeds anyway (`forced` at the end of its
  * line). With `closeAfterFeed` the blocker closes when the feed ends, so a
- * ball not yet through stays in.
+ * ball not yet through stays in. Once feeding, it keeps feeding past
+ * `feedMs` while `held` (teleop's button), and the tail starts on release.
  */
 class Burst(
     private val robot: Robot,
@@ -54,6 +55,8 @@ class Burst(
     private var forcing = false
     private var forced = false
     private var feedForMs = 0.0
+    private var holding: () -> Boolean = { false }
+    private var lastFeedingNs = 0L
 
     /** A new burst command; each can run once at a time. [feedMs] is how long it feeds. */
     fun command(
@@ -61,6 +64,7 @@ class Burst(
         feedMs: Double = ShotTuningConfig.feedMs,
         closeAfterFeed: Boolean = false,
         forceAtTimeout: Boolean = false,
+        held: () -> Boolean = { false },
     ): Command = logged(
         if (override) "Burst override" else "Burst",
         sequential(
@@ -69,6 +73,7 @@ class Burst(
                 forcing = forceAtTimeout
                 forced = false
                 feedForMs = feedMs
+                holding = held
                 count++
                 startNs = robot.clock.nanos()
                 feedNs = null
@@ -88,10 +93,10 @@ class Burst(
 
     private fun timedOut() = msSince(startNs) >= ShotTuningConfig.spinUpTimeoutMs
 
-    private fun done(): Boolean = feedNs?.let { msSince(it) >= feedForMs + ShotTuningConfig.tailMs }
+    private fun done(): Boolean = feedNs?.let { !feeding() && msSince(lastFeedingNs) >= ShotTuningConfig.tailMs }
         ?: (!forcing && timedOut())
 
-    private fun feedEnded(): Boolean = feedNs?.let { msSince(it) >= feedForMs } ?: false
+    private fun feedEnded(): Boolean = feedNs?.let { !feeding() } ?: false
 
     private fun feeding(): Boolean {
         val go = if (overriding) shooter.atSpeed else ready()
@@ -107,6 +112,8 @@ class Burst(
             )
             robot.recordEvent("BURST $fed")
         }
-        return feedNs?.let { msSince(it) < feedForMs } ?: false
+        val on = feedNs?.let { msSince(it) < feedForMs || holding() } ?: false
+        if (on) lastFeedingNs = robot.clock.nanos()
+        return on
     }
 }

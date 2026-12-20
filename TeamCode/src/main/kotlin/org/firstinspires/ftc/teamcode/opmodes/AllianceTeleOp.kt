@@ -45,7 +45,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
  *    `readyToFire` (at speed, on a centred goal) for [ShotTuningConfig.feedMs].
  *    Doesn't start feeding while the robot moves; the controller buzzes until
- *    it stops, and twice when the burst is done.
+ *    it stops, and twice when the burst is done. Once feeding, it keeps
+ *    feeding (blocker open) for as long as the button is held.
  *  - **Dpad right / up / down**: mark the last burst made / too high / too low
  *    (`MADE`, `HIGH`, `LOW` events; the latest mark counts).
  *
@@ -113,8 +114,8 @@ abstract class AllianceTeleOp : TeleOpBase() {
         transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { false })
 
         burst = Burst(robot, shooter, transfer, intake, turret, ::shotDistance, ::ready) { if (cameraOff) "odometry" else "camera" }
-        burstCommand = burst.command()
-        overrideCommand = burst.command(override = true)
+        burstCommand = burst.command(held = { driver.held(Button.CROSS) || operator.held(Button.TRIANGLE) || operator.l2 > 0.5 })
+        overrideCommand = burst.command(override = true, held = { operator.r2 > 0.5 })
         driver.button(Button.CROSS).onTrue(
             instant { Scheduler.schedule(burstCommand) },
         )
