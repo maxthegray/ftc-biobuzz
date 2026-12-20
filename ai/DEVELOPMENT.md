@@ -400,9 +400,11 @@ any match op-mode yet.
 - `shotRpm(distanceIn)` and `shotHood(distanceIn)` are plain functions fitted
   to measured shots (Shot Tuning, `MADE` bursts only). The input is
   `GoalSighting.distanceIn`. RPM is a quadratic from 26 in (closer reads as
-  26), with no upper limit; the hood is flat (`HOOD_MIN`) from 35 in out and ramps up closer in (0.23 above flat at 26 in),
-  clamped to its travel by the subsystem. Refit when far (64–70 in) or close
-  (< 35 in) shots are added.
+  26), with no upper limit; the hood is flat (`HOOD_MIN`) from 35 in out and ramps up closer in (0.0372 an inch, capped
+  0.204 above flat), clamped to its travel by the subsystem. Both are fitted in
+  the team's Desmos graph (`shooter`: `flat` and `hoodreg`; its hood table is
+  in the old 0-based hood scale, so subtract 0.056 from new hood values).
+  Refit when shots past 67 in are added.
 - `forDistance { distanceIn }` is `spin` at those two for the goal distance
   (logged as "Shooter for distance"); a NaN distance keeps the last shot. `readyToFire(shooter, turret)`
   is `atSpeed && turret.onTarget && turret.goalCentred`: the gate for feeding a

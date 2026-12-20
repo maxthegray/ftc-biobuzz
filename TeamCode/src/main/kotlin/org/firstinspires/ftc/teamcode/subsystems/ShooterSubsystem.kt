@@ -212,24 +212,25 @@ object ShooterConfig {
 /**
  * Flywheel RPM for a shot from [distanceIn]: horizontal inches from the turret
  * axis to the centre of the raised CELL's opening (`GoalSighting.distanceIn`).
- * Quadratic fitted in Shot Tuning (2026-12-16) to the RPM measured at feed
- * start of the bursts marked `MADE`, 26–64 in, with the curvature eased to 0.1
- * so it doesn't climb too steeply past them. No upper limit: the farthest
- * field shot isn't measured yet.
+ * Quadratic with the curvature held at 0.1, fitted in Desmos to the RPM
+ * measured at feed start of the bursts marked `MADE` (2026-12-16 and 12-19
+ * Shot Tuning, 29 points, 26–67 in; RMS 48 rpm). No upper limit: past 67 in
+ * isn't measured yet.
  */
 fun shotRpm(distanceIn: Double): Double {
     val d = distanceIn.coerceAtLeast(26.0)
-    return 0.1 * d * d - 0.908 * d + 1999.7
+    return 0.1 * d * d - 1.193 * d + 2028.1
 }
 
 /**
  * Hood servo position for a shot from [distanceIn], as in [shotRpm]: flat
- * ([RobotConfig.Shooter.HOOD_MIN]) from [HOOD_LIFT_IN] out, rising linearly
- * closer in through 0.23 above flat at 26 in, the one close shot made.
+ * ([RobotConfig.Shooter.HOOD_MIN]) from [HOOD_LIFT_IN] out, rising 0.0372 an
+ * inch closer in up to 0.204 above flat (reached by 29.5 in). Fitted in Desmos
+ * to the `MADE` bursts: 0.164 above flat scored at 30.6 in, 0.016 at 34.5.
  * [ShooterSubsystem] clamps it to the hood's travel.
  */
 fun shotHood(distanceIn: Double): Double =
-    RobotConfig.Shooter.HOOD_MIN + 0.23 * (HOOD_LIFT_IN - distanceIn).coerceAtLeast(0.0) / (HOOD_LIFT_IN - 26.0)
+    RobotConfig.Shooter.HOOD_MIN + minOf(0.204, 0.0372 * (HOOD_LIFT_IN - distanceIn).coerceAtLeast(0.0))
 
 /** Closer than this the hood lifts; 35 in is the nearest shot made with it flat. */
 private const val HOOD_LIFT_IN = 35.0
