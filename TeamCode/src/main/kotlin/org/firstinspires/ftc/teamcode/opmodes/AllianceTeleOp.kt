@@ -27,7 +27,6 @@ import org.firstinspires.ftc.teamcode.subsystems.TagFixSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretConfig
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
-import org.firstinspires.ftc.teamcode.subsystems.readyToFire
 import org.firstinspires.ftc.teamcode.subsystems.shotHood
 import org.firstinspires.ftc.teamcode.subsystems.shotRpm
 import org.firstinspires.ftc.teamcode.vision.GoalAim
@@ -231,10 +230,26 @@ abstract class AllianceTeleOp : TeleOpBase() {
         return pose.x() + RobotConfig.Turret.AXIS_FORWARD_IN * cos(h) to pose.y() + RobotConfig.Turret.AXIS_FORWARD_IN * sin(h)
     }
 
-    private fun ready(): Boolean = when {
-        moving() -> false
-        cameraOff -> poseKnown && shooter.atSpeed && turret.aimMode == AimMode.ODOMETRY && turret.onTarget
-        else -> readyToFire(shooter, turret)
+    private fun ready(): Boolean = blockers(override = false).isEmpty()
+
+    /** What keeps a burst from feeding; an [override] burst waits only for the flywheel. */
+    private fun blockers(override: Boolean): List<String> = buildList {
+        if (!override && moving()) add("MOVING")
+        if (!override && cameraOff && !poseKnown) add("POSE NOT KNOWN (camera off)")
+        if (!shooter.atSpeed) add(String.format(Locale.US, "FLYWHEEL %.0f / %.0f RPM", shooter.rpm, shooter.targetRpm))
+        if (override) return@buildList
+        if (cameraOff && turret.aimMode != AimMode.ODOMETRY) add("TURRET NOT ON ODOMETRY AIM")
+        if (!turret.onTarget) add("TURRET NOT ON TARGET")
+        if (!cameraOff && !turret.goalCentred) add(if (turret.goalTxDeg.isFinite()) "GOAL NOT CENTRED" else "NO GOAL IN VIEW")
+    }
+
+    /** Big at the top while a burst runs: SHOOTING once it has fed, else what it waits on. */
+    private fun shotHeadline() {
+        when {
+            !bursting() -> return
+            burst.fed != null -> telemetryBag.headline(listOf("SHOOTING"), "#00c853")
+            else -> telemetryBag.headline(blockers(Scheduler.isScheduled(overrideCommand)), "#ff1744")
+        }
     }
 
     private fun bursting(): Boolean = Scheduler.isScheduled(burstCommand) || Scheduler.isScheduled(overrideCommand)
@@ -253,6 +268,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         buzz(bursting)
         buzzOnGoal()
         raiseFlowerAfterIntake()
+        shotHeadline()
 
         val distance = shotDistance()
         telemetryBag.section("Shot") {

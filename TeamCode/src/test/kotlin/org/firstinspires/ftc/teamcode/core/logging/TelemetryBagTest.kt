@@ -26,6 +26,20 @@ class TelemetryBagTest {
     }
 
     @Test
+    fun headlineGoesFirstAndLastsOneSend() {
+        bag.section("S") { put("k", "v") }
+        bag.headline(listOf("old"), "red")
+        bag.headline(listOf("A", "B"), "red")
+        assertTrue(bag.flush())
+        assertEquals(listOf("A", "B", "== S =="), sink.lines)
+        sink.reset()
+        clock.advanceMs(50.0)
+        bag.section("S") { put("k", "v") }
+        assertTrue(bag.flush())
+        assertEquals(listOf("== S =="), sink.lines)
+    }
+
+    @Test
     fun flushThrottlesUntilIntervalElapses() {
         assertTrue(bag.flush())
         clock.advanceMs(10.0)

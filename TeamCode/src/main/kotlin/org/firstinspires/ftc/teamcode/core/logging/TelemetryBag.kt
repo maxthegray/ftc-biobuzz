@@ -21,6 +21,9 @@ import org.firstinspires.ftc.teamcode.core.Clock
  * }
  * ```
  *
+ * [headline] lines go above every section, large on the Driver Station
+ * (which shows telemetry as HTML, so text is escaped).
+ *
  * A section key keeps its latest value until sent. A sink that throws is switched off for the rest of the op-mode, so a Panels
  * failure can't take the Driver Station's telemetry with it.
  */
@@ -35,9 +38,13 @@ class TelemetryBag internal constructor(
     ) : this(
         listOf(
             object : Sink {
-                override fun addLine(text: String) { dsTelemetry.addLine(text) }
+                init { dsTelemetry.setDisplayFormat(Telemetry.DisplayFormat.HTML) }
+                override fun addLine(text: String) { dsTelemetry.addLine(escapeHtml(text)) }
                 // "%s" keeps a % in the value from being read as a format (the SDK formats later, outside the op-mode's try).
-                override fun addData(key: String, value: String) { dsTelemetry.addData(key, "%s", value) }
+                override fun addData(key: String, value: String) { dsTelemetry.addData(escapeHtml(key), "%s", escapeHtml(value)) }
+                override fun addHeadline(text: String, color: String) {
+                    dsTelemetry.addLine("<big><big><b><font color=\"$color\">${escapeHtml(text)}</font></b></big></big>")
+                }
                 override fun update() { dsTelemetry.update() }
             },
             object : Sink {
@@ -53,6 +60,7 @@ class TelemetryBag internal constructor(
     interface Sink {
         fun addLine(text: String)
         fun addData(key: String, value: String)
+        fun addHeadline(text: String, color: String) = addLine(text)
         fun update()
     }
 
@@ -60,6 +68,14 @@ class TelemetryBag internal constructor(
     private var lastTransmitNs = Long.MIN_VALUE
     private val enabledSinks = BooleanArray(sinks.size) { true }
     private val sections = linkedMapOf<String, LinkedHashMap<String, Any?>>()
+    private var headlines: List<String> = emptyList()
+    private var headlineColor = ""
+
+    /** Replaces the lines shown above every section until the next send; [color] is an HTML colour for the Driver Station. */
+    fun headline(lines: List<String>, color: String) {
+        headlines = lines
+        headlineColor = color
+    }
 
     fun section(name: String, block: Section.() -> Unit) {
         Section(sections.getOrPut(name) { LinkedHashMap() }).block()
@@ -71,6 +87,7 @@ class TelemetryBag internal constructor(
         if (lastTransmitNs != Long.MIN_VALUE && now - lastTransmitNs < transmitIntervalNs) return false
         lastTransmitNs = now
         try {
+            for (line in headlines) forEachSink { it.addHeadline(line, headlineColor) }
             for ((name, entries) in sections) {
                 if (entries.isEmpty()) continue
                 forEachSink { it.addLine("== $name ==") }
@@ -81,6 +98,7 @@ class TelemetryBag internal constructor(
             }
             forEachSink { it.update() }
         } finally {
+            headlines = emptyList()
             for (entries in sections.values) entries.clear()
         }
         return true
@@ -112,6 +130,9 @@ class TelemetryBag internal constructor(
 
     companion object {
         const val TRANSMIT_INTERVAL_MS = 50.0
+
+        internal fun escapeHtml(text: String): String =
+            text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
         // Locale pinned so a hub or laptop locale can't switch to comma decimals.
         internal fun formatValue(value: Any?): String = when (value) {
