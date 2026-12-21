@@ -329,7 +329,7 @@ any match op-mode yet.
   `reachDeg()` is impossible, so it goes NaN (the model) until the next stop.
 - `track` starts in `ZEROING`: it holds the robot's front (0°) until that
   first stop zeroes `measuredDeg` there (about 1.3 s after Start; it gives up
-  after 2 s and tracks on the model), so camera tracking can't keep the
+  after 3 s and tracks on the model), so camera tracking can't keep the
   command moving and leave the encoder unzeroed (Blue Teleop 2026-12-19: 62 s
   on the model). Only the first stop of the op-mode; a later loss re-anchors
   as before.

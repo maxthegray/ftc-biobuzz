@@ -228,7 +228,7 @@ their position), redo all of it:
    be faster than the turret really turns.
 9. **Code constants from the old servos' timing** (`TurretSubsystem`
    companion): `COMMAND_HOLD_NS` (they started up to 0.23 s late),
-   `FIRST_STOP_NS` (in place 0.35 s after Start), `ZERO_TIMEOUT_NS` (2 s:
+   `FIRST_STOP_NS` (in place 0.35 s after Start), `ZERO_TIMEOUT_NS` (3 s:
    enough to reach the front from anywhere?), `MAX_READ_GAP_NS` (written for
    about 400°/s) and the read-glitch filter (twice `maxTurretDegPerS`).
    Check each against the Turret Servo Test log.

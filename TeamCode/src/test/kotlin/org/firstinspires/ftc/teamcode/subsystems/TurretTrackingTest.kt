@@ -96,6 +96,23 @@ class TurretTrackingTest {
     }
 
     @Test
+    fun theCameraTurnsTheTurretByYawNotTx() {
+        Scheduler.schedule(
+            turret.track(
+                goal = { GoalSighting(listOf(34), txDeg = 5.5, tyDeg = 10.0, yawDeg = 7.0) },
+                captureNanos = { 1L },
+                robotHeading = { 0.0 },
+                robotVelocity = { Velocity.zero() },
+            ),
+        )
+        tick()
+        assertEquals(-7.0, turret.goalAngleDeg, 1e-9)
+        assertEquals(-7.0, turret.aimErrorDeg, 1e-9)
+        assertEquals(-7.0, turret.targetDeg, 1e-9)
+        assertEquals(5.5, turret.goalTxDeg, 1e-9)
+    }
+
+    @Test
     fun framesTakenBeforeTheServosReactDontPushItFurther() {
         track()
         tick()

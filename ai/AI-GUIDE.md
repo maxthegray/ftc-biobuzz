@@ -423,7 +423,7 @@ implements the fault policy in lifecycle rule 5.
   geared 176:60) is the turret angle (`measuredDeg`, jams included) and
   checks each stop
   (`stopErrorDeg`); it has no zero to calibrate: `track` holds the front
-after Start until the first stop zeroes it there (`ZEROING`, ≤ 2 s). A camera frame is applied to where the turret (measured) and robot
+after Start until the first stop zeroes it there (`ZEROING`, ≤ 3 s). A camera frame is applied to where the turret (measured) and robot
   pointed when its image was taken (heading only, never x/y). `targetDeg` is
   that aim plus a lead (`leadDeg`, from `drive.liveVelocity`) for the turret's lag;
   corrections only ever touch the un-led aim. Past the end of its reach

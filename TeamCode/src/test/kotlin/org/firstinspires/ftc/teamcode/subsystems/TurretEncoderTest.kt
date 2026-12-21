@@ -107,6 +107,30 @@ class TurretEncoderTest {
     }
 
     @Test
+    fun aTurretParkedAtItsFarEndStillZeroesAtTheFront() {
+        physicalDeg = 358.0
+        Scheduler.schedule(
+            turret.track(
+                goal = { null },
+                captureNanos = { 0L },
+                robotHeading = { 0.0 },
+                robotVelocity = { Velocity.zero() },
+                odometryGoal = { -100.0 },
+            ),
+        )
+        // The servos start 0.35 s after Start and turn 230°/s: at the front after 1.9 s.
+        repeat(18) { tick() }
+        while (physicalDeg > 0.0) {
+            physicalDeg = (physicalDeg - 4.6).coerceAtLeast(0.0)
+            tick()
+            assertEquals(AimMode.ZEROING, turret.aimMode)
+        }
+        repeat(20) { tick() }
+        assertEquals(AimMode.ODOMETRY, turret.aimMode)
+        assertEquals(0.0, turret.measuredDeg, 1e-6)
+    }
+
+    @Test
     fun aStillTurretUnderAJitteringCommandStillAnchorsTheMeasuredAngle() {
         var jitter = 0
         Scheduler.schedule(turret.aim { if (jitter++ % 4 < 2) -8.0 else -4.0 })

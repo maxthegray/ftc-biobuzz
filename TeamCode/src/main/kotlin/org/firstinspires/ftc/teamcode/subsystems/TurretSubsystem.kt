@@ -712,8 +712,8 @@ class TurretSubsystem(
         /** No stop counts this soon after Start: the servos get their first command then. */
         const val FIRST_STOP_NS = 1_000_000_000L
 
-        /** [AimMode.ZEROING] gives up this long after Start (a turret that never holds still) and tracks on the servo model. */
-        const val ZERO_TIMEOUT_NS = 2_000_000_000L
+        /** [AimMode.ZEROING] gives up this long after Start (a turret that never holds still) and tracks on the servo model. From the far end the front is about 1.9 s away. */
+        const val ZERO_TIMEOUT_NS = 3_000_000_000L
 
         /** A stop further than this from the command, degrees, is reported in Health. The servos' deadband is about 1.3°. */
         const val CONFIRM_DEG = 3.0
@@ -844,7 +844,9 @@ object TurretConfig {
 
     /** Aim error that counts as on target, degrees: tight, so a burst waits for the turret on the CELL's centre (5° fed the first auto shot at its edge). */
     @JvmField var onTargetDeg = 2.0
-    @JvmField var onTargetMs = 100.0
+
+    /** How long the error must stay inside [onTargetDeg], ms: longer than a swing through it (206 ms, Blue Auto 2026-12-20). */
+    @JvmField var onTargetMs = 300.0
 
     /** Turret speed at full operator stick, degrees/second. */
     @JvmField var manualDegPerS = 230.0
