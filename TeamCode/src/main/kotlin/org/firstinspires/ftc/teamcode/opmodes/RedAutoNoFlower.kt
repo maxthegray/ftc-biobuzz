@@ -24,6 +24,7 @@ import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
 import org.firstinspires.ftc.teamcode.pedro.Constants
+import org.firstinspires.ftc.teamcode.subsystems.AimMode
 import org.firstinspires.ftc.teamcode.subsystems.HiveSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
@@ -180,12 +181,16 @@ open class RedAutoNoFlower : OpModeBase() {
         )
     }
 
-    /** Settles at [at] and bursts; an auto shot is never skipped: unready at the timeout, it feeds anyway. */
+    /**
+     * Settles at [at], waits [settleMs] once the turret has zeroed (its first
+     * swing starts then), and bursts; an auto shot is never skipped: unready
+     * at the timeout, it feeds anyway.
+     */
     private fun shootAt(at: Pose, name: String, settleMs: Double = 0.0, burst: Command = this.burst.command(forceAtTimeout = true)): Command = logged(
         "Shoot $name",
         sequential(
             spun(drive.holdCommand(at, name = "Settle to shoot $name")),
-            spun(logged("Settle wait", waitMs(settleMs))),
+            spun(logged("Settle wait", sequential(waitUntil { turret.aimMode != AimMode.ZEROING }, waitMs(settleMs)))),
             burst,
         ),
     )

@@ -257,7 +257,7 @@ object RedAutoConfig {
     /** How long to look for our audience CELL's tags before calling the HIVE tipped, ms: 1000 called it tipped when it wasn't. */
     @JvmField var tipCheckMs = 2500.0
 
-    /** Extra wait at the preload shot before the burst, ms: the flywheel and turret had just started, and 3 of 4 missed. */
+    /** Extra wait at the preload shot before the burst once the turret has zeroed, ms: the flywheel and turret had just started, and 3 of 4 missed. */
     @JvmField var preloadSettleMs = 1000.0
 
     /** The preload burst feeds this much shorter and closes the blocker when it stops, ms, to keep the last ball. */
