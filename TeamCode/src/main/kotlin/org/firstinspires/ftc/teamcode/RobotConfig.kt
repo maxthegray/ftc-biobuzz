@@ -105,8 +105,11 @@ object RobotConfig {
         /** ELC Encoder V2, analog (absolute) output on an analog port. */
         const val ENCODER = "turretEncoder"
 
-        /** The encoder's 60-tooth gear on the turret's 176-tooth gear. */
-        const val ENCODER_TURNS_PER_TURRET_TURN = 176.0 / 60.0
+        /**
+         * The encoder's 63-tooth gear on the turret's 176-tooth gear. One turret
+         * turn by hand in Turret Limits must read 360° (about 366° means 62 teeth).
+         */
+        const val ENCODER_TURNS_PER_TURRET_TURN = 176.0 / 63.0
 
         /** The ELC's analog output at the top of a turn, just before it wraps to 0 (measured 3.222 V, 2026-12-04). */
         const val ENCODER_FULL_SCALE_VOLTS = 3.22

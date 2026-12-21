@@ -108,7 +108,7 @@ class TurretEncoderTest {
 
     @Test
     fun aTurretParkedAtItsFarEndStillZeroesAtTheFront() {
-        physicalDeg = 358.0
+        physicalDeg = 376.0
         Scheduler.schedule(
             turret.track(
                 goal = { null },
@@ -118,10 +118,10 @@ class TurretEncoderTest {
                 odometryGoal = { -100.0 },
             ),
         )
-        // The servos start 0.35 s after Start and turn 230°/s: at the front after 1.9 s.
+        // The servos start 0.35 s after Start and turn 241°/s: at the front after 1.9 s.
         repeat(18) { tick() }
         while (physicalDeg > 0.0) {
-            physicalDeg = (physicalDeg - 4.6).coerceAtLeast(0.0)
+            physicalDeg = (physicalDeg - 4.82).coerceAtLeast(0.0)
             tick()
             assertEquals(AimMode.ZEROING, turret.aimMode)
         }

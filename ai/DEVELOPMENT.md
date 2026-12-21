@@ -312,7 +312,7 @@ any match op-mode yet.
   Panels trusts the servos. Calibrate `forwardPosition` and `degPerPosition`
   in Turret Servo Test.
 - **Encoder** (`RobotConfig.Turret.ENCODER`, an ELC Encoder V2 on an analog
-  port, its 60-tooth gear on the turret's 176-tooth gear). The servo command
+  port, its 63-tooth gear on the turret's 176-tooth gear). The servo command
   is `targetDeg` alone. The encoder is zeroed by the first stop (below) and
   is then the truth: `periodic()` adds
   each loop's change in its reading to `measuredDeg` (sign from
@@ -322,7 +322,7 @@ any match op-mode yet.
   warning); the measured angle keeps its value (taking the command at each
   stop let it creep 70° on a jammed turret, 2026-12-19). The first
   stop after power-up, or after reads over 100 ms apart (which could hide a
-  whole encoder turn of 122.7°), is taken as it is. A read that moved more
+  whole encoder turn of 128.9°), is taken as it is. A read that moved more
   than twice `maxTurretDegPerS` allows (+5°) is skipped, up to 2 in a row: the
   analog output slewing through its wrap can be caught halfway, which counted
   a whole encoder turn wrong on 2026-12-16. A `measuredDeg` over 15° outside

@@ -800,25 +800,24 @@ object TurretConfig {
      * How far the turret may turn each way from the robot's front, degrees
      * CCW; aiming stops at these, or sooner where the servos run out of
      * range ([TurretSubsystem.reachDeg]). The hard stops, measured by hand in
-     * Turret Limits (2026-12-19), are −235° and +363°; these are 5° inside
+     * Turret Limits (2026-12-19), are −247° and +381°; these are 5° inside
      * them. The servos' safe positions ([RobotConfig.Turret.SERVO_POSITIONS])
      * may stop it sooner.
      */
-    @JvmField var minDeg = -230.0
-    @JvmField var maxDeg = 358.0
+    @JvmField var minDeg = -242.0
+    @JvmField var maxDeg = 376.0
 
     /**
      * Turret degrees per 1.0 of servo position; negative if a higher position
      * turns the turret clockwise. goBILDA 5-turn servos at
-     * [RobotConfig.Turret.SERVO_PWM]: 690 from 90° steps (Turret Servo Test log
-     * 185750), but on the robot the turret settles short in proportion to its
-     * angle: the trim it learned across Dec 19–20 logs is 4.4% of the angle
-     * (−4° at −90°, +11° at +180°), so 661.
+     * [RobotConfig.Turret.SERVO_PWM]: 694, from where the turret settled across
+     * the Dec 19–20 logs. Measured with the encoder, so it changes with
+     * [RobotConfig.Turret.ENCODER_TURNS_PER_TURRET_TURN] (661 at 60 teeth).
      */
-    @JvmField var degPerPosition = 661.0
+    @JvmField var degPerPosition = 694.0
 
-    /** How fast the turret really turns, degrees/second, for [TurretSubsystem.angleDeg]'s model: 245–258 peak, 230 fits 10–180° steps (log 185750). */
-    @JvmField var maxTurretDegPerS = 230.0
+    /** How fast the turret really turns, degrees/second, for [TurretSubsystem.angleDeg]'s model: 257–271 peak, 241 fits 10–180° steps (log 185750). */
+    @JvmField var maxTurretDegPerS = 241.0
 
     /**
      * How far the turret runs behind a new position, ms, for the same model: the

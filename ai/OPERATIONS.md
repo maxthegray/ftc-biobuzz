@@ -202,7 +202,7 @@ moves both (up/down 0.01, right/left 0.001), and the screen shows the positions.
 without turning them. Now (goBILDA 5-turn servos, 2026-12-19): meshed at 0.5
 facing the robot's front, so `forwardPosition` is 0.5. They run at 500–2500 µs
 (`RobotConfig.Turret.SERVO_PWM`, goBILDA's rated range), which reaches about
-±354°. `TurretConfig.minDeg`/`maxDeg` (Panels) are −230° and +358°, 5° inside the hard stops (−235°, +363°) measured in Turret Limits on 2026-12-19; past about +354° the servos run out first. If you mesh them differently, change it
+±347°. `TurretConfig.minDeg`/`maxDeg` (Panels) are −242° and +376°, 5° inside the hard stops (−247°, +381°) measured in Turret Limits on 2026-12-19; past about +347° the servos run out first. If you mesh them differently, change it
 and deploy before running the turret again. Then do steps 0–2.
 
 **After changing the turret servos** (goBILDA 5-turn ones went in on
@@ -213,16 +213,17 @@ their position), redo all of it:
    and `SERVO_POSITIONS` (narrow it for servos that break before their ends).
 2. **Mesh** at 0.5 facing front with Servo Zeroer: `forwardPosition` 0.5. Done
    2026-12-19.
-3. **`degPerPosition`:** 661 (2026-12-20: the trim learned on the robot across
-   Dec 19–20 logs was 4.4% of the angle at 690; the bench's 90° steps gave 690). **Turret Servo Test**, Cross (automatic, robot still, about
+3. **`degPerPosition`:** 694 (where the turret settled across the Dec 19–20 logs). It,
+   the limits and `maxTurretDegPerS` are measured with the encoder: a new
+   encoder gear scales them all. **Turret Servo Test**, Cross (automatic, robot still, about
    1.5 min): its `TURRET SCALE` event gives the value it should be.
 4. **Encoder direction:** turning left reads positive. Checked 2026-12-19.
 5. **Fighting:** the same run's `TURRET AMPS both / left / right` events, held
    at the front: both ≈ left + right alone. Much more means re-mesh.
 6. **Speed and delay:** its `TURRET STEP` events (10, 30, 90, 180° each way:
    start delay, peak speed, time to 90 %); have the log read for
-   `maxTurretDegPerS` and `servoLagMs`: 230°/s and 150 ms (log 185750:
-   245–258°/s peak, starting 85–105 ms late).
+   `maxTurretDegPerS` and `servoLagMs`: 241°/s and 150 ms (log 185750:
+   257–271°/s peak, starting 85–105 ms late).
 7. **Lead:** `leadMs` and `maxLeadDeg`, tracking a goal while the robot turns.
 8. **Stick:** `manualDegPerS` (230) must not
    be faster than the turret really turns.
@@ -233,9 +234,9 @@ their position), redo all of it:
    about 400°/s) and the read-glitch filter (twice `maxTurretDegPerS`).
    Check each against the Turret Servo Test log.
 10. **Hard stops and limits:** Turret Limits, then `minDeg` / `maxDeg` 5°
-    inside them (−230° / +358° from the old measurement).
+    inside them (−242° / +376° now).
 
-0. **Encoder:** hold **dpad left** through more than 115° of turret (one
+0. **Encoder:** hold **dpad left** through more than 129° of turret (one
    encoder turn): `encoder raw deg` must sweep 0–360 smoothly and wrap
    without a gap. A range that stops short means the ELC's analog
    span differs from `ENCODER_FULL_SCALE_VOLTS`.

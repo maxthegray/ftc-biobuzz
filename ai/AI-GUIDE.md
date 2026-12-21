@@ -420,7 +420,7 @@ implements the fault policy in lifecycle rule 5.
   5-turn) run at 500–2500 µs (`RobotConfig.Turret.SERVO_PWM`), and every turret
   servo write is clamped to `RobotConfig.Turret.SERVO_POSITIONS`. It commands an
   angle; the servos land on it and hold it. The ELC Encoder V2 (analog,
-  geared 176:60) is the turret angle (`measuredDeg`, jams included) and
+  geared 176:63) is the turret angle (`measuredDeg`, jams included) and
   checks each stop
   (`stopErrorDeg`); it has no zero to calibrate: `track` holds the front
 after Start until the first stop zeroes it there (`ZEROING`, ≤ 3 s). A camera frame is applied to where the turret (measured) and robot
