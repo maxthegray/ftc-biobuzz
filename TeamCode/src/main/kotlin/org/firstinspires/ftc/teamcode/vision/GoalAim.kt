@@ -9,6 +9,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tan
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.Clock
@@ -81,12 +82,15 @@ object GoalAimConfig {
  * [distanceIn] is that point's horizontal distance from the turret axis (the
  * shot model's input), [heightIn] its height above the tiles (a check on the
  * camera mount: about 59.5 in. for a raised CELL). Otherwise tx/ty are the
- * plain average of the visible tags and both are null.
+ * plain average of the visible tags and both are null. [yawDeg] is how far
+ * the turret must turn right to point at that spot ([GoalAim.turretYawDeg]);
+ * the turret aims by it, never by tx.
  */
 data class GoalSighting(
     val tagIds: List<Int>,
     val txDeg: Double,
     val tyDeg: Double,
+    val yawDeg: Double,
     val centred: Boolean = false,
     val distanceIn: Double? = null,
     val heightIn: Double? = null,
@@ -196,7 +200,7 @@ object GoalAim {
         val ids = seen.map { it.id }
         val avgTx = seen.map { it.txDeg }.average()
         val avgTy = seen.map { it.tyDeg }.average()
-        val plain = CellFit(GoalSighting(ids, avgTx, avgTy), along = null)
+        val plain = CellFit(GoalSighting(ids, avgTx, avgTy, turretYawDeg(avgTx, avgTy)), along = null)
 
         val located = seen.filter { it.centre != null }
         if (located.size < 2 || located.size != seen.size) return plain
@@ -252,14 +256,33 @@ object GoalAim {
      */
     private fun centredOn(seen: List<TagSighting>, middle: CameraPoint, along: CameraPoint, points: List<CameraPoint>): GoalSighting {
         val opening = openingCentre(middle, along)
+        val txDeg = seen.map { it.txDeg }.average() + opening.txDeg - points.map { it.txDeg }.average()
+        val tyDeg = seen.map { it.tyDeg }.average() + opening.tyDeg - points.map { it.tyDeg }.average()
         return GoalSighting(
             tagIds = seen.map { it.id },
-            txDeg = seen.map { it.txDeg }.average() + opening.txDeg - points.map { it.txDeg }.average(),
-            tyDeg = seen.map { it.tyDeg }.average() + opening.tyDeg - points.map { it.tyDeg }.average(),
+            txDeg = txDeg,
+            tyDeg = tyDeg,
+            yawDeg = turretYawDeg(txDeg, tyDeg, opening.rangeIn),
             centred = true,
             distanceIn = opening.distanceFromTurretIn,
             heightIn = opening.heightIn,
         )
+    }
+
+    /**
+     * How far the turret must turn right to point at what the camera sees at
+     * [txDeg], [tyDeg] (the Limelight's own angles, so its crosshair is kept)
+     * and [rangeIn] from the lens. Not tx: the camera is pitched up, so off
+     * the crosshair tx reads short of the turn (5.5° for 7.1° at the audience
+     * start, log 20261220-134706), and the lens is ahead of the turret's
+     * axis. Without a range, the turn about the lens.
+     */
+    fun turretYawDeg(txDeg: Double, tyDeg: Double, rangeIn: Double? = null): Double {
+        val ray = CameraPoint(tan(Math.toRadians(txDeg)), -tan(Math.toRadians(tyDeg)), 1.0)
+        if (rangeIn == null) return Math.toDegrees(atan2(ray.x, Level.of(ray).forward))
+        val s = rangeIn / ray.rangeIn
+        val p = CameraPoint(ray.x * s, ray.y * s, ray.z * s)
+        return Math.toDegrees(atan2(p.x, p.forwardOfTurretIn))
     }
 
     /**

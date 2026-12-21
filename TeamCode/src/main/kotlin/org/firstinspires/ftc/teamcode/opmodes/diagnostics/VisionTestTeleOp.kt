@@ -41,7 +41,7 @@ class VisionTestTeleOp : OpModeBase() {
                 val goal = GoalAim.goal(alliance, limelight.tags)
                 put("$alliance goal", goal?.let { g ->
                     val centring = g.distanceIn?.let { "centred, ${it.f()} in away, ${g.heightIn?.f()} in high" } ?: "average"
-                    "tags ${g.tagIds} tx ${g.txDeg.f()} ty ${g.tyDeg.f()} ($centring)"
+                    "tags ${g.tagIds} tx ${g.txDeg.f()} ty ${g.tyDeg.f()} turn ${g.yawDeg.f()} ($centring)"
                 } ?: "none")
             }
         }

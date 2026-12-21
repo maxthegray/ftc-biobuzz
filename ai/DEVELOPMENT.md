@@ -346,7 +346,8 @@ any match op-mode yet.
   goal in view or while `override` (R3 in Match) is held. `CAMERA`: every
   new frame (~90 a second) puts the goal at the turret's angle (`angleDeg`) when its
   image was taken (`LimelightSubsystem.captureNanos`, about 50 ms back, from a
-  1 s history of target, angle and robot heading) minus `tx`, less the
+  1 s history of target, angle and robot heading) minus the goal's turn
+  (`GoalSighting.yawDeg`, not `tx`; see Vision), less the
   robot's turn since (`goalAngleDeg`). The target jumps
   straight there. While the goal is still (its field
   direction moving under `goalStillDegPerS`, `goalRateDegPerS`), errors under
@@ -478,6 +479,14 @@ decides where to aim:
   a fit (the HIVE pivots) and resets when the CELL changes. Without it, a lone
   tag is aimed at as it is. `GoalSighting.centred` says whether it aims at the
   opening.
+- **The turret turns by `yawDeg`, never `tx`.** `GoalAim.turretYawDeg` turns
+  the goal's tx/ty (the Limelight's own, so its crosshair is kept) into how
+  far the turret must turn right: the ray un-pitched and, with the opening's
+  range, measured from the turret's axis 4.7 in behind the lens. The camera is
+  pitched up 40°, so off the crosshair tx reads about a quarter short: at the
+  audience start the turret sat 7.1° off and tx said 5.5°, so `goalAngleDeg`
+  (Black Box's dashed line) sat between the tags' middle and the camera's ray
+  (log 20261220-134706). A sighting without a range turns about the lens.
 - **No goal in view:** in teleop the operator turns the turret toward the
   HIVE by hand. Auto knows its pose, so it aims at our CELL on the robot's
   half of the field (`GoalAim.odometryBearingRad`), taking it to be raised.

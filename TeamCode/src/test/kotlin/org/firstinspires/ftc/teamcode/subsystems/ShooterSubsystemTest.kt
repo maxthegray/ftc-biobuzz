@@ -261,7 +261,7 @@ class ShooterSubsystemTest {
         goalTx = 10.0
         Scheduler.schedule(
             turret.track(
-                goal = { goalTx?.let { GoalSighting(listOf(34), it, 10.0, centred = centred) } },
+                goal = { goalTx?.let { GoalSighting(listOf(34), it, 10.0, yawDeg = it, centred = centred) } },
                 captureNanos = { clock.nanos() },
                 robotHeading = { 0.0 },
                 robotVelocity = { Velocity.zero() },

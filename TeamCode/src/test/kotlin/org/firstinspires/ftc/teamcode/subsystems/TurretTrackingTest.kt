@@ -73,7 +73,7 @@ class TurretTrackingTest {
 
     private fun track() = Scheduler.schedule(
         turret.track(
-            goal = { tx?.let { GoalSighting(listOf(34), it, 10.0, distanceIn = distanceIn) } },
+            goal = { tx?.let { GoalSighting(listOf(34), it, 10.0, yawDeg = it, distanceIn = distanceIn) } },
             captureNanos = { captureNs },
             robotHeading = { Math.toRadians(headingDeg) },
             robotVelocity = { velocity },
@@ -305,7 +305,7 @@ class TurretTrackingTest {
     @Test
     fun stoppingKeepsTheAngleButDropsTheGoal() {
         val command = turret.track(
-            goal = { GoalSighting(listOf(34), 10.0, 10.0) },
+            goal = { GoalSighting(listOf(34), 10.0, 10.0, yawDeg = 10.0) },
             captureNanos = { 1L },
             robotHeading = { 0.0 },
             robotVelocity = { Velocity(0.0, 0.0, 0.5) },

@@ -1,7 +1,10 @@
 package org.firstinspires.ftc.teamcode.vision
 
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
+import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -67,6 +70,26 @@ class OpeningCentreTest {
             assertEquals("row turned $rowYaw°", opening.toCamera().txDeg, g.txDeg, 1e-9)
             assertEquals("row turned $rowYaw°", opening.toCamera().distanceFromTurretIn, g.distanceIn!!, 1e-9)
         }
+    }
+
+    @Test
+    fun theTurretTurnsToTheOpeningAboutItsAxisNotByTx() {
+        for ((left, rowYaw) in listOf(-12.0 to 0.0, -12.0 to 40.0, 6.0 to -30.0, 0.0 to 0.0)) {
+            val (opening, tags) = cell(ahead = 50.0, left = left, up = 40.0, rowYawDeg = rowYaw)
+            val g = GoalAim.goal(Alliance.BLUE, tags)!!
+            val turn = Math.toDegrees(atan2(-opening.left, opening.forward + RobotConfig.Turret.LENS_FORWARD_OF_AXIS_IN))
+            assertEquals("left $left, row turned $rowYaw°", turn, g.yawDeg, 1e-9)
+            if (left != 0.0) assertTrue("tx must read well short of the turn here", abs(g.txDeg) < 0.9 * abs(g.yawDeg))
+        }
+    }
+
+    @Test
+    fun oneTagAloneTurnsByItsDirectionFromTheLens() {
+        val (_, tags) = cell(ahead = 50.0, left = -12.0, up = 40.0, rowYawDeg = 0.0)
+        val tag = tags.first()
+        val g = GoalAim.goal(Alliance.BLUE, listOf(tag))!!
+        val lens = Level.of(tag.centre!!)
+        assertEquals(Math.toDegrees(atan2(-lens.left, lens.forward)), g.yawDeg, 1e-9)
     }
 
     @Test

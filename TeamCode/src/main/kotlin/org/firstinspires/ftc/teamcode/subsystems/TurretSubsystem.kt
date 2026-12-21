@@ -170,7 +170,7 @@ class TurretSubsystem(
     var aimMode: AimMode = AimMode.NONE
         private set
 
-    /** The goal's `tx` while tracking sees it, else NaN. */
+    /** The goal's `tx` while tracking sees it, else NaN. The turret aims by `GoalSighting.yawDeg`, not this. */
     var goalTxDeg: Double = Double.NaN
         private set
 
@@ -377,7 +377,8 @@ class TurretSubsystem(
      * + robot heading, degrees CCW), for `GoalLock`. [captureNanos] is when the camera took the current frame's image
      * (`LimelightSubsystem.captureNanos`, `System.nanoTime`); [robotHeading]
      * is the robot's heading, radians CCW (`drive.pose.heading`). The image is
-     * about 50 ms old when it arrives, so its `tx` is applied to where the
+     * about 50 ms old when it arrives, so its turn (`GoalSighting.yawDeg`,
+     * not `tx`) is applied to where the
      * turret ([angleDeg]) and robot were then, not now, so the servos' delay
      * can't make it overshoot. The target jumps straight to
      * the goal and ignores errors under [TurretConfig.cameraDeadbandDeg].
@@ -425,7 +426,7 @@ class TurretSubsystem(
 
             val captureNs = captureNanos()
             val cameraYawDeg = history.at(captureNs)?.let { it.angleDeg + it.headingDeg } ?: Double.NaN
-            val sighting = goal(cameraYawDeg)?.takeIf { it.txDeg.isFinite() }
+            val sighting = goal(cameraYawDeg)?.takeIf { it.yawDeg.isFinite() }
             goalTxDeg = sighting?.txDeg ?: Double.NaN
             goalCentred = sighting?.centred ?: false
             goalDistanceIn = sighting?.distanceIn ?: Double.NaN
@@ -517,7 +518,7 @@ class TurretSubsystem(
         val sinceLastS = ((captureNs - frameCaptureNs) / 1e9).coerceIn(0.0, 0.1)
         frameCaptureNs = captureNs
         val then = history.at(captureNs)
-        frameGoalDeg = (then?.angleDeg ?: angleDeg) - sighting.txDeg
+        frameGoalDeg = (then?.angleDeg ?: angleDeg) - sighting.yawDeg
         frameHeadingDeg = then?.headingDeg ?: headingDeg
         updateGoalRate(frameGoalDeg + frameHeadingDeg, sinceLastS)
         // Early in a swing the turret still sees the goal a whole turn from the aim.

@@ -88,7 +88,7 @@ class TurretEncoderTest {
         physicalDeg = 40.0
         Scheduler.schedule(
             turret.track(
-                goal = { GoalSighting(listOf(34), 20.0, 10.0) },
+                goal = { GoalSighting(listOf(34), 20.0, 10.0, yawDeg = 20.0) },
                 captureNanos = { clock.nanos() },
                 robotHeading = { 0.0 },
                 robotVelocity = { Velocity.zero() },
@@ -292,7 +292,7 @@ class TurretEncoderTest {
         physicalDeg = 7.0
         Scheduler.schedule(
             turret.track(
-                goal = { GoalSighting(listOf(34), 2.0, 10.0) },
+                goal = { GoalSighting(listOf(34), 2.0, 10.0, yawDeg = 2.0) },
                 captureNanos = { clock.nanos() },
                 robotHeading = { 0.0 },
                 robotVelocity = { Velocity.zero() },
@@ -397,7 +397,7 @@ class TurretEncoderTest {
     ) {
         Scheduler.schedule(
             turret.track(
-                goal = { seenTx?.let { GoalSighting(listOf(34), it, 10.0) } },
+                goal = { seenTx?.let { GoalSighting(listOf(34), it, 10.0, yawDeg = it) } },
                 captureNanos = { clock.nanos() - 50_000_000L },
                 robotHeading = { Math.toRadians(wrappedHeadingDeg) },
                 robotVelocity = { Velocity(0.0, 0.0, Math.toRadians(turnDegPerS)) },
@@ -553,7 +553,7 @@ class TurretEncoderTest {
         startAt(0.0)
         Scheduler.schedule(
             turret.track(
-                goal = { tx?.let { GoalSighting(listOf(34), it, 10.0, centred = true, distanceIn = distanceIn) } },
+                goal = { tx?.let { GoalSighting(listOf(34), it, 10.0, yawDeg = it, centred = true, distanceIn = distanceIn) } },
                 captureNanos = { clock.nanos() - 50_000_000L },
                 robotHeading = { Math.toRadians(odometryHeadingDeg) },
                 robotVelocity = { odometryVelocity },

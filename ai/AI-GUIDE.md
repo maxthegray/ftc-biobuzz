@@ -407,7 +407,9 @@ implements the fault policy in lifecycle rule 5.
   lock remembers the row's direction in the field's frame (turned by turret
   angle + robot heading at the image) for 3 s, so a single tag still aims at
   the middle from any angle. Tag **rotations** are never used: the
-  Limelight's angle order is unverified. In teleop the operator aims roughly
+  Limelight's angle order is unverified. The turret turns by
+  `GoalSighting.yawDeg` (tx/ty un-pitched, about the turret's axis), never
+  by `tx`, which reads about a quarter short off the crosshair. In teleop the operator aims roughly
   with the right stick until the camera sees the goal, which then takes over
   (R3 + stick overrides). Only Red Teleop touches x/y: the HIVE tags correct
   it (`TagFix`), and once the pose is known it aims by odometry at our CELL
