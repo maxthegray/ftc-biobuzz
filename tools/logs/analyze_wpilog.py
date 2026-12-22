@@ -10,6 +10,12 @@ the text one-pager, plus a channel manifest and the full event timeline) for
 programmatic post-match debugging. --channel adds the full [tSec, value]
 series for the named channels.
 
+To ask something narrow instead (one line of JSON, only the answer):
+
+    ... --where 'battery<11' --where 'Shooter/atSpeed=false' [file]
+    ... --channel battery --stats [file]
+    ... --channel 'pose[0]' --from 20 --to 25 [file]
+
 Times count from the op-mode start event, like the driver station clock and
 Black Box; init is negative. The JSON's `clock` says which zero was used and
 `opModeStartLogSec` where it falls in the log. A log whose op-mode never
@@ -35,6 +41,7 @@ faults, and the event timeline.
 
 import glob
 import os
+import operator
 import re
 import statistics
 import struct
@@ -529,6 +536,125 @@ def dump_channels(records, names, zero=0.0):
     return out
 
 
+# Numbers are logged every loop, so one that goes quiet (follow/* off a path) is unknown after
+# this long. Current is read less often (up to 2.25 s apart in match logs). Strings and these
+# counters are logged only when they change and hold until then.
+HOLD_US = 1_000_000
+CURRENT_HOLD_US = 2_500_000
+ON_CHANGE = {"commands/lost"}
+RECORD_CHANNELS = {"events", "commands/events"}
+CONDITION_RE = re.compile(r"\s*(.+?)\s*(<=|>=|!=|==|<|>|=)\s*(.*?)\s*")
+COMPARE = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge,
+           "=": operator.eq, "==": operator.eq, "!=": operator.ne}
+
+
+def read_channel(records, types, name):
+    """(type, samples) for "channel" or "array[index]"; a sample too short for the index is None."""
+    indexed = re.fullmatch(r"(.+)\[(\d+)\]", name)
+    base = indexed.group(1) if indexed else name
+    if base not in records:
+        raise ValueError(f"{base} has no readable samples in this log" if base in types
+                         else f"no channel named {base} in this log")
+    type_name, series = types[base], records[base]
+    if not indexed:
+        return type_name, series
+    if not type_name.endswith("[]"):
+        raise ValueError(f"{base} is not an array")
+    i = int(indexed.group(2))
+    return type_name[:-2], [(ts, v[i] if i < len(v) else None) for ts, v in series]
+
+
+def condition_spans(records, types, condition, log_end):
+    parsed = CONDITION_RE.fullmatch(condition)
+    if not parsed:
+        raise ValueError(f"{condition!r} is not CHANNEL<op>VALUE")
+    name, op, text = parsed.groups()
+    type_name, series = read_channel(records, types, name)
+    try:
+        if type_name in ("double", "int64"):
+            wanted = float(text)
+        elif type_name in ("string", "boolean") and op in ("=", "==", "!="):
+            wanted = text if type_name == "string" else {"true": True, "false": False}[text.lower()]
+        else:
+            raise ValueError
+    except (ValueError, KeyError):
+        raise ValueError(f"cannot test {condition!r}: {name} is {type_name}") from None
+
+    hold = CURRENT_HOLD_US if name.endswith("currentAmps") else HOLD_US
+    holds_forever = type_name == "string" or name in ON_CHANGE
+    spans = []
+    for i, (ts, value) in enumerate(series):
+        if value is None or value != value or not COMPARE[op](value, wanted):
+            continue
+        end = series[i + 1][0] if i + 1 < len(series) else log_end
+        if not holds_forever:
+            end = min(end, ts + hold)
+        if spans and ts <= spans[-1][1]:
+            spans[-1][1] = end
+        else:
+            spans.append([ts, end])
+    return spans
+
+
+def intersect(a, b):
+    out, i, j = [], 0, 0
+    while i < len(a) and j < len(b):
+        start, end = max(a[i][0], b[j][0]), min(a[i][1], b[j][1])
+        if start < end:
+            out.append([start, end])
+        if a[i][1] < b[j][1]:
+            i += 1
+        else:
+            j += 1
+    return out
+
+
+def summarize(type_name, name, values):
+    if type_name not in ("double", "int64", "boolean"):
+        raise ValueError(f"no stats for {name}: it is {type_name}" +
+                         (f", ask for {name}[0]" if type_name.endswith("[]") else ""))
+    finite = [float(v) for v in values if v == v]
+    out = {"count": len(values), "nan": len(values) - len(finite),
+           "min": None, "mean": None, "median": None, "max": None}
+    if finite:
+        out.update(min=min(finite), mean=round(statistics.fmean(finite), 4),
+                   median=statistics.median(finite), max=max(finite))
+    return out
+
+
+def query(records, types, channels=(), stats=False, where=(), t_from=None, t_to=None, zero=0.0):
+    """Answer a narrow question. Times in and out are seconds on the clock that starts at zero."""
+    log_start = min((s[0][0] for s in records.values()), default=0)
+    log_end = max((s[-1][0] for s in records.values()), default=0)
+    start = log_start if t_from is None else round((t_from + zero) * 1e6)
+    end = log_end if t_to is None else round((t_to + zero) * 1e6)
+    seconds = lambda ts: round(ts / 1e6 - zero, 4)
+    if start > end or start > log_end or end < log_start:
+        raise ValueError(f"nothing in that window: the log runs from {seconds(log_start)} "
+                         f"to {seconds(log_end)} s")
+
+    out = {}
+    if where:
+        spans = [[start, end]]
+        for condition in where:
+            spans = intersect(spans, condition_spans(records, types, condition, log_end))
+        out["where"] = {"conditions": list(where), "count": len(spans),
+                        "totalSec": round(sum(b - a for a, b in spans) / 1e6, 3),
+                        "periods": [[seconds(a), seconds(b)] for a, b in spans]}
+
+    for name in channels:
+        type_name, series = read_channel(records, types, name)
+        inside = [(ts, v) for ts, v in series if start <= ts <= end and v is not None]
+        if stats:
+            out.setdefault("stats", {})[name] = summarize(type_name, name, [v for _, v in inside])
+            continue
+        if type_name == "string" and name not in RECORD_CHANNELS:
+            if not inside or inside[0][0] > start:
+                inside = [sample for sample in series if sample[0] < start][-1:] + inside
+        out.setdefault("series", {})[name] = [[seconds(ts), v] for ts, v in inside]
+    return out
+
+
 _RUN_TIMESTAMP_RE = re.compile(r"-(\d{8})-(\d{6})-(\d{3})-.*[.]wpilog$")
 
 
@@ -565,12 +691,44 @@ def main():
     parser.add_argument("--channel", metavar="NAME[,NAME...]",
                         help="with --json, also dump full [tSec, value] series for these "
                              "comma-separated channels (e.g. battery,Lift/outputPower)")
+    parser.add_argument("--stats", action="store_true",
+                        help="min/mean/median/max of each --channel instead of its series")
+    parser.add_argument("--where", action="append", default=[], metavar="CONDITION",
+                        help="periods when CHANNEL<op>VALUE held, op one of < <= > >= = != "
+                             "(e.g. 'battery<11'); repeat to require all of them")
+    parser.add_argument("--from", dest="t_from", type=float, metavar="SEC",
+                        help="only from this time, in seconds from the op-mode start")
+    parser.add_argument("--to", dest="t_to", type=float, metavar="SEC", help="only up to this time")
     args = parser.parse_args()
+    names = [n for n in (args.channel or "").split(",") if n]
+    asking = args.stats or bool(args.where) or args.t_from is not None or args.t_to is not None
+    if args.stats and not names:
+        parser.error("--stats needs --channel")
+    if asking and not names and not args.where:
+        parser.error("--from and --to need --channel or --where")
 
     paths = resolve_paths(args.paths)
     if not paths:
         print("no .wpilog files under ./robot-logs — run `make pull-logs` first", file=sys.stderr)
         return 1
+
+    if asking:
+        import json
+        answers = []
+        for path in paths:
+            records, channel_types, truncated = parse_wpilog(path)
+            report = build_report(records, channel_types, path, truncated)
+            zero = clock_zero(report)
+            try:
+                answer = query(records, channel_types, names, args.stats, args.where,
+                               args.t_from, args.t_to, zero)
+            except ValueError as error:
+                print(f"{path}: {error}", file=sys.stderr)
+                return 1
+            answers.append({"file": path, "clock": "op-mode start" if zero else "log start",
+                            "truncated": truncated, **answer})
+        print(json.dumps(answers[0] if len(answers) == 1 else answers, separators=(",", ":")))
+        return 0
 
     if args.json:
         import json
@@ -580,7 +738,6 @@ def main():
             report = build_report(records, channel_types, path, truncated)
             bundle = to_json_dict(report)
             if args.channel:
-                names = [n for n in args.channel.split(",") if n]
                 bundle["series"] = dump_channels(records, names, clock_zero(report))
             bundles.append(bundle)
         print(json.dumps(bundles[0] if len(bundles) == 1 else bundles, indent=2))

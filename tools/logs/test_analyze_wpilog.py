@@ -1,3 +1,6 @@
+import contextlib
+import io
+import json
 import os
 import struct
 import sys
@@ -247,6 +250,123 @@ class AnalyzeWpiLogTest(unittest.TestCase):
         report = analyze_wpilog.build_report({"events": [(500_000, "init TeleOp")]}, {"events": "string"}, "init.wpilog")
         bundle = analyze_wpilog.to_json_dict(report)
         self.assertEqual(("log start", None, 0.5), (bundle["clock"], bundle["opModeStartLogSec"], bundle["events"][0]["tSec"]))
+
+
+class QueryTest(unittest.TestCase):
+    TYPES = {"events": "string", "battery": "double", "ready": "boolean", "mode": "string",
+             "pose": "double[]", "error": "double"}
+
+    def records(self):
+        s = 1_000_000
+        return {
+            "events": [(2 * s, "start")],
+            "battery": [(2 * s, 12.0), (3 * s, 10.0), (3 * s + 500_000, 10.5), (4 * s, 12.0), (5 * s, 9.0),
+                        (5 * s + 500_000, 12.0)],
+            "ready": [(2 * s, True), (3 * s, True), (3 * s + 500_000, False), (4 * s + 500_000, False), (5 * s, True)],
+            "mode": [(2 * s, "TELEOP"), (8 * s, "IDLE")],
+            "pose": [(2 * s, [1.0, 2.0]), (3 * s, [3.0]), (4 * s, [5.0, 6.0])],
+            "error": [(2 * s, 1.0), (3 * s, float("nan")), (4 * s, 3.0)],
+        }
+
+    def query(self, **kwargs):
+        return analyze_wpilog.query(self.records(), self.TYPES, zero=2.0, **kwargs)
+
+    def periods(self, *conditions, **kwargs):
+        return self.query(where=list(conditions), **kwargs)["where"]["periods"]
+
+    def test_where_reports_periods_count_and_total_on_the_op_mode_clock(self):
+        self.assertEqual({"conditions": ["battery<11"], "count": 2, "totalSec": 1.5,
+                          "periods": [[1.0, 2.0], [3.0, 3.5]]},
+                         self.query(where=["battery<11"])["where"])
+
+    def test_where_needs_every_condition_at_once(self):
+        self.assertEqual([[1.5, 2.0]], self.periods("battery<11", "ready=false"))
+
+    def test_where_compares_booleans_strings_and_array_elements(self):
+        self.assertEqual([[0.0, 6.0]], self.periods("mode=TELEOP"))
+        self.assertEqual([[0.0, 1.5], [3.0, 4.0]], self.periods("ready = true", "battery>=9"))
+        self.assertEqual([[2.0, 3.0]], self.periods("pose[1]>=6"))
+
+    def test_a_number_that_stops_being_logged_is_not_held_forever(self):
+        self.assertEqual([[2.0, 3.0]], self.periods("error>2"))
+
+    def test_current_channels_are_sampled_slowly_and_hold_longer(self):
+        records = {"a/currentAmps": [(0, 5.0), (2_200_000, 5.0), (9_000_000, 0.0)]}
+        answer = analyze_wpilog.query(records, {"a/currentAmps": "double"}, where=["a/currentAmps>1"])
+        self.assertEqual([[0.0, 4.7]], answer["where"]["periods"])
+
+    def test_nan_never_matches(self):
+        self.assertEqual([[0.0, 1.0], [2.0, 3.0]], self.periods("error!=2"))
+
+    def test_window_clips_periods(self):
+        self.assertEqual([[1.5, 2.0], [3.0, 3.2]], self.periods("battery<11", t_from=1.5, t_to=3.2))
+
+    def test_window_limits_series_and_keeps_the_string_already_in_force(self):
+        series = self.query(channels=["battery", "mode", "pose[0]"], t_from=1.0, t_to=2.0)["series"]
+        self.assertEqual([[1.0, 10.0], [1.5, 10.5], [2.0, 12.0]], series["battery"])
+        self.assertEqual([[0.0, "TELEOP"]], series["mode"])
+        self.assertEqual([[1.0, 3.0], [2.0, 5.0]], series["pose[0]"])
+        self.assertEqual([[0.0, 12.0]], self.query(channels=["battery"], t_to=0.0)["series"]["battery"])
+
+    def test_stats_ignore_nan_and_count_it(self):
+        stats = self.query(channels=["error", "pose[1]"], stats=True)["stats"]
+        self.assertEqual({"count": 3, "nan": 1, "min": 1.0, "mean": 2.0, "median": 2.0, "max": 3.0}, stats["error"])
+        self.assertEqual({"count": 2, "nan": 0, "min": 2.0, "mean": 4.0, "median": 4.0, "max": 6.0}, stats["pose[1]"])
+        empty = self.query(channels=["error"], stats=True, t_from=1.0, t_to=1.0)["stats"]["error"]
+        self.assertEqual({"count": 1, "nan": 1, "min": None, "mean": None, "median": None, "max": None}, empty)
+
+    def test_double_equals_means_equals(self):
+        self.assertEqual([[0.0, 6.0]], self.periods("mode==TELEOP"))
+
+    def test_a_channel_with_no_samples_is_not_called_missing(self):
+        types = {**self.TYPES, "follow/x": "double"}
+        with self.assertRaisesRegex(ValueError, "no readable samples"):
+            analyze_wpilog.query(self.records(), types, where=["follow/x>1"], zero=2.0)
+
+    def test_a_window_outside_the_run_is_an_error_naming_the_run(self):
+        for window in ({"t_from": 100.0}, {"t_to": -100.0}, {"t_from": 3.0, "t_to": 2.0}):
+            with self.subTest(**window), self.assertRaisesRegex(ValueError, "0.0 to 6.0"):
+                self.query(channels=["battery"], **window)
+
+    def test_mistakes_are_errors_instead_of_empty_answers(self):
+        for kwargs in ({"channels": ["batery"]}, {"where": ["batery<11"]}, {"where": ["battery"]},
+                       {"where": ["battery<low"]}, {"where": ["ready<1"]}, {"where": ["pose>1"]},
+                       {"channels": ["mode"], "stats": True}, {"channels": ["pose"], "stats": True},
+                       {"channels": ["battery[0]"]}):
+            with self.subTest(**kwargs), self.assertRaises(ValueError):
+                self.query(**kwargs)
+
+
+class QueryCommandLineTest(unittest.TestCase):
+    def run_main(self, *args):
+        records = ({"battery": [(1_000_000, 10.0), (1_500_000, 12.0)]}, {"battery": "double"}, False)
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(analyze_wpilog, "parse_wpilog", return_value=records), \
+                mock.patch.object(sys, "argv", ["analyze_wpilog.py", "run.wpilog", *args]), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = analyze_wpilog.main()
+            except SystemExit as exit_:
+                code = exit_.code
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_query_prints_only_its_answer_on_one_line(self):
+        code, out, _ = self.run_main("--where", "battery<11")
+        self.assertEqual((0, 1), (code, len(out.splitlines())))
+        self.assertEqual(["file", "clock", "truncated", "where"], list(json.loads(out)))
+
+    def test_from_zero_is_a_window(self):
+        _, out, _ = self.run_main("--channel", "battery", "--from", "0")
+        self.assertEqual(["file", "clock", "truncated", "series"], list(json.loads(out)))
+
+    def test_bad_queries_exit_nonzero_with_the_reason(self):
+        for args, reason in ((["--where", "nope<1"], "nope"), (["--stats"], "--channel"),
+                             (["--from", "1"], "--channel")):
+            with self.subTest(args=args):
+                code, out, err = self.run_main(*args)
+                self.assertNotEqual(0, code)
+                self.assertEqual("", out)
+                self.assertIn(reason, err)
 
 
 if __name__ == "__main__":

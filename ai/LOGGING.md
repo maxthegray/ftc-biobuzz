@@ -233,15 +233,34 @@ usually the TeleOp; for an auton problem pass the auto's log
 `events`. When a log doesn't determine the cause, give ranked hypotheses and
 the one channel or reproduction that decides it.
 
+### Narrow queries
+
+These print only the answer, as one line of JSON, in Black Box's times:
+
+```sh
+python3 tools/logs/analyze_wpilog.py --where 'battery<11' --where 'Shooter/atSpeed=false' <log>
+python3 tools/logs/analyze_wpilog.py --channel battery,Turret/aimErrorDeg --stats <log>
+python3 tools/logs/analyze_wpilog.py --channel 'pose[0],driveMode' --from 20 --to 25 <log>
+```
+
+- `--where` returns the periods when every condition held (`< <= > >= = !=`;
+  booleans and strings take `=` and `!=`). NaN never matches. A number holds
+  until its next sample, at most 1 s (2.5 s for `currentAmps`); a string holds
+  until it changes.
+- `--stats` gives count, NaN count, min, mean, median and max over the samples.
+- `--from`/`--to` limit `--channel`, `--stats` and `--where`.
+- `name[i]` picks one element of an array channel.
+
 ### Assistant workflow
 
 When the user is plugged into the hub and reports a match problem, run
 **`make pull-logs 2`**, then
 `python3 tools/logs/analyze_wpilog.py --json robot-logs/<file>`, anchor on the stated symptom, and drill into channels with
-`python3 tools/logs/analyze_wpilog.py --json --channel <name,name> robot-logs/<file>`.
+[narrow queries](#narrow-queries). Dump a whole series
+(`--json --channel <name,name>`) only when those don't explain it.
 The auton run is usually the second pulled file. For "what was it doing":
 read `commandFailures`, then the `commandExecutions` overlapping the symptom
-time, then `--channel commands/active,driveMode,pose` around it. State the
+time, then `--channel commands/active,driveMode,pose --from <s> --to <s>` around it. State the
 coverage: an absent command may simply be unlogged.
 
 ### Watching the robot on AdvantageScope's 2D field
