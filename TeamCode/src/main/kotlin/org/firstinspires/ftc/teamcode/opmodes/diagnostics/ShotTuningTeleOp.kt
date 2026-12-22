@@ -36,12 +36,12 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **Triangle**: flywheel on / off at the test RPM and hood.
  *  - **Dpad up / down**: RPM +/- 50.
  *  - **Dpad right / left**: hood +/- 0.01.
- *  - **Cross**: burst. Opens the blocker once the flywheel is at speed and
+ *  - **Cross**: burst. Opens the aperture once the flywheel is at speed and
  *    runs the feeder and intake at full power for [ShotTuningConfig.feedMs].
  *    **Circle**: abort it.
  *  - **Square**: mark the last burst as all four balls in (`MADE` event).
  *  - **R1 / L1** (held): intake forward / backward at full power.
- *  - **R2 / L2** (held): feeder forward / backward at full power, blocker
+ *  - **R2 / L2** (held): feeder forward / backward at full power, aperture
  *    closed, to prime balls. A burst overrides these while it runs.
  *  - **Left stick X**: turn the turret while no goal is in view (or tracking is off).
  *  - **L3** (left stick press): goal tracking on / off (on at start). Off, the

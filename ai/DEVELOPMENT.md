@@ -14,7 +14,7 @@ owns its motors and sensors, and nothing else touches them. It keeps a
 *target*, like `power = 0.0`.
 
 **A command is something a subsystem is doing**: "run the intake", "drive
-this path", "hold the blocker closed". A command has four parts, all
+this path", "hold the aperture closed". A command has four parts, all
 optional:
 
 ```kotlin
@@ -40,7 +40,7 @@ handling. The single exception is the drive's localizer-fault fallback,
 which nothing can replace.
 
 **A default command is what a subsystem does when nothing else is using
-it**: stick driving for the drive, "blocker closed" for the transfer. It
+it**: stick driving for the drive, "aperture closed" for the transfer. It
 comes back by itself when the other command ends.
 
 **Every loop runs in the same order:**
@@ -113,7 +113,7 @@ Rules:
   `logged()` command only), but **not** when the op-mode stops or an
   unlogged command crashes: `stop()` and `onCommandFault()` make the
   mechanism safe then.
-- Only make things safe in `setEnd` (power to 0, blocker closed). Ivy can
+- Only make things safe in `setEnd` (power to 0, aperture closed). Ivy can
   run it for a command that never started, or twice, so it must not start
   anything or count anything. AI-GUIDE.md shows the pattern if you need to.
 - Bench rigs without the drivetrain override `requiredDevices`:
@@ -274,25 +274,25 @@ Season mechanisms live in `subsystems/` next to the drive: `IntakeSubsystem`,
 `flowerRight`), both `up()` or both `collect()`; it starts up. Each servo's
 two positions are in `FlowerConfig`, not measured yet: find them in Flower
 Test (dpad left/right picks the state, Square the servo, dpad up/down nudges by 0.1
-it; drive, intake on R1/L1, feeder on R2/L2 with the blocker closed). Not in
+it; drive, intake on R1/L1, feeder on R2/L2 with the aperture closed). Not in
 any match op-mode yet.
 
 **Intake and Transfer:**
 - Names are in `RobotConfig.Intake` / `RobotConfig.Transfer`.
-- Powers, blocker positions and the blocker travel time are in
+- Powers, aperture positions and the aperture travel time are in
   `IntakeConfig` / `TransferConfig`: not tuned yet (use Panels), except
-  the blocker's closed 0.25 / open 1.0 (measured in Blocker Test).
+  the aperture's closed 0.25 / open 1.0 (measured in Aperture Test).
 - Intake: `collect()` / `eject()`.
-- Transfer owns the feeder motor and the blocker servo together, so the motor
-  never pushes into a closed blocker:
-  - `hold()` is the default (blocker closed, motor off);
-  - `stage()` pushes balls up against the closed blocker;
-  - `feed(openNow, ready)` is one mag dump: the blocker opens the first time
+- Transfer owns the feeder motor and the aperture servo together, so the motor
+  never pushes into a closed aperture:
+  - `hold()` is the default (aperture closed, motor off);
+  - `stage()` pushes balls up against the closed aperture;
+  - `feed(openNow, ready)` is one mag dump: the aperture opens the first time
     `ready` is true (at once with `openNow`, as Burst does during spin-up) and
     stays open until it ends; the motor runs while `ready`, after
-    `blockerTravelMs`;
-  - `reverse()` runs the motor backwards with the blocker closed;
-  - `manual(tps, open)` is for testing: any velocity, blocker as asked.
+    `apertureTravelMs`;
+  - `reverse()` runs the motor backwards with the aperture closed;
+  - `manual(tps, open)` is for testing: any velocity, aperture as asked.
 - The intake runs on a power (`collect`, `eject`, `manual`).
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
 - Match RED / Match BLUE and Shoot Test register them; `init` fails on a missing device.
@@ -424,7 +424,7 @@ any match op-mode yet.
 | R1 (hold) | collect: intake and transfer staging |
 | L1 (hold) | eject: intake and transfer reversed |
 | Triangle | toggle flywheel pre-spin for the goal distance (kept through R2, resumes on release; shown as `pre-spin` in telemetry) |
-| R2 (hold) | dump the mag: spin for the goal distance; the blocker opens at the first `readyToFire` and stays open until release; transfer and intake run only while `readyToFire` (pause while the flywheel recovers) |
+| R2 (hold) | dump the mag: spin for the goal distance; the aperture opens at the first `readyToFire` and stays open until release; transfer and intake run only while `readyToFire` (pause while the flywheel recovers) |
 
 The newest command wins: R1 or L1 during R2 cancels the shot, so press R2 again afterwards.
 

@@ -509,8 +509,9 @@ export function createCharts({seek, saveLayout, onWindow}) {
       Vision: ['Limelight/frameAgeMs', 'Limelight/frameIntervalMs'],
     }[preset];
     chart.keys = [];
-    // The blocker is only open or closed: a strip under the graph, not a line lost beside the RPM.
-    if (preset === 'Shooter' && !chart.discreteKeys.includes('Transfer/blockerOpen')) chart.discreteKeys.unshift('Transfer/blockerOpen');
+    // The aperture (the blocker in older logs) is only open or closed: a strip under the graph, not a line lost beside the RPM.
+    const aperture = ['Transfer/apertureOpen', 'Transfer/blockerOpen'].find(key => state.discreteOptions.some(option => option.key === key));
+    if (preset === 'Shooter' && aperture && !chart.discreteKeys.includes(aperture)) chart.discreteKeys.unshift(aperture);
     for (const key of candidates) {
       const option = state.options.find(option => option.key === key || option.name === key)
         || (preset === 'Vision' ? state.options.find(option => option.name.endsWith(key.slice(key.indexOf('/')))) : null);

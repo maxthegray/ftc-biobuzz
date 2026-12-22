@@ -94,9 +94,11 @@ STATUS_GAP_SEC = 0.3
 PUSHED_IN_PER_S = 5.0
 PUSHED_RAD_PER_S = 0.5
 COAST_SEC = 0.75
+# The aperture was the blocker in logs before 2026-12-21.
+APERTURE = ("Transfer/apertureOpen", "Transfer/blockerOpen")
 STATUS_CHANNELS = {"Drive": ("driveMode", "velocity", "Drive/motors/power"), "Intake": ("Intake/power",),
-                   "Feeder": ("Transfer/motorPower", "Transfer/blockerOpen"),
-                   "Shooter": ("Shooter/targetRpm", "Shooter/atSpeed", "Transfer/blockerOpen"),
+                   "Feeder": ("Transfer/motorPower", *APERTURE),
+                   "Shooter": ("Shooter/targetRpm", "Shooter/atSpeed", *APERTURE),
                    "Turret": ("Turret/aimMode", "Turret/onTarget")}
 # MANUAL is the stick input; Red Teleop feeds it the scan that looks for the goal.
 TURRET_STATUS = {"CAMERA": "Camera aim", "ODOMETRY": "Odometry aim", "MANUAL": "Seeking", "HOLD": "Holding", "ZEROING": "Zeroing"}
@@ -106,7 +108,7 @@ def subsystem_status(now, coasted, teleop):
     number = lambda v: v if isinstance(v, (int, float)) and math.isfinite(v) else 0.0
     vx, vy, omega = (list(map(number, now.get("velocity") or [])) + [0.0] * 3)[:3]
     intake, feeder = number(now.get("Intake/power")), number(now.get("Transfer/motorPower"))
-    blocker_open = now.get("Transfer/blockerOpen") is True
+    aperture_open = any(now.get(name) is True for name in APERTURE)
     mode, aim, locked = now.get("driveMode"), now.get("Turret/aimMode"), now.get("Turret/onTarget") is True
     moving = math.hypot(vx, vy) > DRIVING_IN_PER_S or abs(omega) > TURNING_RAD_PER_S
     pushed = coasted and (math.hypot(vx, vy) > PUSHED_IN_PER_S or abs(omega) > PUSHED_RAD_PER_S)
@@ -114,8 +116,8 @@ def subsystem_status(now, coasted, teleop):
     return {"Drive": "Pushed" if pushed else None if teleop else "Following path" if mode == "FOLLOWING"
             else "Holding pose" if mode == "HOLDING" else "Driving" if moving else None,
             "Intake": "Intaking" if intake > 0 else "Ejecting" if intake < 0 else None,
-            "Feeder": ("Firing" if blocker_open else "Feeding") if feeder > 0 else "Reversing" if feeder < 0 else None,
-            "Shooter": None if number(now.get("Shooter/targetRpm")) <= 0 else "Shooting" if blocker_open
+            "Feeder": ("Firing" if aperture_open else "Feeding") if feeder > 0 else "Reversing" if feeder < 0 else None,
+            "Shooter": None if number(now.get("Shooter/targetRpm")) <= 0 else "Shooting" if aperture_open
             else "Ready" if now.get("Shooter/atSpeed") is True else "Spinning up",
             "Turret": ("Locked (odometry)" if aim == "ODOMETRY" else "Locked") if locked and aim in ("CAMERA", "ODOMETRY")
             else TURRET_STATUS.get(aim)}

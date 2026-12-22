@@ -232,10 +232,14 @@ class StatusTest(unittest.TestCase):
         self.assertEqual(["Drive"], status(records)["subsystems"])
         self.assertEqual([("Drive", "Pushed", 3, 4)], self.spans(records))
 
-    def test_a_shot_spins_up_readies_and_fires_through_the_open_blocker(self):
+    def test_a_shot_spins_up_readies_and_fires_through_the_open_aperture(self):
+        for aperture in ("Transfer/apertureOpen", "Transfer/blockerOpen"):
+            self.assert_a_shot_fires_through(aperture)
+
+    def assert_a_shot_fires_through(self, aperture):
         records = {"Shooter/targetRpm": seconds((0, 0.0), (1, 2400.0), (4, 0.0)),
                    "Shooter/atSpeed": seconds((0, False), (1.5, True)),
-                   "Transfer/blockerOpen": seconds((0, False), (2, True), (3.5, False)),
+                   aperture: seconds((0, False), (2, True), (3.5, False)),
                    "Transfer/motorPower": seconds((0, 0.0), (0.5, 1.0), (0.7, 0.0), (2.2, 1.0), (3.5, 0.0))}
         self.assertEqual([("Feeder", "Feeding", 0.5, 0.7), ("Shooter", "Spinning up", 1, 1.5), ("Shooter", "Ready", 1.5, 2),
                           ("Shooter", "Shooting", 2, 3.5), ("Feeder", "Firing", 2.2, 3.5), ("Shooter", "Ready", 3.5, 4)],

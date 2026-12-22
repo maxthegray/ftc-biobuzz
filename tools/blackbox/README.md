@@ -130,9 +130,9 @@ pose series.
   0.5 rad/s after 0.75 s with no drive power, longer than it coasts, which needs
   no wheel encoders; in teleop, where `driveMode` is TELEOP, only Pushed, else
   OK), Intake (Intaking, Ejecting from
-  `Intake/power`), Feeder (Feeding; Firing with the blocker open; Reversing),
+  `Intake/power`), Feeder (Feeding; Firing with the aperture open; Reversing),
   Shooter (Spinning up, Ready from `Shooter/atSpeed`, Shooting while the
-  blocker is open, from `Shooter/targetRpm`) and Turret (Camera aim, Odometry
+  aperture is open, from `Shooter/targetRpm`) and Turret (Camera aim, Odometry
   aim, Seeking, Holding from `Turret/aimMode`; Locked when `Turret/onTarget`).
   Seeking is `MANUAL`: Red Teleop's scan, another op-mode's operator stick.
   **Status** in **View** toggles the columns. Commands stay in the graph's

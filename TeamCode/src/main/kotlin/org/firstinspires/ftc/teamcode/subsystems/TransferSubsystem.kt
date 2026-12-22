@@ -15,25 +15,25 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
 
 /**
  * The middle motor that lifts balls to the shooter, and the servo tab
- * (blocker) at the top that keeps them out of the turret. One owner, so the
- * motor never feeds into a closed blocker and the blocker never opens without
+ * (aperture) at the top that keeps them out of the turret. One owner, so the
+ * motor never feeds into a closed aperture and the aperture never opens without
  * a feed:
- *  - [hold] (the default): blocker closed, motor off.
- *  - [stage]: blocker closed, motor pushing balls up against it.
- *  - [feed]: one mag dump. The blocker opens the first time `ready` is true
+ *  - [hold] (the default): aperture closed, motor off.
+ *  - [stage]: aperture closed, motor pushing balls up against it.
+ *  - [feed]: one mag dump. The aperture opens the first time `ready` is true
  *    (at once with `openNow`) and stays open until the command ends; the motor
- *    runs while `ready`, once it has had [TransferConfig.blockerTravelMs] to
+ *    runs while `ready`, once it has had [TransferConfig.apertureTravelMs] to
  *    swing clear.
- *  - [reverse]: blocker closed, motor backwards.
- *  - [manual]: a test op-mode's motor power and blocker, set separately.
- * Every command closes the blocker and stops the motor when it ends.
+ *  - [reverse]: aperture closed, motor backwards.
+ *  - [manual]: a test op-mode's motor power and aperture, set separately.
+ * Every command closes the aperture and stops the motor when it ends.
  *
  * Collecting while staging is `parallel(intake.collect(), transfer.stage())`.
  */
 class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("Transfer") {
 
     private var motor: DcMotorEx? = null
-    private var blocker: Servo? = null
+    private var aperture: Servo? = null
 
     var motorPower: Double = 0.0
         private set
@@ -42,19 +42,19 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
     var velocityTps: Double = 0.0
         private set
 
-    /** Blocker target; the servo gets it at the next `writeHardware()`. */
-    var blockerOpen: Boolean = false
+    /** Aperture target; the servo gets it at the next `writeHardware()`. */
+    var apertureOpen: Boolean = false
         private set
 
-    val blockerPosition: Double get() = blocker?.position ?: Double.NaN
+    val aperturePosition: Double get() = aperture?.position ?: Double.NaN
 
-    private var blockerOpenedAtNs: Long? = null
+    private var apertureOpenedAtNs: Long? = null
 
-    /** At least [TransferConfig.blockerTravelMs] since writing the servo's open position. */
-    val blockerSettled: Boolean
+    /** At least [TransferConfig.apertureTravelMs] since writing the servo's open position. */
+    val apertureSettled: Boolean
         get() {
-            val openedAtNs = blockerOpenedAtNs ?: return false
-            return blockerOpen && (clock.nanos() - openedAtNs) / 1e6 >= TransferConfig.blockerTravelMs
+            val openedAtNs = apertureOpenedAtNs ?: return false
+            return apertureOpen && (clock.nanos() - openedAtNs) / 1e6 >= TransferConfig.apertureTravelMs
         }
 
     init {
@@ -67,7 +67,7 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
             zeroPowerBehavior = DcMotor.ZeroPowerBehavior.BRAKE
             mode = DcMotor.RunMode.RUN_WITHOUT_ENCODER
         }
-        blocker = hardwareMap.get(Servo::class.java, RobotConfig.Transfer.BLOCKER_SERVO)
+        aperture = hardwareMap.get(Servo::class.java, RobotConfig.Transfer.APERTURE_SERVO)
     }
 
     override fun periodic() {
@@ -76,65 +76,65 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
 
     override fun writeHardware() {
         motor?.power = motorPower
-        blocker?.position = if (blockerOpen) TransferConfig.blockerOpenPosition else TransferConfig.blockerClosedPosition
-        if (blockerOpen && blockerOpenedAtNs == null) {
-            blockerOpenedAtNs = clock.nanos()
+        aperture?.position = if (apertureOpen) TransferConfig.apertureOpenPosition else TransferConfig.apertureClosedPosition
+        if (apertureOpen && apertureOpenedAtNs == null) {
+            apertureOpenedAtNs = clock.nanos()
         }
     }
 
     fun hold(): Command = transferCommand("Transfer hold") {
-        blockerOpen = false
+        apertureOpen = false
         motorPower = 0.0
     }
 
-    /** Pushes balls up against the closed blocker until interrupted. */
+    /** Pushes balls up against the closed aperture until interrupted. */
     fun stage(): Command = transferCommand("Transfer stage") {
-        blockerOpen = false
+        apertureOpen = false
         motorPower = TransferConfig.stagePower
     }
 
     /**
-     * Dumps the mag into the turret until interrupted: opens the blocker the
+     * Dumps the mag into the turret until interrupted: opens the aperture the
      * first time [ready] is true (at once with [openNow]) and keeps it open,
-     * then runs the motor whenever [ready] and the blocker is clear (pausing
+     * then runs the motor whenever [ready] and the aperture is clear (pausing
      * while, say, the flywheel recovers between balls). Once [close] is true
-     * the blocker shuts and stays shut.
+     * the aperture shuts and stays shut.
      */
     fun feed(openNow: Boolean = false, close: () -> Boolean = { false }, ready: () -> Boolean = { true }): Command = transferCommand("Transfer feed") {
         val go = ready()
-        if (close()) blockerOpen = false else if (go || openNow) openBlocker()
-        motorPower = if (go && blockerSettled) TransferConfig.feedPower else 0.0
+        if (close()) apertureOpen = false else if (go || openNow) openAperture()
+        motorPower = if (go && apertureSettled) TransferConfig.feedPower else 0.0
     }
 
-    /** Runs the middle motor backwards with the blocker closed until interrupted. */
+    /** Runs the middle motor backwards with the aperture closed until interrupted. */
     fun reverse(): Command = transferCommand("Transfer reverse") {
-        blockerOpen = false
+        apertureOpen = false
         motorPower = TransferConfig.reversePower
     }
 
     /**
      * Runs the motor at [power] (negative is backwards, 0 off) with the
-     * blocker open while [open], until interrupted. For testing: it will feed
-     * into a closed blocker if asked.
+     * aperture open while [open], until interrupted. For testing: it will feed
+     * into a closed aperture if asked.
      */
     fun manual(power: () -> Double, open: () -> Boolean): Command = transferCommand("Transfer manual") {
-        if (open()) openBlocker() else blockerOpen = false
+        if (open()) openAperture() else apertureOpen = false
         motorPower = power()
     }
 
     private fun transferCommand(name: String, apply: () -> Unit): Command =
         logged(name, infinite { apply() }.requiring(this).setEnd { makeSafe() })
 
-    private fun openBlocker() {
-        if (blockerOpen) return
-        blockerOpen = true
-        blockerOpenedAtNs = null
+    private fun openAperture() {
+        if (apertureOpen) return
+        apertureOpen = true
+        apertureOpenedAtNs = null
     }
 
     private fun makeSafe() {
         motorPower = 0.0
-        blockerOpen = false
-        blockerOpenedAtNs = null
+        apertureOpen = false
+        apertureOpenedAtNs = null
     }
 
     override fun onCommandFault() = makeSafe()
@@ -145,16 +145,16 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
     }
 }
 
-/** Transfer powers and blocker servo settings, live-editable in Panels. Only the blocker positions are measured. */
+/** Transfer powers and aperture servo settings, live-editable in Panels. Only the aperture positions are measured. */
 @Configurable
 object TransferConfig {
     @JvmField var stagePower = 0.4
     @JvmField var feedPower = 1.0
     @JvmField var reversePower = -0.6
-    /** Blocker servo positions (Axon, positional), measured in Blocker Test 2026-12-11. */
-    @JvmField var blockerClosedPosition = 0.25
-    @JvmField var blockerOpenPosition = 1.0
+    /** Aperture servo positions (Axon, positional), measured in Aperture Test 2026-12-11. */
+    @JvmField var apertureClosedPosition = 0.25
+    @JvmField var apertureOpenPosition = 1.0
 
-    /** How long the blocker takes to swing clear after it is told to open. */
-    @JvmField var blockerTravelMs = 150.0
+    /** How long the aperture takes to swing clear after it is told to open. */
+    @JvmField var apertureTravelMs = 150.0
 }

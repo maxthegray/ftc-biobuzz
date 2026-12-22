@@ -666,7 +666,7 @@ summary.card-heading::before { content: ""; width: 0; border: solid transparent;
 .graph-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
 .chart > canvas { height: 220px; }
 #charts.single-graph .chart > canvas { height: clamp(280px, 45dvh, 600px); }
-/* Short enough that the table, the graph and its blocker strip fit together. */
+/* Short enough that the table, the graph and its aperture strip fit together. */
 .chart canvas { cursor: crosshair; touch-action: pan-y; }
 .chart canvas.panning { cursor: grabbing; }
 

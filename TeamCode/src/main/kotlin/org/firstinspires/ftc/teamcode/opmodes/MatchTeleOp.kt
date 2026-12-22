@@ -36,7 +36,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **Triangle**: pre-spin the flywheel for the goal distance, press again to
  *    stop. The pre-spin is the operator's intent: it survives R2 and comes
  *    back when R2 is released.
- *  - **R2** (hold): dump the mag. Spins for the goal distance; the blocker
+ *  - **R2** (hold): dump the mag. Spins for the goal distance; the aperture
  *    opens the first time the flywheel is at speed and the turret is on a
  *    centred goal, and stays open until R2 is released. The transfer and intake
  *    run only while that holds, so they pause while the flywheel recovers

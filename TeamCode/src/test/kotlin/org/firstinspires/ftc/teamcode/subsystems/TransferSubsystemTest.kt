@@ -20,18 +20,18 @@ class TransferSubsystemTest {
     private val savedConfig = ConfigSnapshot(TransferConfig)
     private val clock = FakeClock()
     private val motor = MotorProbe()
-    private val blocker = ServoProbe()
+    private val aperture = ServoProbe()
     private val transfer = TransferSubsystem(clock)
 
-    private fun hardwareWith(blocker: ServoProbe) = FakeHardwareMap().apply {
+    private fun hardwareWith(aperture: ServoProbe) = FakeHardwareMap().apply {
         put(RobotConfig.Transfer.MOTOR, motor.device)
-        put(RobotConfig.Transfer.BLOCKER_SERVO, blocker.device)
+        put(RobotConfig.Transfer.APERTURE_SERVO, aperture.device)
     }
 
     @Before
     fun setUp() {
         Scheduler.reset()
-        transfer.init(hardwareWith(blocker))
+        transfer.init(hardwareWith(aperture))
     }
 
     @After
@@ -48,38 +48,38 @@ class TransferSubsystemTest {
 
     private fun assertSafe() {
         assertEquals(0.0, motor.power, 0.0)
-        assertEquals(TransferConfig.blockerClosedPosition, blocker.position, 0.0)
+        assertEquals(TransferConfig.apertureClosedPosition, aperture.position, 0.0)
     }
 
     @Test
-    fun theDefaultHoldsBallsBehindTheClosedBlocker() {
+    fun theDefaultHoldsBallsBehindTheClosedAperture() {
         Scheduler.schedule(transfer.defaultCommand!!)
         tick()
         assertSafe()
     }
 
     @Test
-    fun stagingPushesBallsAgainstTheClosedBlocker() {
+    fun stagingPushesBallsAgainstTheClosedAperture() {
         Scheduler.schedule(transfer.stage())
         tick()
         assertEquals(TransferConfig.stagePower, motor.power, 0.0)
-        assertEquals(TransferConfig.blockerClosedPosition, blocker.position, 0.0)
+        assertEquals(TransferConfig.apertureClosedPosition, aperture.position, 0.0)
     }
 
     @Test
-    fun feedingWaitsForTheBlockerToSwingClear() {
+    fun feedingWaitsForTheApertureToSwingClear() {
         val feed = transfer.feed()
         Scheduler.schedule(feed)
         tick(0.0)
-        assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
+        assertEquals(TransferConfig.apertureOpenPosition, aperture.position, 0.0)
         assertEquals(0.0, motor.power, 0.0)
 
-        tick(TransferConfig.blockerTravelMs - 1.0)
-        assertFalse(transfer.blockerSettled)
+        tick(TransferConfig.apertureTravelMs - 1.0)
+        assertFalse(transfer.apertureSettled)
         assertEquals(0.0, motor.power, 0.0)
 
         tick(1.0)
-        assertTrue(transfer.blockerSettled)
+        assertTrue(transfer.apertureSettled)
         assertEquals(TransferConfig.feedPower, motor.power, 0.0)
 
         Scheduler.cancel(feed)
@@ -88,11 +88,11 @@ class TransferSubsystemTest {
     }
 
     @Test
-    fun closeShutsTheBlockerMidFeedToKeepTheRest() {
+    fun closeShutsTheApertureMidFeedToKeepTheRest() {
         var close = false
         Scheduler.schedule(transfer.feed(openNow = true, close = { close }) { !close })
         tick(0.0)
-        tick(TransferConfig.blockerTravelMs)
+        tick(TransferConfig.apertureTravelMs)
         assertEquals(TransferConfig.feedPower, motor.power, 0.0)
 
         close = true
@@ -101,12 +101,12 @@ class TransferSubsystemTest {
     }
 
     @Test
-    fun openNowSwingsTheBlockerBeforeReadyButHoldsTheMotor() {
+    fun openNowSwingsTheApertureBeforeReadyButHoldsTheMotor() {
         var ready = false
         Scheduler.schedule(transfer.feed(openNow = true) { ready })
         tick(0.0)
-        tick(TransferConfig.blockerTravelMs)
-        assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
+        tick(TransferConfig.apertureTravelMs)
+        assertEquals(TransferConfig.apertureOpenPosition, aperture.position, 0.0)
         assertEquals(0.0, motor.power, 0.0)
 
         ready = true
@@ -123,12 +123,12 @@ class TransferSubsystemTest {
 
         ready = true
         tick(0.0)
-        tick(TransferConfig.blockerTravelMs)
+        tick(TransferConfig.apertureTravelMs)
         assertEquals(TransferConfig.feedPower, motor.power, 0.0)
 
         ready = false
         tick()
-        assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
+        assertEquals(TransferConfig.apertureOpenPosition, aperture.position, 0.0)
         assertEquals(0.0, motor.power, 0.0)
 
         ready = true
@@ -137,38 +137,38 @@ class TransferSubsystemTest {
     }
 
     @Test
-    fun aDelayedFirstWriteDoesNotConsumeTheBlockerTravelTime() {
+    fun aDelayedFirstWriteDoesNotConsumeTheApertureTravelTime() {
         transfer.writeHardware()
         Scheduler.schedule(transfer.feed())
-        clock.advanceMs(TransferConfig.blockerTravelMs + 50.0)
+        clock.advanceMs(TransferConfig.apertureTravelMs + 50.0)
         Scheduler.execute()
-        assertFalse(transfer.blockerSettled)
-        assertEquals(TransferConfig.blockerClosedPosition, blocker.position, 0.0)
+        assertFalse(transfer.apertureSettled)
+        assertEquals(TransferConfig.apertureClosedPosition, aperture.position, 0.0)
 
         transfer.writeHardware()
-        assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
+        assertEquals(TransferConfig.apertureOpenPosition, aperture.position, 0.0)
         assertEquals(0.0, motor.power, 0.0)
 
-        tick(TransferConfig.blockerTravelMs - 1.0)
-        assertFalse(transfer.blockerSettled)
+        tick(TransferConfig.apertureTravelMs - 1.0)
+        assertFalse(transfer.apertureSettled)
         assertEquals(0.0, motor.power, 0.0)
 
         tick(1.0)
-        assertTrue(transfer.blockerSettled)
+        assertTrue(transfer.apertureSettled)
         assertEquals(TransferConfig.feedPower, motor.power, 0.0)
     }
 
     @Test
     fun theTravelTimerStartsAfterTheServoWriteReturns() {
-        val slowBlocker = ServoProbe { from, to -> if (to != from) clock.advanceMs(TransferConfig.blockerTravelMs) }
+        val slowAperture = ServoProbe { from, to -> if (to != from) clock.advanceMs(TransferConfig.apertureTravelMs) }
         val slowTransfer = TransferSubsystem(clock)
-        slowTransfer.init(hardwareWith(slowBlocker))
+        slowTransfer.init(hardwareWith(slowAperture))
         Scheduler.schedule(slowTransfer.feed())
         Scheduler.execute()
         slowTransfer.writeHardware()
-        assertFalse(slowTransfer.blockerSettled)
+        assertFalse(slowTransfer.apertureSettled)
 
-        clock.advanceMs(TransferConfig.blockerTravelMs - 1.0)
+        clock.advanceMs(TransferConfig.apertureTravelMs - 1.0)
         Scheduler.execute()
         slowTransfer.writeHardware()
         assertEquals(0.0, motor.power, 0.0)
@@ -180,18 +180,18 @@ class TransferSubsystemTest {
     }
 
     @Test
-    fun aSecondFeedWaitsForTheBlockerAgain() {
+    fun aSecondFeedWaitsForTheApertureAgain() {
         val feed = transfer.feed()
         Scheduler.schedule(feed)
         tick(0.0)
-        tick(TransferConfig.blockerTravelMs)
+        tick(TransferConfig.apertureTravelMs)
         assertEquals(TransferConfig.feedPower, motor.power, 0.0)
         Scheduler.cancel(feed)
         Scheduler.schedule(transfer.feed())
         tick(0.0)
         assertEquals(0.0, motor.power, 0.0)
 
-        tick(TransferConfig.blockerTravelMs - 1.0)
+        tick(TransferConfig.apertureTravelMs - 1.0)
         assertEquals(0.0, motor.power, 0.0)
         tick(1.0)
         assertEquals(TransferConfig.feedPower, motor.power, 0.0)
@@ -211,7 +211,7 @@ class TransferSubsystemTest {
     fun faultsAndStopMakeTheTransferSafe() {
         Scheduler.schedule(transfer.feed())
         tick(0.0)
-        tick(TransferConfig.blockerTravelMs)
+        tick(TransferConfig.apertureTravelMs)
         transfer.onCommandFault()
         transfer.writeHardware()
         assertSafe()
@@ -221,20 +221,20 @@ class TransferSubsystemTest {
         tick()
         transfer.stop()
         assertEquals(0.0, motor.power, 0.0)
-        assertFalse(transfer.blockerOpen)
+        assertFalse(transfer.apertureOpen)
     }
 
     @Test
-    fun manualRunsTheMotorAtThePowerWithTheBlockerAsAsked() {
+    fun manualRunsTheMotorAtThePowerWithTheApertureAsAsked() {
         var open = false
         val manual = transfer.manual(power = { -1.0 }, open = { open })
         Scheduler.schedule(manual)
         tick()
         assertEquals(-1.0, motor.power, 0.0)
-        assertEquals(TransferConfig.blockerClosedPosition, blocker.position, 0.0)
+        assertEquals(TransferConfig.apertureClosedPosition, aperture.position, 0.0)
         open = true
         tick()
-        assertEquals(TransferConfig.blockerOpenPosition, blocker.position, 0.0)
+        assertEquals(TransferConfig.apertureOpenPosition, aperture.position, 0.0)
         assertEquals(-1.0, motor.power, 0.0)
 
         Scheduler.cancel(manual)

@@ -237,7 +237,7 @@ object Preflight {
         listOf(RobotConfig.Shooter.MOTOR, RobotConfig.Transfer.MOTOR, RobotConfig.Intake.MOTOR)
             .map { Requirement(it, DcMotorEx::class.java) } +
         Requirement(RobotConfig.Shooter.HOOD_SERVO, Servo::class.java) +
-        Requirement(RobotConfig.Transfer.BLOCKER_SERVO, Servo::class.java)
+        Requirement(RobotConfig.Transfer.APERTURE_SERVO, Servo::class.java)
 
     /** The FLOWER mechanism's servos. */
     val flower: List<Requirement> =

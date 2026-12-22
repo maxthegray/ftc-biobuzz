@@ -323,7 +323,7 @@ stick is ignored. Hold R3 (press the stick in) while turning to override it.
 With the stick centred and no goal, `Turret/aimMode` is `HOLD`: spin the
 robot and the turret should keep pointing the same way on the field.
 
-## 10. Shoot Test (shooter, feeder, intake and blocker by hand)
+## 10. Shoot Test (shooter, feeder, intake and aperture by hand)
 
 The Diagnostics OpMode **Shoot Test** registers no drive: the robot cannot
 move. Gamepad1 only:
@@ -331,10 +331,10 @@ move. Gamepad1 only:
 - **Triangle**: flywheel on/off at `ShooterConfig.defaultRpm` and `defaultHood`.
 - **R1 / L1** (held): intake forward / backward at full power.
 - **R2 / L2** (held): feeder forward / backward at full power.
-- **Cross**: blocker open / closed.
+- **Cross**: aperture open / closed.
 
 Telemetry shows flywheel target and actual RPM, feeder and intake RPM, and
-the blocker.
+the aperture.
 
 ## 11. Shot Tuning (data for `shotRpm` and `shotHood`)
 
@@ -345,11 +345,11 @@ test RPM and hood; **dpad up/down** RPM ±50; **dpad right/left** hood
 ±0.01; **Cross** burst, **Circle** aborts it; **Square** marks the last fed burst as all
 four balls in (`MADE <burst> rpm target hood distance aimError` event, once per burst); **R1/L1** (held) intake
 forward/backward and **R2/L2** (held) feeder forward/backward, full power,
-blocker closed, for priming balls (a burst overrides them while it runs);
+aperture closed, for priming balls (a burst overrides them while it runs);
 **L3** goal tracking on/off (off, the turret holds and only the stick turns it);
 **R3** loads the fitted `shotRpm`/`shotHood` for the camera's distance (shown as `fitted`).
 
-A burst spins the flywheel up; once `atSpeed` it opens the blocker and runs
+A burst spins the flywheel up; once `atSpeed` it opens the aperture and runs
 the feeder and intake at full power for `feedMs`, then keeps watching for
 `tailMs`. It gives up after `spinUpTimeoutMs` if never at speed. All in
 `ShotTuningConfig` (Panels).

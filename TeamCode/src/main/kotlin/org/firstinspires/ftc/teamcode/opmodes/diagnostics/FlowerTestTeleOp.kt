@@ -23,7 +23,7 @@ import java.util.Locale
  *  - **Dpad up / down**: nudge the picked servo's position for the current
  *    state by 0.1 (**L3** held: 0.002).
  *  - **R1 / L1** (held): intake forward / backward.
- *  - **R2 / L2** (held): feeder forward / backward, blocker closed.
+ *  - **R2 / L2** (held): feeder forward / backward, aperture closed.
  * Nudges edit [FlowerConfig] live; copy the four numbers into it.
  */
 @TeleOp(name = "Flower Test", group = "Diagnostics")
@@ -39,7 +39,7 @@ class FlowerTestTeleOp : TeleOpBase() {
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.standard + Preflight.flower +
             listOf(RobotConfig.Intake.MOTOR, RobotConfig.Transfer.MOTOR).map { Preflight.Requirement(it, DcMotorEx::class.java) } +
-            Preflight.Requirement(RobotConfig.Transfer.BLOCKER_SERVO, Servo::class.java)
+            Preflight.Requirement(RobotConfig.Transfer.APERTURE_SERVO, Servo::class.java)
 
     override fun configureTeleop() {
         if (drive.fieldCentric) drive.toggleFieldCentric()

@@ -18,7 +18,7 @@ class FeedWhileTest {
     private val savedConfig = ConfigSnapshot(TransferConfig)
     private val clock = FakeClock()
     private val motor = MotorProbe()
-    private val blocker = ServoProbe()
+    private val aperture = ServoProbe()
     private val transfer = TransferSubsystem(clock)
     private var ready = false
     private val gate = feedWhile({ ready }, transfer.feed())
@@ -29,7 +29,7 @@ class FeedWhileTest {
         transfer.init(
             FakeHardwareMap().apply {
                 put(RobotConfig.Transfer.MOTOR, motor.device)
-                put(RobotConfig.Transfer.BLOCKER_SERVO, blocker.device)
+                put(RobotConfig.Transfer.APERTURE_SERVO, aperture.device)
             },
         )
         Scheduler.schedule(gate)
@@ -49,7 +49,7 @@ class FeedWhileTest {
 
     private fun feeding() = motor.power == TransferConfig.feedPower
 
-    private fun idle() = motor.power == 0.0 && blocker.position == TransferConfig.blockerClosedPosition
+    private fun idle() = motor.power == 0.0 && aperture.position == TransferConfig.apertureClosedPosition
 
     @Test
     fun doesNotFeedUntilReady() {

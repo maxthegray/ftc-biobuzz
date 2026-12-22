@@ -15,11 +15,11 @@ import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 
 /**
- * Shooter, feeder, intake and blocker by hand; the robot cannot drive. Gamepad1:
+ * Shooter, feeder, intake and aperture by hand; the robot cannot drive. Gamepad1:
  *  - **Triangle**: flywheel on / off at [ShooterConfig.defaultRpm] and [ShooterConfig.defaultHood].
  *  - **R1 / L1** (held): intake forward / backward at full power.
  *  - **R2 / L2** (held): feeder forward / backward at full power.
- *  - **Cross**: blocker open / closed.
+ *  - **Cross**: aperture open / closed.
  */
 @Disabled
 @TeleOp(name = "Shoot Test", group = "Diagnostics")
@@ -28,7 +28,7 @@ class ShootTestTeleOp : OpModeBase() {
     private lateinit var shooter: ShooterSubsystem
     private lateinit var transfer: TransferSubsystem
     private lateinit var intake: IntakeSubsystem
-    private var blockerOpen = false
+    private var apertureOpen = false
 
     override val requiredDevices: List<Preflight.Requirement>
         get() = Preflight.mechanisms - Preflight.turret.toSet()
@@ -42,10 +42,10 @@ class ShootTestTeleOp : OpModeBase() {
         driver.button(Button.TRIANGLE).onTrue(
             instant { if (Scheduler.isScheduled(flywheel)) Scheduler.cancel(flywheel) else Scheduler.schedule(flywheel) },
         )
-        driver.button(Button.CROSS).onTrue(instant { blockerOpen = !blockerOpen })
+        driver.button(Button.CROSS).onTrue(instant { apertureOpen = !apertureOpen })
 
         intake.defaultCommand = intake.manual { direction(driver.held(Button.R1), driver.held(Button.L1)) }
-        transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { blockerOpen })
+        transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5) }, open = { apertureOpen })
     }
 
     override fun onLoop() {
@@ -56,7 +56,7 @@ class ShootTestTeleOp : OpModeBase() {
         }
         telemetryBag.section("Feeder") {
             put("actual rpm", transfer.velocityTps * 60.0 / RobotConfig.Transfer.TICKS_PER_REV, decimals = 0)
-            put("blocker", if (transfer.blockerOpen) "open" else "closed")
+            put("aperture", if (transfer.apertureOpen) "open" else "closed")
         }
         telemetryBag.section("Intake") {
             put("actual rpm", intake.velocityTps * 60.0 / RobotConfig.Intake.TICKS_PER_REV, decimals = 0)

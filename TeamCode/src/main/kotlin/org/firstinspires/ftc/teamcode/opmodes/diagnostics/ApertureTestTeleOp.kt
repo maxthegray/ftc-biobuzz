@@ -7,22 +7,22 @@ import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.subsystems.TransferConfig
 
 /**
- * Opens and closes the blocker (aperture) at [TransferConfig]'s positions.
+ * Opens and closes the aperture at [TransferConfig]'s positions.
  * Gamepad1: **Circle** opens, **Cross** closes. Starts closed.
  */
-@TeleOp(name = "Blocker Test", group = "Diagnostics")
-class BlockerTestTeleOp : LinearOpMode() {
+@TeleOp(name = "Aperture Test", group = "Diagnostics")
+class ApertureTestTeleOp : LinearOpMode() {
     override fun runOpMode() {
-        val servo = hardwareMap.get(Servo::class.java, RobotConfig.Transfer.BLOCKER_SERVO)
+        val servo = hardwareMap.get(Servo::class.java, RobotConfig.Transfer.APERTURE_SERVO)
         var open = false
 
         waitForStart()
         while (opModeIsActive()) {
             if (gamepad1.circleWasPressed()) open = true
             if (gamepad1.crossWasPressed()) open = false
-            servo.position = if (open) TransferConfig.blockerOpenPosition else TransferConfig.blockerClosedPosition
+            servo.position = if (open) TransferConfig.apertureOpenPosition else TransferConfig.apertureClosedPosition
 
-            telemetry.addData("blocker", if (open) "OPEN (Cross closes)" else "CLOSED (Circle opens)")
+            telemetry.addData("aperture", if (open) "OPEN (Cross closes)" else "CLOSED (Circle opens)")
             telemetry.addData("position", "%.3f", servo.position)
             telemetry.update()
         }

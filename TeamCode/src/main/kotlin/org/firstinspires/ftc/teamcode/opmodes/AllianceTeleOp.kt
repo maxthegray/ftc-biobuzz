@@ -41,12 +41,12 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Gamepad1:
  *  - **R1**: toggle the FLOWER mechanism up / down (collecting); it starts up. Once the
  *    intake has run forward with it down, it goes up [FLOWER_UP_DELAY_MS] after the intake stops.
- *  - **R2 / L2** (held): feeder and intake forward / backward at full power, blocker closed.
+ *  - **R2 / L2** (held): feeder and intake forward / backward at full power, aperture closed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
  *    `readyToFire` (at speed, on a centred goal) for [ShotTuningConfig.feedMs].
  *    Doesn't start feeding while the robot moves; the controller buzzes until
  *    it stops, and twice when the burst is done. Once feeding, it keeps
- *    feeding (blocker open) for as long as the button is held.
+ *    feeding (aperture open) for as long as the button is held.
  *  - **Dpad right / up / down**: mark the last burst made / too high / too low
  *    (`MADE`, `HIGH`, `LOW` events; the latest mark counts).
  *
@@ -54,7 +54,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * second or more without it.
  * Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, aimed or not, moving or not. Gamepad2 **Cross** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
- * Gamepad2 **Square** (held) runs the intake forward; **Circle** (held) runs the intake and feeder backward with the blocker open.
+ * Gamepad2 **Square** (held) runs the intake forward; **Circle** (held) runs the intake and feeder backward with the aperture open.
  * Gamepad2 **Dpad right / R1 / L1** mark the last burst made / too high / too low,
  * as gamepad1's dpad.
  *

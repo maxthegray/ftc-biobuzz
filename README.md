@@ -42,7 +42,7 @@ Ports count from 0, the top one on the hub.
 | Front right drive motor | `frontRightMotor` | Control | motor 1 |
 | Back left drive motor | `backLeftMotor` | Control | motor 2 |
 | Back right drive motor | `backRightMotor` | Control | motor 3 |
-| Blocker servo | `blockerServo` | Control | servo 0 |
+| Aperture servo | `blockerServo` | Control | servo 0 |
 | Hood servo | `hoodServo` | Control | servo 1 |
 | Left turret servo | `turretLeft` | Control | servo 2 |
 | Right turret servo | `turretRight` | Control | servo 3 |
@@ -64,7 +64,7 @@ Code paths are relative to `TeamCode/src/main/kotlin/org/firstinspires/ftc/teamc
 - **A command is something a subsystem is doing** ("collect", "follow this
   path"). One command per subsystem at a time, and **the newest one wins**.
 - **A default command** is what a subsystem does when nothing else uses it
-  (stick driving, blocker closed). It comes back by itself.
+  (stick driving, aperture closed). It comes back by itself.
 - **Every loop:** subsystems read sensors (`periodic()`) → buttons start and
   stop commands → commands set targets → subsystems write to hardware
   (`writeHardware()`). Commands never touch a motor.
@@ -104,7 +104,7 @@ class LiftSubsystem : SubsystemBase("Lift") {
 - Register it in the op-mode's `configure()`: `val lift = robot.register(LiftSubsystem())`.
 - Public read-only values (`var x … private set`) are logged automatically.
 - Wrap commands in `logged("Name", …)`: if one crashes, only it stops.
-- `setEnd` may only make things safe (power 0, blocker closed). It can run
+- `setEnd` may only make things safe (power 0, aperture closed). It can run
   twice or without a start.
 - Never write `TODO()`: it ends the op-mode. Use `error("…")`.
 
@@ -199,7 +199,7 @@ Square stops. Copy the values into `TurretConfig`.
 
 The robot can't drive. Gamepad1: Triangle flywheel on/off (`ShooterConfig`
 default RPM and hood), R1/L1 held intake forward/backward, R2/L2 held feeder
-forward/backward (both full power), Cross blocker open/closed.
+forward/backward (both full power), Cross aperture open/closed.
 
 ### Shot Tuning
 
@@ -207,7 +207,7 @@ The robot can't drive; the turret tracks the goal for the camera's distance.
 Gamepad1: Triangle flywheel on/off, dpad up/down RPM ±50, dpad right/left
 hood ±0.01, Cross burst, Circle abort, Square marks the last burst as all 4
 in (a `MADE` event in the log), R1/L1 (held) intake forward/backward,
-R2/L2 (held) feeder forward/backward (blocker stays closed). After a burst the screen
+R2/L2 (held) feeder forward/backward (aperture stays closed). After a burst the screen
 shows the distance and aim error. Settings are in
 Panels (`ShotTuningConfig`).
 
@@ -217,7 +217,7 @@ The match teleop for RED, one driver, field-centric. The turret tracks our
 goal; with it out of view it aims where odometry remembers it, and sweeps only
 with nothing remembered. The HIVE tags correct the odometry's x/y. Gamepad1:
 sticks drive, Triangle heading reset (square up facing the blue wall first),
-Circle field-centric toggle, R1/L1 intake, R2/L2 feeder (blocker closed),
+Circle field-centric toggle, R1/L1 intake, R2/L2 feeder (aperture closed),
 Cross burst at the fitted RPM and hood for the goal distance (only in the
 36 in strips along the audience and far walls once the pose is known), then
 dpad right made, dpad up too high, dpad down too low.

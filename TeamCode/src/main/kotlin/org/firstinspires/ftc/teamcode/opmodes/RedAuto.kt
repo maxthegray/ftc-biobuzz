@@ -260,7 +260,7 @@ object RedAutoConfig {
     /** Extra wait at the preload shot before the burst once the turret has zeroed, ms: the flywheel and turret had just started, and 3 of 4 missed. */
     @JvmField var preloadSettleMs = 1000.0
 
-    /** The preload burst feeds this much shorter and closes the blocker when it stops, ms, to keep the last ball. */
+    /** The preload burst feeds this much shorter and closes the aperture when it stops, ms, to keep the last ball. */
     @JvmField var preloadFeedCutMs = 500.0
 
     /** Forward power of the slow push into the wall or FLOWER at the end of each pickup. */

@@ -17,7 +17,7 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
 
 /**
  * One mag dump, the same from teleop's Cross and from auto: spins the
- * flywheel for [distance] (re-read every loop) with the blocker open from the
+ * flywheel for [distance] (re-read every loop) with the aperture open from the
  * start, feeds (feeder and intake) for
  * [ShotTuningConfig.feedMs] once [ready], then keeps spinning
  * [ShotTuningConfig.tailMs]. Never ready within
@@ -27,7 +27,7 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * soon as the flywheel is at speed, aimed or not, moving or not (`override`
  * at the end of its line). A [command] with `forceAtTimeout` (auto) never
  * ends unfed: at the timeout it feeds anyway (`forced` at the end of its
- * line). With `closeAfterFeed` the blocker closes when the feed ends, so a
+ * line). With `closeAfterFeed` the aperture closes when the feed ends, so a
  * ball not yet through stays in. Once feeding, it keeps feeding past
  * `feedMs` while `held` (teleop's button), and the tail starts on release.
  */

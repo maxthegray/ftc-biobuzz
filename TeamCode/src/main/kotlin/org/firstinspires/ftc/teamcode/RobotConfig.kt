@@ -50,7 +50,9 @@ object RobotConfig {
     /** Middle motor that lifts balls to the shooter, and the servo tab that blocks the turret entry. */
     object Transfer {
         const val MOTOR = "transferMotor"
-        const val BLOCKER_SERVO = "blockerServo"
+
+        /** The aperture's servo; the robot configuration still has it by its old name. */
+        const val APERTURE_SERVO = "blockerServo"
 
         /** REV HD Hex motor (28 ticks per motor turn) with an UltraPlanetary 4:1 cartridge (really 76:21): ticks per output turn, about 1650 rpm free. */
         const val TICKS_PER_REV = 28.0 * 76.0 / 21.0
