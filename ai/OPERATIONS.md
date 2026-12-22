@@ -401,7 +401,7 @@ dead encoder or a jam keeps it shut too: raise `maxShotOffDeg` in Panels.
 
 The HIVE tags correct the odometry's x/y (`TagFixSubsystem`, channels
 `TagFix/*`) while the robot is under 10 in/s, turning under 15°/s and the
-turret is still. On the park guess (no auto handoff) square up and press
+turret is still and zeroed (`turret zeroing` in the first second or so). On the park guess (no auto handoff) square up and press
 **Triangle** first: Pose shows `press Triangle first` until then. The first
 fix waits for 5 agreeing frames in a row and snaps (a rejected, blocked or
 stale frame starts the count again); later ones pull 10% of the way.

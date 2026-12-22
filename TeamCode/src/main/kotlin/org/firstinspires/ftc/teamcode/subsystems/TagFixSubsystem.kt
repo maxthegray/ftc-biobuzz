@@ -13,7 +13,7 @@ import org.firstinspires.ftc.teamcode.vision.TagFixConfig
  * Corrects the odometry's x/y from the HIVE tags ([TagFix]), so the turret can
  * aim by odometry when the camera can't see the goal. A new Limelight frame
  * corrects only while the localizer is ready, the heading is known
- * ([headingKnown]: not the park guess), the turret encoder is healthy and the
+ * ([headingKnown]: not the park guess), the turret encoder is healthy and zeroed and the
  * robot and turret are nearly still (frame latency isn't compensated). The
  * first fix snaps the pose once [SNAP_FRAMES] new frames in a row agree (a
  * rejected, blocked or stale frame starts the count again); after
@@ -130,6 +130,7 @@ class TagFixSubsystem(
             !localizer.ready -> "localizer not ready"
             !headingKnown() -> "press Triangle first"
             turret.encoderFault -> "turret encoder fault"
+            turret.aimMode == AimMode.ZEROING -> "turret zeroing"
             velocity == null -> "no odometry velocity"
             !(hypot(velocity.vx, velocity.vy) <= MAX_SPEED_IN_PER_S) -> "robot moving"
             !(abs(Math.toDegrees(velocity.omega)) <= MAX_TURN_DEG_PER_S) -> "robot turning"

@@ -1,10 +1,14 @@
 package org.firstinspires.ftc.teamcode.subsystems
 
+import com.pedropathing.ivy.Scheduler
 import com.pedropathing.math.Pose
+import com.pedropathing.math.Velocity
 import kotlin.math.cos
 import kotlin.math.sin
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Robot
+import org.firstinspires.ftc.teamcode.core.sim.AnalogProbe
+import org.firstinspires.ftc.teamcode.core.sim.ServoProbe
 import org.firstinspires.ftc.teamcode.vision.Level
 import org.firstinspires.ftc.teamcode.vision.TagFix
 import org.firstinspires.ftc.teamcode.vision.TagSighting
@@ -125,5 +129,35 @@ class TagFixSnapTest {
         assertFalse(tagFix.snapped)
         frame()
         assertTrue(tagFix.snapped)
+    }
+
+    /** Log 20261219-224007: while the turret still turned to the front, taken as 0°, 50 frames agreed on a spot 37 in off. */
+    @Test
+    fun aTurretStillZeroingBlocksTheSnap() {
+        val encoder = AnalogProbe()
+        RobotConfig.Turret.SERVOS.forEach { hardware.hardwareMap.put(it, ServoProbe().device) }
+        hardware.hardwareMap.put(RobotConfig.Turret.ENCODER, encoder.device)
+        val turret = TurretSubsystem(hardware.clock)
+        turret.init(hardware.hardwareMap)
+        val fix = TagFixSubsystem(limelight, turret, drive, localizer, hardware.clock) { headingKnown }
+        Scheduler.schedule(
+            turret.track(goal = { null }, captureNanos = { 0L }, robotHeading = { headingRad }, robotVelocity = { Velocity.zero() }),
+        )
+        fun turretFrame(volts: Double) {
+            encoder.volts = volts
+            turret.periodic()
+            frame()
+            turret.writeHardware()
+            fix.periodic()
+        }
+
+        repeat(50) { turretFrame(volts = 1.0 + 0.02 * it) }
+        assertEquals(AimMode.ZEROING, turret.aimMode)
+        assertEquals("turret zeroing", fix.status)
+        assertFalse(fix.snapped)
+
+        repeat(60) { turretFrame(volts = 2.0) }
+        assertEquals(0.0, turret.measuredDeg, 1e-6)
+        assertTrue(fix.snapped)
     }
 }
