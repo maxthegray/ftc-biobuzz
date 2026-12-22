@@ -321,10 +321,10 @@ any match op-mode yet.
   `TurretConfig.minDeg`..`maxDeg` (Panels), and to servo positions
   `RobotConfig.Turret.SERVO_POSITIONS`, at pulse range `RobotConfig.Turret.SERVO_PWM` (500–2500 µs, set at Start). The servos hold it themselves. Servo
   position = `forwardPosition` + (`targetDeg` + `trimDeg`) / `degPerPosition`.
-  `trimDeg` closes the loop on the encoder: with the turret still off a steady
-  target by 0.5–20°, it grows at `trimPerS` of the shortfall a second (up to
-  `maxTrimDeg`) until the encoder reads the target; drag and backlash otherwise
-  left it up to 11° short and never on target. A target 20° from where it was
+  `trimDeg` closes the loop on the encoder: with the turret still for 100 ms off a
+  steady target by 0.5–20°, the whole shortfall is added in one jump, then again
+  every 300 ms while it is still short (up to `maxTrimDeg`); drag and backlash
+  otherwise left it up to 11° short and never on target. A target 20° from where it was
   learned resets it; it freezes through an encoder fault. `trimEnabled` off in
   Panels trusts the servos. Calibrate `forwardPosition` and `degPerPosition`
   in Turret Servo Test.

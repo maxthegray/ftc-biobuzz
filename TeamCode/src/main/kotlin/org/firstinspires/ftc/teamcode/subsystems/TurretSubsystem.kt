@@ -83,7 +83,7 @@ class TurretSubsystem(
     private var zeroed = false
     private var lastReadNs = 0L
     private var skippedReads = 0
-    private var lastTrimNs: Long? = null
+    private var trimJumpedNs: Long? = null
     private var trimAtDeg = 0.0
     private var trimSteadyDeg = Double.NaN
     private var trimSteadySinceNs = 0L
@@ -315,17 +315,17 @@ class TurretSubsystem(
     }
 
     /**
-     * Closes the loop on the encoder: with the turret still for [STILL_NS] and
-     * the target within [TRIM_STEADY_DEG] for [COMMAND_HOLD_NS], a shortfall
-     * over [TRIM_DEADBAND_DEG] and under [TRIM_WINDOW_DEG] moves [trimDeg] at
-     * [TurretConfig.trimPerS] of it a second, up to [TurretConfig.maxTrimDeg].
+     * Closes the loop on the encoder: with the turret still for [TRIM_STILL_NS]
+     * and the target within [TRIM_STEADY_DEG] for [COMMAND_HOLD_NS], a shortfall
+     * over [TRIM_DEADBAND_DEG] and under [TRIM_WINDOW_DEG] is added to [trimDeg]
+     * whole, up to [TurretConfig.maxTrimDeg]. The next jump waits
+     * [COMMAND_HOLD_NS] for the servos to start; a turret still short then gets
+     * the rest added too, so a stuck one is pushed harder each time.
      * Drag differs along the travel, so a target [TRIM_RESET_DEG] from where
      * the trim was learned starts it over. Frozen through an encoder fault or
      * without a measured angle; 0 with [TurretConfig.trimEnabled] off.
      */
     private fun updateTrim(now: Long, stillNs: Long) {
-        val dt = lastTrimNs?.let { (now - it) / 1e9 } ?: 0.0
-        lastTrimNs = now
         if (!TurretConfig.trimEnabled) {
             trimDeg = 0.0
             return
@@ -334,10 +334,12 @@ class TurretSubsystem(
             trimSteadyDeg = targetDeg
             trimSteadySinceNs = now
         }
-        if (encoderFault || measuredDeg.isNaN() || stillNs < STILL_NS || now - trimSteadySinceNs < COMMAND_HOLD_NS) return
+        if (encoderFault || measuredDeg.isNaN() || stillNs < TRIM_STILL_NS || now - trimSteadySinceNs < COMMAND_HOLD_NS) return
+        if (trimJumpedNs?.let { now - it < COMMAND_HOLD_NS } == true) return
         val errorDeg = targetDeg - measuredDeg
         if (abs(errorDeg) <= TRIM_DEADBAND_DEG || abs(errorDeg) >= TRIM_WINDOW_DEG) return
-        trimDeg = (trimDeg + errorDeg * TurretConfig.trimPerS * dt).coerceIn(-TurretConfig.maxTrimDeg, TurretConfig.maxTrimDeg)
+        trimDeg = (trimDeg + errorDeg).coerceIn(-TurretConfig.maxTrimDeg, TurretConfig.maxTrimDeg)
+        trimJumpedNs = now
     }
 
     /** [AimMode.ZEROING]: an encoder that hasn't had its first stop yet, for at most [ZERO_TIMEOUT_NS] after Start. */
@@ -691,7 +693,6 @@ class TurretSubsystem(
         log.put("config/maxLeadDeg", TurretConfig.maxLeadDeg)
         log.put("config/encoderReversed", TurretConfig.encoderReversed)
         log.put("config/trimEnabled", TurretConfig.trimEnabled)
-        log.put("config/trimPerS", TurretConfig.trimPerS)
         log.put("config/maxTrimDeg", TurretConfig.maxTrimDeg)
         log.put("config/encoderFullScaleVolts", RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS)
     }
@@ -738,6 +739,12 @@ class TurretSubsystem(
 
         /** Further than this from the target, degrees, for [FAULT_NS] with the encoder still: [encoderFault], until the encoder moves [FAULT_CLEAR_DEG] of turret. */
         const val FAULT_DEG = 30.0
+
+        /**
+         * [updateTrim]: how long the turret must hold still before a jump. After
+         * 100 ms it turned under 0.5° more on its own in 90% of the Dec 19–20 stops.
+         */
+        const val TRIM_STILL_NS = 100_000_000L
 
         /** [updateTrim]: errors this small are left alone (the encoder reads to about 0.1°, the servos land within about 0.5°). */
         const val TRIM_DEADBAND_DEG = 0.5
@@ -879,9 +886,6 @@ object TurretConfig {
 
     /** Correct the servo command until the encoder reads the target ([TurretSubsystem.trimDeg]); off, the servos are trusted to land. */
     @JvmField var trimEnabled = true
-
-    /** How fast the trim closes the shortfall: this fraction of it a second. */
-    @JvmField var trimPerS = 2.0
 
     /** The trim's limit each way, degrees: the 2026-12-19 drag left it up to 11° short. */
     @JvmField var maxTrimDeg = 15.0

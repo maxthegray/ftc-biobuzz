@@ -201,6 +201,46 @@ class TurretEncoderTest {
     }
 
     @Test
+    fun aTurretThatLandsShortIsCorrectedInOneJump() {
+        follow = true
+        startAt(0.0)
+        follow = false
+        Scheduler.schedule(turret.aim { 40.0 })
+        moveTo(35.0)
+        var ticks = 0
+        while (turret.trimDeg == 0.0 && ticks < 50) {
+            tick()
+            ticks++
+        }
+        assertEquals("the whole shortfall at once", 5.0, turret.trimDeg, 0.1)
+        assertTrue("soon after it stopped, took ${ticks * 20} ms", ticks * 20 <= 320)
+
+        // The servos start up to 0.23 s late: the same shortfall isn't added again meanwhile.
+        repeat(11) {
+            tick()
+            assertEquals(5.0, turret.trimDeg, 0.1)
+        }
+        moveTo(40.0)
+        repeat(50) { tick() }
+        assertEquals(5.0, turret.trimDeg, 0.1)
+    }
+
+    @Test
+    fun aTurretStillShortAfterAJumpIsPushedHarderUpToTheLimit() {
+        follow = true
+        startAt(0.0)
+        follow = false
+        Scheduler.schedule(turret.aim { 40.0 })
+        moveTo(38.0)
+        val trims = mutableListOf<Double>()
+        repeat(200) {
+            tick()
+            if (trims.lastOrNull() != turret.trimDeg) trims += turret.trimDeg
+        }
+        assertEquals(listOf(0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 15.0), trims.map { Math.round(it * 10) / 10.0 })
+    }
+
+    @Test
     fun theTrimIsOffWhenDisabled() {
         TurretConfig.trimEnabled = false
         follow = true
