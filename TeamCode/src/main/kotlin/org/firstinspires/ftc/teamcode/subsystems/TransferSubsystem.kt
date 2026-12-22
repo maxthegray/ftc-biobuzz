@@ -26,7 +26,9 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
  *    swing clear.
  *  - [reverse]: aperture closed, motor backwards.
  *  - [manual]: a test op-mode's motor power and aperture, set separately.
- * Every command closes the aperture and stops the motor when it ends.
+ * Every command stops the motor when it ends, and the aperture closes if no
+ * other command opens it in the next loops: a burst that replaces a running
+ * one mustn't twitch it shut while balls are still moving.
  * While [aimed] is false (the turret is far off its aim, say swinging around)
  * no ball can go up: [feed] closes the aperture and stops the motor, and
  * [manual] opens it only to run backwards.
@@ -54,14 +56,16 @@ class TransferSubsystem(
 
     val aperturePosition: Double get() = aperture?.position ?: Double.NaN
 
-    private var apertureOpenedAtNs: Long? = null
+    /** When the servo was written its latest position, null until it is. */
+    private var apertureMovedAtNs: Long? = null
+    private var closeInWrites = 0
 
     /** At least [TransferConfig.apertureTravelMs] since writing the servo's open position. */
     val apertureSettled: Boolean
-        get() {
-            val openedAtNs = apertureOpenedAtNs ?: return false
-            return apertureOpen && (clock.nanos() - openedAtNs) / 1e6 >= TransferConfig.apertureTravelMs
-        }
+        get() = apertureOpen && apertureTravelled()
+
+    private fun apertureTravelled(): Boolean =
+        apertureMovedAtNs?.let { (clock.nanos() - it) / 1e6 >= TransferConfig.apertureTravelMs } ?: false
 
     init {
         defaultCommand = hold()
@@ -81,21 +85,20 @@ class TransferSubsystem(
     }
 
     override fun writeHardware() {
+        if (closeInWrites > 0 && --closeInWrites == 0) moveAperture(open = false)
         motor?.power = motorPower
         aperture?.position = if (apertureOpen) TransferConfig.apertureOpenPosition else TransferConfig.apertureClosedPosition
-        if (apertureOpen && apertureOpenedAtNs == null) {
-            apertureOpenedAtNs = clock.nanos()
-        }
+        if (apertureMovedAtNs == null) apertureMovedAtNs = clock.nanos()
     }
 
     fun hold(): Command = transferCommand("Transfer hold") {
-        apertureOpen = false
+        moveAperture(open = false)
         motorPower = 0.0
     }
 
     /** Pushes balls up against the closed aperture until interrupted. */
     fun stage(): Command = transferCommand("Transfer stage") {
-        apertureOpen = false
+        moveAperture(open = false)
         motorPower = TransferConfig.stagePower
     }
 
@@ -104,18 +107,30 @@ class TransferSubsystem(
      * first time [ready] is true (at once with [openNow]) and keeps it open,
      * then runs the motor whenever [ready] and the aperture is clear (pausing
      * while, say, the flywheel recovers between balls). Once [close] is true
-     * the aperture shuts and stays shut.
+     * the aperture shuts, and stays shut while it is. [byHand] is the driver's
+     * own feeder power (0 for none), which wins; forwards it only waits while the
+     * aperture swings shut, so no ball is fed as it closes.
      */
-    fun feed(openNow: Boolean = false, close: () -> Boolean = { false }, ready: () -> Boolean = { true }): Command = transferCommand("Transfer feed") {
+    fun feed(
+        openNow: Boolean = false,
+        close: () -> Boolean = { false },
+        byHand: () -> Double = { 0.0 },
+        ready: () -> Boolean = { true },
+    ): Command = transferCommand("Transfer feed") {
         val aimed = aimed()
         val go = ready() && aimed
-        if (close() || !aimed) apertureOpen = false else if (go || openNow) openAperture()
-        motorPower = if (go && apertureSettled) TransferConfig.feedPower else 0.0
+        if (close() || !aimed) moveAperture(open = false) else if (go || openNow) moveAperture(open = true)
+        val hand = byHand()
+        motorPower = when {
+            hand < 0.0 || (hand > 0.0 && (apertureOpen || apertureTravelled())) -> hand
+            go && apertureSettled -> TransferConfig.feedPower
+            else -> 0.0
+        }
     }
 
     /** Runs the middle motor backwards with the aperture closed until interrupted. */
     fun reverse(): Command = transferCommand("Transfer reverse") {
-        apertureOpen = false
+        moveAperture(open = false)
         motorPower = TransferConfig.reversePower
     }
 
@@ -126,23 +141,31 @@ class TransferSubsystem(
      */
     fun manual(power: () -> Double, open: () -> Boolean): Command = transferCommand("Transfer manual") {
         val asked = power()
-        if (open() && (asked < 0.0 || aimed())) openAperture() else apertureOpen = false
+        moveAperture(open = open() && (asked < 0.0 || aimed()))
         motorPower = asked
     }
 
     private fun transferCommand(name: String, apply: () -> Unit): Command =
-        logged(name, infinite { apply() }.requiring(this).setEnd { makeSafe() })
+        logged(
+            name,
+            infinite {
+                closeInWrites = 0
+                apply()
+            }.requiring(this).setEnd {
+                motorPower = 0.0
+                closeInWrites = HANDOVER_WRITES
+            },
+        )
 
-    private fun openAperture() {
-        if (apertureOpen) return
-        apertureOpen = true
-        apertureOpenedAtNs = null
+    private fun moveAperture(open: Boolean) {
+        if (apertureOpen == open) return
+        apertureOpen = open
+        apertureMovedAtNs = null
     }
 
     private fun makeSafe() {
         motorPower = 0.0
-        apertureOpen = false
-        apertureOpenedAtNs = null
+        moveAperture(open = false)
     }
 
     override fun onCommandFault() = makeSafe()
@@ -150,6 +173,11 @@ class TransferSubsystem(
     override fun stop() {
         makeSafe()
         motor?.power = 0.0
+    }
+
+    private companion object {
+        /** Loops a command that replaces another has to open the aperture before it shuts. */
+        const val HANDOVER_WRITES = 3
     }
 }
 
@@ -163,6 +191,6 @@ object TransferConfig {
     @JvmField var apertureClosedPosition = 0.25
     @JvmField var apertureOpenPosition = 1.0
 
-    /** How long the aperture takes to swing clear after it is told to open. */
+    /** How long the aperture takes to swing either way after it is told to. */
     @JvmField var apertureTravelMs = 150.0
 }

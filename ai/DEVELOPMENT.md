@@ -296,6 +296,17 @@ any match op-mode yet.
   - While its `aimed` is false (`turret.nearAim` in every match op-mode) no
     ball goes up: `feed` shuts the aperture and stops the motor, and `manual`
     opens it only to run backwards. This stops override and forced bursts too.
+  - No ball should be fed as the aperture closes, and R2/L2 must not wait for
+    it: `Burst` shuts it `apertureTravelMs` before it ends, with the feeder
+    already off, so it is shut when the feeder's buttons take over.
+  - The driver's intake and feeder buttons work during a burst too (`Burst`'s
+    `feederByHand` / `intakeByHand`), except forwards while it waits for speed
+    or aim with the aperture open. They never move the aperture; the feeder
+    also waits while it swings shut.
+  - A command that ends stops the motor at once and shuts the aperture 3 loops
+    later, unless the next one opens it: a shot button pressed mid-burst used
+    to twitch it shut for a loop with the feeder at full speed (99 times in
+    the 2026-12-20 logs).
 - The intake runs on a power (`collect`, `eject`, `manual`).
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
 - Match RED / Match BLUE and Shoot Test register them; `init` fails on a missing device.

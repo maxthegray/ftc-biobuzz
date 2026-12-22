@@ -41,7 +41,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Gamepad1:
  *  - **R1**: toggle the FLOWER mechanism up / down (collecting); it starts up. Once the
  *    intake has run forward with it down, it goes up [FLOWER_UP_DELAY_MS] after the intake stops.
- *  - **R2 / L2** (held): feeder and intake forward / backward at full power, aperture closed.
+ *  - **R2 / L2** (held): feeder and intake forward / backward at full power, aperture closed; during a burst too, except R2 while it waits to feed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
  *    `readyToFire` (at speed, on a centred goal) for [ShotTuningConfig.feedMs].
  *    Doesn't start feeding while the robot moves; the controller buzzes until
@@ -112,15 +112,14 @@ abstract class AllianceTeleOp : TeleOpBase() {
         turret.defaultCommand = trackGoal(turret, limelight, { tags, yaw ->
             goalLock.goal(tags, yaw)
         }, manual = ::operatorTurn, override = { abs(operatorTurn()) > TurretConfig.manualDeadband }, odometryGoal = ::odometryAim)
-        intake.defaultCommand = intake.manual {
-            direction(
-                intakeForward(),
-                driver.l2 > 0.5 || operator.held(Button.CIRCLE),
-            )
-        }
-        transfer.defaultCommand = transfer.manual(power = { direction(driver.r2 > 0.5, driver.l2 > 0.5 || operator.held(Button.CIRCLE)) }, open = { operator.held(Button.CIRCLE) })
+        intake.defaultCommand = intake.manual(::intakeByHand)
+        transfer.defaultCommand = transfer.manual(power = ::feederByHand, open = { operator.held(Button.CIRCLE) })
 
-        burst = Burst(robot, shooter, transfer, intake, turret, ::shotDistance, ::ready) { if (cameraOff) "odometry" else "camera" }
+        burst = Burst(
+            robot, shooter, transfer, intake, turret, ::shotDistance, ::ready,
+            feederByHand = ::feederByHand,
+            intakeByHand = ::intakeByHand,
+        ) { if (cameraOff) "odometry" else "camera" }
         burstCommand = burst.command(held = { driver.held(Button.CROSS) || operator.held(Button.TRIANGLE) || operator.l2 > 0.5 })
         overrideCommand = burst.command(override = true, held = { operator.r2 > 0.5 })
         driver.button(Button.CROSS).onTrue(
@@ -178,6 +177,12 @@ abstract class AllianceTeleOp : TeleOpBase() {
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
 
     private fun intakeForward() = driver.r2 > 0.5 || operator.held(Button.SQUARE)
+
+    private fun backward() = driver.l2 > 0.5 || operator.held(Button.CIRCLE)
+
+    private fun intakeByHand(): Double = direction(intakeForward(), backward())
+
+    private fun feederByHand(): Double = direction(driver.r2 > 0.5, backward())
 
     /** Raises the flower [FLOWER_UP_DELAY_MS] after the intake stops, once it has run forward with the flower down. */
     private fun raiseFlowerAfterIntake() {

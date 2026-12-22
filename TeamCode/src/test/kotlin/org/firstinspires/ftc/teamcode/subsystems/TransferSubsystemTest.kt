@@ -52,6 +52,14 @@ class TransferSubsystemTest {
         assertEquals(TransferConfig.apertureClosedPosition, aperture.position, 0.0)
     }
 
+    /** The motor stops at once, the aperture a few loops later unless another command opens it. */
+    private fun assertEndsSafe() {
+        transfer.writeHardware()
+        assertEquals(0.0, motor.power, 0.0)
+        repeat(2) { transfer.writeHardware() }
+        assertSafe()
+    }
+
     @Test
     fun theDefaultHoldsBallsBehindTheClosedAperture() {
         Scheduler.schedule(transfer.defaultCommand!!)
@@ -84,8 +92,7 @@ class TransferSubsystemTest {
         assertEquals(TransferConfig.feedPower, motor.power, 0.0)
 
         Scheduler.cancel(feed)
-        transfer.writeHardware()
-        assertSafe()
+        assertEndsSafe()
     }
 
     @Test
@@ -129,6 +136,19 @@ class TransferSubsystemTest {
         power = -1.0
         tick()
         assertEquals(TransferConfig.apertureOpenPosition, aperture.position, 0.0)
+    }
+
+    @Test
+    fun theFeederButtonsNeverWaitForTheAperture() {
+        val feed = transfer.feed()
+        Scheduler.schedule(feed)
+        tick()
+        tick(TransferConfig.apertureTravelMs)
+        Scheduler.cancel(feed)
+        Scheduler.schedule(transfer.manual(power = { 1.0 }, open = { false }))
+        tick()
+        assertEquals(1.0, motor.power, 0.0)
+        assertEquals(TransferConfig.apertureClosedPosition, aperture.position, 0.0)
     }
 
     @Test
@@ -218,6 +238,7 @@ class TransferSubsystemTest {
         tick(TransferConfig.apertureTravelMs)
         assertEquals(TransferConfig.feedPower, motor.power, 0.0)
         Scheduler.cancel(feed)
+        assertEndsSafe()
         Scheduler.schedule(transfer.feed())
         tick(0.0)
         assertEquals(0.0, motor.power, 0.0)
@@ -269,7 +290,6 @@ class TransferSubsystemTest {
         assertEquals(-1.0, motor.power, 0.0)
 
         Scheduler.cancel(manual)
-        transfer.writeHardware()
-        assertSafe()
+        assertEndsSafe()
     }
 }

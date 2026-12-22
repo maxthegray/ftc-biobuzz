@@ -9,8 +9,10 @@ import java.util.Locale
 import org.firstinspires.ftc.teamcode.core.Robot
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
+import org.firstinspires.ftc.teamcode.subsystems.IntakeConfig
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.TransferConfig
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretConfig
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
@@ -21,7 +23,8 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * flywheel for [distance] (re-read every loop) with the aperture open from the
  * start, feeds (feeder and intake) for
  * [ShotTuningConfig.feedMs] once [ready], then keeps spinning
- * [ShotTuningConfig.tailMs]. Never ready within
+ * [ShotTuningConfig.tailMs], shutting the aperture inside that time so it is
+ * shut before R2 can run the feeder again. Never ready within
  * [ShotTuningConfig.spinUpTimeoutMs] (or the command's `timeoutMs`) and it ends unfed. Logs
  * `BURST <n> distance rpm target hood aimError source` at feed start, or
  * `BURST <n> not fed: never ready to fire`. An [override] burst feeds as
@@ -34,6 +37,10 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * (the transfer shuts the aperture). With `closeAfterFeed` the aperture closes when the feed ends, so a
  * ball not yet through stays in. Once feeding, it keeps feeding past
  * `feedMs` while `held` (teleop's button), and the tail starts on release.
+ *
+ * The driver's [feederByHand] and [intakeByHand] powers (0 for none) work
+ * during a burst too, except forwards while it waits to feed with the aperture
+ * open: a ball would go up at low speed or off the goal.
  */
 class Burst(
     private val robot: Robot,
@@ -43,6 +50,8 @@ class Burst(
     private val turret: TurretSubsystem,
     private val distance: () -> Double,
     private val ready: () -> Boolean,
+    private val feederByHand: () -> Double = { 0.0 },
+    private val intakeByHand: () -> Double = { 0.0 },
     private val source: () -> String = { "camera" },
 ) {
     /** Bursts started this run. */
@@ -89,8 +98,16 @@ class Burst(
             race(
                 waitUntil(::done),
                 shooter.forDistance(distance),
-                transfer.feed(openNow = true, ready = ::feeding, close = { closeAfterFeed && feedEnded() }),
-                feedWhile(::feeding, intake.collect()),
+                transfer.feed(
+                    openNow = true,
+                    ready = ::feeding,
+                    close = { endsInMs() <= TransferConfig.apertureTravelMs || (closeAfterFeed && feedEnded()) },
+                    byHand = { byHand(feederByHand()) },
+                ),
+                intake.manual {
+                    val hand = byHand(intakeByHand())
+                    if (hand != 0.0) hand else if (feeding() && turret.nearAim) IntakeConfig.collectPower else 0.0
+                },
             ),
             instant {
                 if (feedNs == null) {
@@ -101,12 +118,22 @@ class Burst(
         ),
     )
 
+    private fun byHand(power: Double) = if (power > 0.0 && feedNs == null && transfer.apertureOpen) 0.0 else power
+
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
 
-    private fun timedOut(graceMs: Double = 0.0) = msSince(startNs) >= (spinUpMs ?: ShotTuningConfig.spinUpTimeoutMs) + graceMs
+    private fun spinUpLimitMs() = spinUpMs ?: ShotTuningConfig.spinUpTimeoutMs
 
-    private fun done(): Boolean = feedNs?.let { !feeding() && msSince(lastFeedingNs) >= ShotTuningConfig.tailMs }
-        ?: timedOut(if (forcing) SWING_MS else 0.0)
+    private fun timedOut() = msSince(startNs) >= spinUpLimitMs()
+
+    private fun done(): Boolean = endsInMs() <= 0.0
+
+    /** How long until this burst ends if nothing changes: its tail, or the wait for ready. */
+    private fun endsInMs(): Double = when {
+        feedNs == null -> spinUpLimitMs() + (if (forcing) SWING_MS else 0.0) - msSince(startNs)
+        feeding() -> Double.POSITIVE_INFINITY
+        else -> ShotTuningConfig.tailMs - msSince(lastFeedingNs)
+    }
 
     private fun feedEnded(): Boolean = feedNs?.let { !feeding() } ?: false
 
