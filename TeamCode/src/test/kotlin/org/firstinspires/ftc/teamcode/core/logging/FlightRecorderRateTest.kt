@@ -70,6 +70,8 @@ class FlightRecorderRateTest {
             assertEquals(2, log.doubles("battery").size)
             assertEquals(2, log.longs("loop/totalNanos").size)
             assertEquals(5_000_000L, log.longs("loop/windowMaxTotalNanos").maxOf { it.second })
+            assertEquals(listOf(0L, 5_000_000L), log.longs("loop/totalNanos").map { it.second })
+            assertEquals(listOf(0.0, 200.0), log.doubles("loop/hz").map { it.second })
             // Ivy exposes no command registry; the old commands/running channel is gone.
             assertFalse(log.has("commands/running"))
             assertTrue(log.strings("events").any { it.second == "between samples" })

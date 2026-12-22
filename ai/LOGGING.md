@@ -60,6 +60,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `gamepad1/axes`, `gamepad2/axes` | `double[]` | `[lx, ly(+up), rx, ry(+up), L2, R2]` after deadband |
 | `gamepad1/buttons`, `gamepad2/buttons` | int64 | bits: Cross Circle Square Triangle L1 R1 up down left right Options Create L3 R3 Touchpad |
 | `battery` | double | volts: the Control Hub's input voltage from `Robot.hubPower` |
+| `loop/hz` | double | loops per second: 1 / `loop/totalNanos`, 0 on the first loop; logs before 2026-12-22 don't have it |
 | `loop/totalNanos`, `loop/windowMaxTotalNanos`, `loop/windowMax/<phase>Nanos` | int64 | this loop's time, and the longest loop and longest run of each phase since the last sample. Phases are logged as peaks only |
 | `<Subsystem>/loop/periodicNanos`, `<Subsystem>/loop/writeHardwareNanos`, `loop/hubPowerNanos` | int64 | each subsystem's read and write time, and the hub current/voltage sample; a hub's bulk read is charged to the first subsystem that reads it that loop |
 | `<Subsystem>/…` | any | `SubsystemBase.logState` channels |

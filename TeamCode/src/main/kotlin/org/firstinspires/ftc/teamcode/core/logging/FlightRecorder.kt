@@ -75,6 +75,7 @@ class FlightRecorder private constructor(
     private val gamepad2Axes = writer.startEntry("gamepad2/axes", "double[]")
     private val gamepad2Buttons = writer.startEntry("gamepad2/buttons", "int64")
     private val loopTotal = writer.startEntry("loop/totalNanos", "int64")
+    private val loopHz = writer.startEntry("loop/hz", "double")
     private val loopWindowMaxTotal = writer.startEntry("loop/windowMaxTotalNanos", "int64")
     private val loopHubPower = writer.startEntry("loop/hubPowerNanos", "int64")
     private val loopWindowMaxPhaseEntries = IntArray(LoopPhase.entries.size) { i ->
@@ -183,6 +184,7 @@ class FlightRecorder private constructor(
             writeGamepad(gamepad2(), gamepad2Axes, gamepad2Buttons, ts)
             val p = robot.profile
             writer.appendInt64(loopTotal, p.totalNanos, ts)
+            writer.appendDouble(loopHz, robot.loopHz, ts)
             writer.appendInt64(loopWindowMaxTotal, windowMaxTotalNanos, ts)
             for (phase in LoopPhase.entries) {
                 writer.appendInt64(
