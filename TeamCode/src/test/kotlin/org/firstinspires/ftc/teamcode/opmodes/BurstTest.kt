@@ -6,6 +6,7 @@ import com.pedropathing.ivy.commands.Commands.infinite
 import com.pedropathing.math.Velocity
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Robot
+import org.firstinspires.ftc.teamcode.core.logging.Events
 import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
 import org.firstinspires.ftc.teamcode.core.sim.FakeClock
 import org.firstinspires.ftc.teamcode.core.sim.FakeHardwareMap
@@ -40,12 +41,15 @@ class BurstTest {
     private val transfer = TransferSubsystem(clock) { turret.nearAim }
     private val intakeMotor = MotorProbe()
     private val intake = IntakeSubsystem()
-    private val burst = Burst(robot, shooter, transfer, intake, turret, { 50.0 }, { ready }, { hand }, { hand })
+    private val burst = Burst(robot, shooter, transfer, intake, turret, { 50.0 }, { if (ready) emptyList() else waitingOn }, { hand }, { hand })
     private val shot by lazy { burst.command() }
     private var goalDeg = 0.0
     private var ready = false
+    private var waitingOn = listOf("turret")
     private var hand = 0.0
     private var shutForMs = Double.NaN
+    private var flywheelAt = 1.0
+    private val events = mutableListOf<String>()
 
     @Before
     fun setUp() {
@@ -69,17 +73,19 @@ class BurstTest {
             ),
         )
         run(500.0)
+        Events.sink = events::add
     }
 
     @After
     fun tearDown() {
         Scheduler.reset()
+        Events.reset()
         savedConfig.restore()
     }
 
     private fun run(ms: Double, check: () -> Unit = {}) = repeat((ms / 20.0).toInt()) {
         clock.advanceMs(20.0)
-        val ticks = shooter.targetRpm / 60.0 * RobotConfig.Shooter.TICKS_PER_MOTOR_REV / RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
+        val ticks = flywheelAt * shooter.targetRpm / 60.0 * RobotConfig.Shooter.TICKS_PER_MOTOR_REV / RobotConfig.Shooter.FLYWHEEL_REVS_PER_MOTOR_REV
         flywheel.velocity = if (RobotConfig.Shooter.ENCODER_REVERSED) -ticks else ticks
         listOf(turret, shooter, transfer, intake).forEach { it.periodic() }
         Scheduler.execute()
@@ -377,5 +383,100 @@ class BurstTest {
         run(ShotTuningConfig.spinUpTimeoutMs + 500.0)
         assertTrue(burst.fed!!.endsWith("forced"))
         assertTrue(feeder.power > 0.0)
+    }
+
+    @Test
+    fun aShotThatHadToWaitSaysHowLongAndForWhat() {
+        waitingOn = listOf("flywheel slow")
+        burst.press(shot)
+        run(300.0)
+        waitingOn = listOf("turret")
+        run(1600.0)
+        ready = true
+        run(100.0)
+        assertTrue(events.toString(), events.single().startsWith("BURST 1 distance=50.0 rpm="))
+        assertTrue(events.toString(), events.single().endsWith(" source=camera waited=1.9s (turret 1.6s, flywheel slow 0.3s)"))
+    }
+
+    @Test
+    fun aShotThatWasReadyWaitedForNothing() {
+        ready = true
+        burst.press(shot)
+        run(100.0)
+        assertTrue(events.toString(), events.single().endsWith(" source=camera waited=0.0s"))
+    }
+
+    @Test
+    fun aShotReplacedBeforeItFedSaysWhatItWaitedFor() {
+        burst.press(shot)
+        run(600.0)
+        burst.press(burst.command(override = true), override = true)
+        run(500.0)
+        assertEquals("BURST 1 cancelled after 0.6s (turret 0.6s)", events.first())
+        assertTrue(events.toString(), events[1].startsWith("BURST 2 ") && events[1].contains(" override waited="))
+    }
+
+    @Test
+    fun pressingAWaitingShotAgainLogsTheOneItReplacedAndCountsAfresh() {
+        burst.press(shot)
+        run(600.0)
+        burst.press(shot)
+        run(400.0)
+        burst.press(shot)
+        run(100.0)
+        assertEquals(listOf("BURST 1 cancelled after 0.6s (turret 0.6s)", "BURST 2 cancelled after 0.4s (turret 0.4s)"), events)
+    }
+
+    @Test
+    fun aKingshotOnlySaysItWaitedForWhatHoldsAKingshotUp() {
+        waitingOn = listOf("robot moving")
+        goalDeg = 170.0
+        run(40.0)
+        burst.press(burst.command(override = true), override = true)
+        run(2500.0)
+        assertTrue(events.toString(), Regex(""".* override waited=0\.\ds \(turret 0\.\ds, flywheel slow 0\.\ds\)""").matches(events.first()))
+    }
+
+    @Test
+    fun aShotThatNeverFedSaysWhatItWaitedFor() {
+        start(burst.command(timeoutMs = 1000.0))
+        run(1500.0)
+        assertEquals(listOf("BURST 1 not fed: never ready to fire, waited=1.0s (turret 1.0s)"), events)
+    }
+
+    @Test
+    fun aFinishedShotSaysHowFarTheAimAndSpeedDriftedWhileItFed() {
+        start(burst.command(feedMs = 800.0))
+        run(500.0)
+        ready = true
+        run(200.0)
+        TurretConfig.maxTurretDegPerS = 0.0
+        goalDeg = 6.0
+        flywheelAt = 0.9
+        run(200.0)
+        goalDeg = 0.0
+        flywheelAt = 1.0
+        val low = 0.9 * shooter.targetRpm
+        run(2000.0)
+        assertEquals(2, events.size)
+        assertEquals(String.format(java.util.Locale.US, "BURST 1 done: fed 0.8s, aim off up to 6.0°, rpm down to %.0f", low), events[1])
+    }
+
+    @Test
+    fun aShotCutOffMidFeedSaysSo() {
+        ready = true
+        burst.press(shot)
+        run(400.0)
+        Scheduler.cancel(shot)
+        run(100.0)
+        assertTrue(events.toString(), events[1].startsWith("BURST 1 cut off: fed 0.4s, aim off up to "))
+    }
+
+    @Test
+    fun aMadeMarkKeepsTheShotLineWithoutTheWait() {
+        ready = true
+        burst.press(shot)
+        run(100.0)
+        assertTrue(burst.fed!!.endsWith("source=camera"))
     }
 }

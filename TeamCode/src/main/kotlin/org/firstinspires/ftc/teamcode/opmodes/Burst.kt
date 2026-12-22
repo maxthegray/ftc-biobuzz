@@ -2,11 +2,13 @@ package org.firstinspires.ftc.teamcode.opmodes
 
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.Scheduler
+import com.pedropathing.ivy.commands.Commands.infinite
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitUntil
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import java.util.Locale
+import kotlin.math.abs
 import org.firstinspires.ftc.teamcode.core.Robot
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
@@ -17,22 +19,26 @@ import org.firstinspires.ftc.teamcode.subsystems.TransferConfig
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretConfig
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.offSpeed
 import org.firstinspires.ftc.teamcode.subsystems.shotHood
 
 /**
  * One mag dump, the same from teleop's Cross and from auto: spins the
  * flywheel for [distance] (re-read every loop) with the aperture open from the
  * start, feeds (feeder and intake) for
- * [ShotTuningConfig.feedMs] once [ready], then keeps spinning
+ * [ShotTuningConfig.feedMs] once [waitingOn] is empty, then keeps spinning
  * [ShotTuningConfig.tailMs], shutting the aperture inside that time so it is
  * shut before R2 can run the feeder again. Never ready within
  * [ShotTuningConfig.spinUpTimeoutMs] (or the command's `timeoutMs`) and it ends unfed. Logs
- * `BURST <n> distance rpm target hood aimError source` at feed start, or
- * `BURST <n> not fed: never ready to fire`. An [override] burst feeds as
+ * `BURST <n> distance rpm target hood aimError source` at feed start, with how
+ * long it waited and for what, then `BURST <n> done` with how far the aim and
+ * speed drifted while it fed (`cut off` if something stopped the feed); or
+ * `BURST <n> not fed: never ready to fire`, or `BURST <n> cancelled` when
+ * another press replaced it first. An [override] burst feeds as
  * soon as the flywheel is at speed, aimed or not, moving or not (`override`
- * at the end of its line). A [command] with `forceAtTimeout` (auto)
- * doesn't end unfed there: at the timeout it feeds anyway (`forced` at the end of its
- * line). None of them feeds while the turret is over
+ * after its source). A [command] with `forceAtTimeout` (auto)
+ * doesn't end unfed there: at the timeout it feeds anyway (`forced` after its
+ * source). None of them feeds while the turret is over
  * [TurretConfig.maxShotOffDeg] off its aim (swinging around): a burst waits
  * for it, a forced one up to [SWING_MS] more before it ends unfed, and one already feeding pauses
  * (the transfer shuts the aperture). With `closeAfterFeed` the aperture closes when the feed ends, so a
@@ -50,7 +56,7 @@ class Burst(
     private val intake: IntakeSubsystem,
     private val turret: TurretSubsystem,
     private val distance: () -> Double,
-    private val ready: () -> Boolean,
+    private val waitingOn: () -> List<String>,
     private val feederByHand: () -> Double = { 0.0 },
     private val intakeByHand: () -> Double = { 0.0 },
     private val source: () -> String = { "camera" },
@@ -74,6 +80,10 @@ class Burst(
     private var lastFeedingNs = 0L
     private var feedingNow = false
     private var pressed: Command? = null
+    private val waitedNs = LinkedHashMap<String, Long>()
+    private var talliedNs = 0L
+    private var worstAimDeg = 0.0
+    private var lowestRpm = Double.POSITIVE_INFINITY
 
     /** A new burst command; each can run once at a time. [feedMs] is how long it feeds. */
     fun command(
@@ -98,6 +108,10 @@ class Burst(
                 feedNs = null
                 feedingNow = false
                 fed = null
+                waitedNs.clear()
+                talliedNs = startNs
+                worstAimDeg = 0.0
+                lowestRpm = Double.POSITIVE_INFINITY
             },
             race(
                 waitUntil(::done),
@@ -112,11 +126,12 @@ class Burst(
                     val hand = byHand(intakeByHand())
                     if (hand != 0.0) hand else if (feeding() && turret.nearAim) IntakeConfig.collectPower else 0.0
                 },
+                infinite {}.setEnd { recordEnd() },
             ),
             instant {
                 if (feedNs == null) {
                     val why = if (turret.nearAim) "never ready to fire" else String.format(Locale.US, "turret %.0f° off its aim", turret.offAimDeg)
-                    robot.recordEvent("BURST $count not fed: $why")
+                    robot.recordEvent("BURST $count not fed: $why, ${waited()}")
                 }
             },
         ),
@@ -151,12 +166,49 @@ class Burst(
         else -> ShotTuningConfig.tailMs - msSince(lastFeedingNs)
     }
 
+    /** What keeps this burst from feeding: an override waits only for the flywheel, and none feeds with the turret far off. */
+    private fun blockers(): Set<String> = buildSet {
+        if (!overriding) addAll(waitingOn()) else if (!shooter.atSpeed) add(shooter.offSpeed)
+        if (!turret.nearAim) add("turret")
+    }
+
+    /** Charges the time since the last call to each of [waiting]: two at once both count it. */
+    private fun tally(waiting: Set<String>) {
+        val now = robot.clock.nanos()
+        waiting.forEach { waitedNs[it] = (waitedNs[it] ?: 0L) + now - talliedNs }
+        talliedNs = now
+    }
+
+    private fun waited() = String.format(Locale.US, "waited=%.1fs%s", (robot.clock.nanos() - startNs) / 1e9, reasons())
+
+    /** What [waitedNs] says it waited for, longest first; under 0.05 s is left out. */
+    private fun reasons(): String = waitedNs.entries.filter { it.value >= 50_000_000L }.sortedByDescending { it.value }
+        .joinToString { String.format(Locale.US, "%s %.1fs", it.key, it.value / 1e9) }
+        .let { if (it.isEmpty()) "" else " ($it)" }
+
+    /** The burst is over or something replaced it; one that timed out unfed is logged as it ends. */
+    private fun recordEnd() {
+        val fedNs = feedNs
+        if (fedNs != null) {
+            val how = if (feedingNow) "cut off" else "done"
+            robot.recordEvent(
+                String.format(
+                    Locale.US, "BURST %d %s: fed %.1fs, aim off up to %.1f°, rpm down to %.0f",
+                    count, how, (lastFeedingNs - fedNs) / 1e9, worstAimDeg, lowestRpm,
+                ),
+            )
+        } else if (!done()) {
+            robot.recordEvent(String.format(Locale.US, "BURST %d cancelled after %.1fs%s", count, msSince(startNs) / 1000.0, reasons()))
+        }
+    }
+
     private fun feedEnded(): Boolean = feedNs?.let { !feeding() } ?: false
 
     private fun feeding(): Boolean {
-        val go = if (overriding) shooter.atSpeed else ready()
-        if (feedNs == null && turret.nearAim && (go || (forcing && timedOut()))) {
-            forced = !go
+        val waiting = if (feedNs == null) blockers() else emptySet()
+        tally(waiting)
+        if (feedNs == null && (waiting.isEmpty() || (turret.nearAim && forcing && timedOut()))) {
+            forced = waiting.isNotEmpty()
             feedNs = robot.clock.nanos()
             val d = distance()
             fed = String.format(
@@ -165,10 +217,14 @@ class Burst(
                 count, d, shooter.rpm, shooter.targetRpm, shotHood(d), turret.aimErrorDeg, source(),
                 if (overriding) " override" else if (forced) " forced" else "",
             )
-            robot.recordEvent("BURST $fed")
+            robot.recordEvent("BURST $fed ${waited()}")
         }
         val on = feedNs?.let { msSince(it) < feedForMs || holding() } ?: false
-        if (on) lastFeedingNs = robot.clock.nanos()
+        if (on) {
+            lastFeedingNs = robot.clock.nanos()
+            if (turret.aimErrorDeg.isFinite()) worstAimDeg = maxOf(worstAimDeg, abs(turret.aimErrorDeg))
+            lowestRpm = minOf(lowestRpm, shooter.rpm)
+        }
         feedingNow = on
         return on
     }

@@ -176,6 +176,31 @@ can set the internal sink and reset it in setup/teardown. Event text is a tool
 interface: preserve parsed prefixes such as `LOCALIZER FAULT`, `LOOP OVERRUN`
 and `TELEMETRY FAULT` verbatim.
 
+### Shots
+
+`Burst` logs every shot it starts (teleop and autos). Black Box's Events → **Shots** shows
+these lines and the `MADE`/`HIGH`/`LOW` marks, matching `BURST <n>` and `MADE <n>`:
+
+```
+BURST 12 distance=44.2 rpm=2186 target=2170 hood=0.056 aimError=-0.73 source=camera waited=1.9s (turret 1.6s, flywheel fast 0.3s)
+BURST 12 done: fed 1.2s, aim off up to 4.1°, rpm down to 2010
+BURST 13 cancelled after 0.6s (turret 0.6s)
+BURST 14 not fed: never ready to fire, waited=4.0s (no goal 4.0s)
+```
+
+- The first line is written as the feed starts. The reasons are how long each
+  condition was unmet, longest first: `turret`, `flywheel slow`, `flywheel fast`,
+  `robot moving`, `no goal`, `goal not centred`, `pose unknown`. Two at once both
+  count, so they can add up to more than the wait. An override waits only for
+  the flywheel and a turret far off its aim.
+- `done` covers the feed only (`cut off` if something stopped it): the furthest
+  `aimErrorDeg` and the lowest `rpm`. Whether the balls went in isn't measured.
+- `cancelled`: another press or command replaced it before it fed.
+- A burst still running when the op-mode stops logs no last line: Ivy's reset
+  skips `end`.
+- Before 2026-12-22 only the first line (without `waited`) and `not fed` existed.
+  Shot Tuning has its own burst lines.
+
 ## Hub power sampling
 
 `Robot.hubPower` reads one hub every 50 ms, round-robin, current and voltage

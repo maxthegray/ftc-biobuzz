@@ -179,8 +179,20 @@ class ShooterSubsystem(
 }
 
 /** The flywheel is up to speed and the turret is on the middle of the goal, not just on one of its tags: a shot can be fired. */
-fun readyToFire(shooter: ShooterSubsystem, turret: TurretSubsystem): Boolean =
-    shooter.atSpeed && turret.onTarget && turret.goalCentred
+fun readyToFire(shooter: ShooterSubsystem, turret: TurretSubsystem): Boolean = shotBlockers(shooter, turret).isEmpty()
+
+/** What [readyToFire] still waits on, as burst events name it. */
+fun shotBlockers(shooter: ShooterSubsystem, turret: TurretSubsystem): List<String> = buildList {
+    if (!shooter.atSpeed) add(shooter.offSpeed)
+    if (!turret.onTarget) add("turret")
+    if (!turret.goalCentred) add(turret.goalMissing)
+}
+
+/** Which way a flywheel that isn't [ShooterSubsystem.atSpeed] is off. */
+val ShooterSubsystem.offSpeed: String get() = if (smoothedRpm > targetRpm) "flywheel fast" else "flywheel slow"
+
+/** Why the goal isn't [TurretSubsystem.goalCentred]. */
+val TurretSubsystem.goalMissing: String get() = if (goalTxDeg.isFinite()) "goal not centred" else "no goal"
 
 /**
  * Flywheel control and shot defaults, live-editable in Panels. Not

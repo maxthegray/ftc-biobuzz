@@ -28,6 +28,8 @@ import org.firstinspires.ftc.teamcode.subsystems.TagFixSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretConfig
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.goalMissing
+import org.firstinspires.ftc.teamcode.subsystems.offSpeed
 import org.firstinspires.ftc.teamcode.subsystems.shotHood
 import org.firstinspires.ftc.teamcode.subsystems.shotRpm
 import org.firstinspires.ftc.teamcode.vision.GoalAim
@@ -122,7 +124,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         transfer.defaultCommand = transfer.manual(power = ::feederByHand, open = { operator.held(Button.CIRCLE) })
 
         burst = Burst(
-            robot, shooter, transfer, intake, turret, ::shotDistance, ::ready,
+            robot, shooter, transfer, intake, turret, ::shotDistance, { blockers(override = false).map { it.first } },
             feederByHand = ::feederByHand,
             intakeByHand = ::intakeByHand,
         ) { if (cameraOff) "odometry" else "camera" }
@@ -237,16 +239,18 @@ abstract class AllianceTeleOp : TeleOpBase() {
 
     private fun ready(): Boolean = blockers(override = false).isEmpty()
 
-    /** What keeps a burst from feeding; an [override] burst waits only for the flywheel. */
-    private fun blockers(override: Boolean): List<String> = buildList {
-        if (!override && moving()) add("MOVING")
-        if (!override && cameraOff && !poseKnown) add("POSE NOT KNOWN (camera off)")
-        if (!shooter.atSpeed) add(String.format(Locale.US, "FLYWHEEL %.0f / %.0f RPM", shooter.rpm, shooter.targetRpm))
-        if (!turret.nearAim) add(turretOff())
+    /** What keeps a burst from feeding, as its events name it and as the headline shows it; an [override] burst waits only for the flywheel. */
+    private fun blockers(override: Boolean): List<Pair<String, String>> = buildList {
+        if (!override && moving()) add("robot moving" to "MOVING")
+        if (!override && cameraOff && !poseKnown) add("pose unknown" to "POSE NOT KNOWN (camera off)")
+        if (!shooter.atSpeed) add(shooter.offSpeed to String.format(Locale.US, "FLYWHEEL %.0f / %.0f RPM", shooter.rpm, shooter.targetRpm))
+        if (!turret.nearAim) add("turret" to turretOff())
         if (override) return@buildList
-        if (cameraOff && turret.aimMode != AimMode.ODOMETRY) add("TURRET NOT ON ODOMETRY AIM")
-        if (turret.nearAim && !turret.onTarget) add("TURRET NOT ON TARGET")
-        if (!cameraOff && !turret.goalCentred) add(if (turret.goalTxDeg.isFinite()) "GOAL NOT CENTRED" else "NO GOAL IN VIEW")
+        if (cameraOff && turret.aimMode != AimMode.ODOMETRY) add("turret" to "TURRET NOT ON ODOMETRY AIM")
+        if (turret.nearAim && !turret.onTarget) add("turret" to "TURRET NOT ON TARGET")
+        if (!cameraOff && !turret.goalCentred) {
+            add(turret.goalMissing to if (turret.goalTxDeg.isFinite()) "GOAL NOT CENTRED" else "NO GOAL IN VIEW")
+        }
     }
 
     private fun turretOff(): String =
@@ -262,7 +266,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
             !bursting() -> emptyList()
             shooting -> listOf("SHOOTING")
             burst.fed != null -> listOf(turretOff())
-            else -> blockers(Scheduler.isScheduled(overrideCommand))
+            else -> blockers(Scheduler.isScheduled(overrideCommand)).map { it.second }
         }
         val lines = if (drive.odometryFallback) listOf("ODOMETRY LOST: DRIVING ROBOT-CENTRIC") + shot else shot
         if (lines.isNotEmpty()) telemetryBag.headline(lines, if (shooting) "#00c853" else "#ff1744")

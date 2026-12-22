@@ -34,6 +34,7 @@ import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.readyToFire
+import org.firstinspires.ftc.teamcode.subsystems.shotBlockers
 import org.firstinspires.ftc.teamcode.vision.GoalAim
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
@@ -111,7 +112,7 @@ open class RedAutoNoFlower : OpModeBase() {
             preferredDeg = { Math.toDegrees(GoalAim.odometryBearingRad(if (shotDone) shootPose else start, alliance)) },
         )
         shooter.defaultCommand = shooter.forDistance(::goalDistance)
-        burst = Burst(robot, shooter, transfer, intake, turret, ::goalDistance, { readyToFire(shooter, turret) })
+        burst = Burst(robot, shooter, transfer, intake, turret, ::goalDistance, { shotBlockers(shooter, turret) })
         auto = AutoRoutine(robot, localizer, ::requestOpModeStop, ::buildRoutine)
     }
 

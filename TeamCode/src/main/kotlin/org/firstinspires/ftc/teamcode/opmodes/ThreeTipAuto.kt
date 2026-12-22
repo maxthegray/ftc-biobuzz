@@ -31,7 +31,8 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
-import org.firstinspires.ftc.teamcode.subsystems.readyToFire
+import org.firstinspires.ftc.teamcode.subsystems.offSpeed
+import org.firstinspires.ftc.teamcode.subsystems.shotBlockers
 import org.firstinspires.ftc.teamcode.vision.Cell
 import org.firstinspires.ftc.teamcode.vision.GoalAim
 import org.firstinspires.ftc.teamcode.vision.GoalLock
@@ -114,12 +115,14 @@ abstract class ThreeTipAuto : OpModeBase() {
             odometryGoal = { Math.toDegrees(GoalAim.odometryBearingRad(drive.pose, alliance)) },
         )
         shooter.defaultCommand = shooter.forDistance(::goalDistance)
-        burst = Burst(robot, shooter, transfer, intake, turret, ::goalDistance, ::ready) { if (blind) "odometry" else "camera" }
+        burst = Burst(robot, shooter, transfer, intake, turret, ::goalDistance, ::waitingOn) { if (blind) "odometry" else "camera" }
         auto = AutoRoutine(robot, localizer, ::requestOpModeStop, ::buildRoutine)
     }
 
-    private fun ready(): Boolean =
-        if (blind) shooter.atSpeed && turret.aimMode == AimMode.ODOMETRY && turret.onTarget else readyToFire(shooter, turret)
+    private fun waitingOn(): List<String> = if (!blind) shotBlockers(shooter, turret) else buildList {
+        if (!shooter.atSpeed) add(shooter.offSpeed)
+        if (turret.aimMode != AimMode.ODOMETRY || !turret.onTarget) add("turret")
+    }
 
     private fun goalDistance(): Double = turret.goalDistanceIn.takeIf { it.isFinite() } ?: run {
         val goal = GoalAim.odometryGoal(drive.pose, alliance)
@@ -236,7 +239,7 @@ abstract class ThreeTipAuto : OpModeBase() {
             put("our CELL", ourCell().name)
             put("our CELL seen", ourCellSeen())
             put("goal distance in", turret.goalDistanceIn, decimals = 1)
-            put("ready to fire", ready())
+            put("ready to fire", waitingOn().isEmpty())
             put("blind (odometry) shot", blind)
         }
     }

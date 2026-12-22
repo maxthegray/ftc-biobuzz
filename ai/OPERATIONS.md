@@ -88,7 +88,8 @@ far FLOWER (intake on), shoots, then parks in the LOADING ZONE. Each shot
 settles where its pickup (or the start) ends and fires a `Burst`, the same command as
 teleop's Cross, so the log shows the same `BURST <n> …` events. It fires
 only on the camera's goal; with the raised CELL out of sight it ends unfed
-after `spinUpTimeoutMs` (`BURST <n> not fed`) and the balls are kept.
+after `spinUpTimeoutMs` (`BURST <n> not fed`) and the balls are kept. Each line
+says how long the shot waited and for what (`ai/LOGGING.md`, Shots).
 Endpoint drift with low `follow/translationalErrorIn` is localization; high
 error is following or battery.
 
