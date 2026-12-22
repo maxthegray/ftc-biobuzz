@@ -339,8 +339,9 @@ drive.pose / drive.velocity / drive.atPose(target) / drive.toggleFieldCentric()
    `ResetMode.NONE`, so the IMU keeps its power-up calibration and INIT has
    no stationary requirement. The only pose carried between op-modes is the
    handoff: an auto passes `handoffAlliance`, and its localizer's `stop()`
-   saves the pose in memory if neither fault latched and the start pose was
-   confirmed; teleop takes it once, same alliance, at most 60 s old. Every
+   saves the pose in memory if neither fault latched, the start pose was
+   confirmed and the robot was under 15 in/s and 45°/s (faster, it coasts on
+   unmeasured: `NO POSE HANDOFF` event); teleop takes it once, same alliance, at most 60 s old. Every
    match auto ends at `PARK_RED` so the fallback is close. Field-centric
    forward is `alliance.mirror(0.0)` (away from the alliance wall), and
    Triangle resets heading to it.

@@ -9,6 +9,7 @@ import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver.DeviceStatus
 import com.qualcomm.robotcore.hardware.HardwareMap
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.hypot
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
@@ -29,7 +30,9 @@ import org.firstinspires.ftc.teamcode.core.logging.StateLog
  * is never recalibrated.
  *
  * **Handoff.** With [handoffAlliance] set (autos), [stop] saves the final pose
- * to [PoseHandoff] if the localizer stayed healthy, for the next teleop.
+ * to [PoseHandoff] for the next teleop, if the localizer stayed healthy and
+ * the robot had all but stopped: nothing reads the odometry between the two
+ * op-modes, so whatever the robot coasts after [stop] is lost.
  *
  * **Watchdog**, two kinds of trip, each latched and reported once:
  *  - [fault]: the pose can't be driven on (non-finite, frozen while a path is
@@ -253,8 +256,15 @@ class LocalizerSubsystem(
     override fun stop() {
         val alliance = handoffAlliance ?: return
         if (fault != null || statusFault != null || !startPoseConfirmed) return
-        val p = try { pose } catch (_: Throwable) { return }
-        if (p.isFinite()) PoseHandoff.save(p, alliance, clock.nanos())
+        val (p, v) = try { pose to follower.velocity() } catch (_: Throwable) { return }
+        if (!p.isFinite()) return
+        val speed = hypot(v.vx, v.vy)
+        val turn = Math.toDegrees(v.omega)
+        if (!(speed <= MAX_HANDOFF_IN_PER_S && abs(turn) <= MAX_HANDOFF_DEG_PER_S)) {
+            Events.record("NO POSE HANDOFF: auto stopped at %.0f in/s, turning %.0f deg/s".format(speed, turn))
+            return
+        }
+        PoseHandoff.save(p, alliance, clock.nanos())
     }
 
     /** Field pose: inches, radians. */
@@ -286,12 +296,20 @@ class LocalizerSubsystem(
 
         /** How far (radians, 1°) a read's heading may be from the start pose's and still confirm it. */
         val START_POSE_TOLERANCE_RADIANS = Math.toRadians(1.0)
+
+        /**
+         * Faster than either at its end, an auto hands over no pose. In the
+         * Dec 19-20 logs parked autos ended at up to 10 in/s and 27°/s, ones
+         * stopped mid-drive at 25 in/s or more.
+         */
+        const val MAX_HANDOFF_IN_PER_S = 15.0
+        const val MAX_HANDOFF_DEG_PER_S = 45.0
     }
 }
 
 /**
  * Auto's final pose, kept in memory for the next teleop. Only a healthy
- * localizer saves one ([LocalizerSubsystem.stop]); teleop takes it once, for
+ * localizer on a stopped robot saves one ([LocalizerSubsystem.stop]); teleop takes it once, for
  * the same alliance, within [MAX_AGE_NS]. Lost if the Robot Controller app
  * restarts, which is why teleop always has a fallback.
  */

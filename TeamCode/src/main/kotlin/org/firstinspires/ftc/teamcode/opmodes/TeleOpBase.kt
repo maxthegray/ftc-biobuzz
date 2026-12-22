@@ -33,7 +33,7 @@ import org.firstinspires.ftc.teamcode.vision.TagSighting
  *  - **Circle** — toggle field-centric / robot-centric
  *
  * The pose starts where this alliance's auto ended ([PoseHandoff]: healthy
- * localizer, same alliance, at most 60 s old, used once). Otherwise it
+ * localizer, stopped robot, same alliance, at most 60 s old, used once). Otherwise it
  * assumes the park pose [RobotConfig.Match.PARK_RED] and Health says so.
  * Field-centric forward is away from the alliance wall.
  *

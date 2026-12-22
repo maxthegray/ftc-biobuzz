@@ -58,6 +58,9 @@ assumes the park pose (16, 106, 90°) and says so.
    shows `POSE ASSUMED AT PARK` and the events show
    `TELEOP POSE: assumed park (no healthy auto pose saved)`.
 3. Run Red Auto, then init Blue Teleop: falls back (`auto was RED`).
+4. Stop Red Auto while it drives, then init Red Teleop: falls back, and the
+   auto's log has `NO POSE HANDOFF: auto stopped at <n> in/s, …`. Square up and
+   press Triangle.
 
 ## 5. AutoTune (clear carpet, full battery)
 

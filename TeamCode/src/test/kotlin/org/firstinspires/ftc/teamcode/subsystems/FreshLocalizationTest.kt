@@ -1,9 +1,12 @@
 package org.firstinspires.ftc.teamcode.subsystems
 
 import com.pedropathing.math.Pose
+import com.pedropathing.math.Velocity
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.Robot
+import org.firstinspires.ftc.teamcode.core.logging.Events
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem.TeleopInput
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,6 +24,9 @@ class FreshLocalizationTest {
 
     @Before
     fun clearHandoff() = PoseHandoff.clear()
+
+    @After
+    fun resetEvents() = Events.reset()
 
     private class Run(
         odometry: PedroDriveFixture.OdometryProbe,
@@ -124,6 +130,42 @@ class FreshLocalizationTest {
         teleop.init()
         assertTrue(teleop.localizer.ready)
         assertPose(Pose(40.0, 60.0, Math.PI), teleop.drive.pose)
+    }
+
+    /** What a RED auto hands over when stopped at [velocity], and the events it recorded. */
+    private fun handoffAfterStoppingAt(velocity: Velocity): Pair<Pose?, List<String>> {
+        val pinpoint = PedroDriveFixture.OdometryProbe()
+        val auto = Run(pinpoint, startingPose = Pose(8.0, 56.0, 0.0), handoffAlliance = Alliance.RED)
+        val events = mutableListOf<String>()
+        Events.sink = events::add
+        auto.init()
+        pinpoint.measuredVelocity = velocity
+        auto.startAndDrive(to = Pose(20.0, 54.5, 0.56))
+        auto.robot.stop()
+        return PoseHandoff.take(Alliance.RED, auto.hardware.clock.nanos()).pose to events
+    }
+
+    /** Log 20261220-120903: stopped at 40 in/s and -143°/s, it coasted about 15 in and 60° further. */
+    @Test
+    fun autoStoppedWhileDrivingHandsNothingOver() {
+        val (pose, events) = handoffAfterStoppingAt(Velocity(-17.0, 36.7, 0.0))
+        assertNull(pose)
+        assertEquals(listOf("NO POSE HANDOFF: auto stopped at 40 in/s, turning 0 deg/s"), events.filter { "HANDOFF" in it })
+    }
+
+    @Test
+    fun autoStoppedWhileSpinningHandsNothingOver() {
+        val (pose, events) = handoffAfterStoppingAt(Velocity(0.0, 0.0, Math.toRadians(-143.0)))
+        assertNull(pose)
+        assertEquals(listOf("NO POSE HANDOFF: auto stopped at 0 in/s, turning -143 deg/s"), events.filter { "HANDOFF" in it })
+    }
+
+    /** The fastest a parked auto was still moving at its end in the Dec 19-20 logs. */
+    @Test
+    fun autoStillSettlingAtItsParkHandsItsPoseOver() {
+        val (pose, events) = handoffAfterStoppingAt(Velocity(10.0, 0.0, Math.toRadians(-27.0)))
+        assertPose(Pose(20.0, 54.5, 0.56), pose!!)
+        assertTrue(events.none { "HANDOFF" in it })
     }
 
     @Test
