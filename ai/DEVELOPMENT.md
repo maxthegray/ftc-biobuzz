@@ -153,18 +153,12 @@ private fun toScore(): Path = Paths.line(start, score).constant(start)
 
 private fun routine(): Command = logged(
     "Score preload",
-    race(
-        sequential(
-            logged("Start delay", waitMs(startDelaySec * 1000.0)),
-            race(
-                drive.followCommand(toScore(), name = "Drive to score"),
-                logged("Drive to score time limit", waitMs(4_000.0)), // step timeout
-            ),
-            drive.holdCommand(score, name = "Settle at score"),               // wait for arrival
-            instant { robot.recordEvent("AUTO: scored") },
-            drive.turnToCommand(alliance.mirror(Math.toRadians(90.0)), name = "Face the wall"),
-        ),
-        logged("Routine time limit", waitMs(29_000.0)),             // whole-routine timeout
+    sequential(
+        logged("Start delay", waitMs(startDelaySec * 1000.0)),
+        drive.followCommand(toScore(), name = "Drive to score"),              // gives up after 5 s
+        drive.holdCommand(score, name = "Settle at score"),                   // wait for arrival
+        instant { robot.recordEvent("AUTO: scored") },
+        drive.turnToCommand(alliance.mirror(Math.toRadians(90.0)), name = "Face the wall"),
     ),
 )
 ```
@@ -189,6 +183,8 @@ scheduled.
   If the path ends or is cancelled first, the marker is dropped.
 - **Completion:** `followCommand` ends at Pedro's *parametric end*, which is
   not arrival. Follow it with `holdCommand(pose)` when arrival matters.
+  A path that hasn't got there after 5 s (`timeoutMs`), as against a wall,
+  stops, records `PATH TIMEOUT: <name>` and the routine moves on.
   `turnToCommand` ends on its timeout too and the routine moves on.
 - **Turning along a path:** `.linear(a, b)` (see `backPath()` in the
   example), or `.constant(...)` to keep one heading.

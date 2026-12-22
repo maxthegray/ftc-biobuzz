@@ -252,7 +252,7 @@ nothing about arrival.
 
 ```kotlin
 drive.teleopCommand { TeleopInput(fwd, strafe, turn, precision) }
-drive.followCommand(path, holdEnd = false)       // ends when Pedro leaves FOLLOW (parametric end)
+drive.followCommand(path, holdEnd = false)       // ends when Pedro leaves FOLLOW (parametric end), or timeoutMs = 5000.0
 drive.holdCommand(pose, timeoutMs = 2000.0)      // ends on measured arrival, or timeout (bounded wait)
 drive.turnToCommand(radians, timeoutMs = 2000.0) // ends on measured heading, or timeout (bounded wait)
 drive.robotCentricFallbackCommand { input }      // localizer-fault policy; the only prioritized command
@@ -267,7 +267,11 @@ drive.pose / drive.velocity / drive.atPose(target) / drive.toggleFieldCentric()
 - A mid-path marker is plain Ivy: `deadline(drive.followCommand(path),
   sequential(waitUntil { drive.pathProgress() >= 0.5 }, instant { … }))`.
   It fires once, and is dropped if the path ends or is cancelled first.
-- A step timeout is `race(step, waitMs(ms))`; the loser is interrupted.
+- A step timeout is `race(step, waitMs(ms))`; the loser is interrupted. Paths,
+  holds and turns have their own. A robot a wall stops short of a path's end
+  never reaches it: at 5 s the path stops the motors, records
+  `PATH TIMEOUT: <name>` and finishes (`FINISH`, not `INTERRUPT`).
+- Autos have no whole-routine time limit: the Driver Station stops them at 30 s.
 - `halt()` (stop, command fault) writes zero power immediately.
 
 ## Lifecycle rules (enforced by Robot/OpModeBase)
@@ -469,7 +473,7 @@ turns RED's audience CELL into BLUE's far one. Start delay on dpad in init, as i
 
 ## Naming op-modes
 
-Currently enabled: Red Auto and Blue Auto (`opmodes/RedAuto.kt`, formerly Just Path RED), Red Auto No Flower and Blue Auto No Flower (`opmodes/RedAutoNoFlower.kt`), Audience Red/Blue 3Tip Assumption and Far Red/Blue 3Tip Assumption (`opmodes/AudienceRed3TipAuto.kt`, `opmodes/FarRed3TipAuto.kt` on `ThreeTipAuto`: a shot waits until our partner has tipped the HIVE our way, and at 15 s (`ThreeTipConfig.blindShotAtMs`) shoots blind from odometry instead, and any burst feeds at 5 s (`forceFeedMs`) on target or not, but never over `maxShotOffDeg` off; the audience preload doesn't wait; each Blue auto is its Red one turned 180°; the Blue 3Tips are named for where they start, so Far Blue 3Tip is Audience Red 3Tip turned and Audience Blue 3Tip is Far Red 3Tip turned), Simple Far Preshoot and Simple Audience Preshoot Blue (`opmodes/SimpleFarPreshootAuto.kt`: shoot the preload from the start (22.7, 133.3), waiting for the tip as the 3Tips do, then park in a line at (8.6, 120.1); the Blue one is it turned) and Red Teleop and Blue Teleop (`opmodes/AllianceTeleOp.kt`; Red was Super Drive), plus Flower Test (`opmodes/diagnostics/FlowerTestTeleOp.kt`) for finding the FLOWER servo positions, Aperture Test (`opmodes/diagnostics/ApertureTestTeleOp.kt`: Circle opens, Cross closes), Turret Limits (`opmodes/diagnostics/TurretLimitsTeleOp.kt`: servos off, encoder angle and the extremes reached by hand) Turret Servo Test (`opmodes/diagnostics/TurretServoTestTeleOp.kt`: the turret alone, right stick; Cross runs the automatic servo calibration: zero, servo current both / left / right, scale, step speeds, as log events) and Servo Zeroer (`opmodes/diagnostics/ServoZeroerTeleOp.kt`: both turret servos to 0.5 for meshing, sticks move each, dpad both) and Hood Control (`opmodes/diagnostics/HoodControlTeleOp.kt`: the hood servo alone, left stick Y free over 0–1, dpad fine, Triangle to `HOOD_MAX`, Cross to `HOOD_MIN`); every other op-mode is `@Disabled` while it is finalized (2026-12-16).
+Currently enabled: Red Auto and Blue Auto (`opmodes/RedAuto.kt`, formerly Just Path RED), Red Auto No Flower and Blue Auto No Flower (`opmodes/RedAutoNoFlower.kt`), Audience Red/Blue 3Tip Assumption and Far Red/Blue 3Tip Assumption (`opmodes/AudienceRed3TipAuto.kt`, `opmodes/FarRed3TipAuto.kt` on `ThreeTipAuto`: a shot waits until our partner has tipped the HIVE our way, and at 15 s (`ThreeTipConfig.blindShotAtMs`) shoots blind from odometry instead, and any burst feeds at 5 s (`forceFeedMs`) on target or not, but never over `maxShotOffDeg` off; the park starts at 27 s (`parkAtMs`), or 25.5 s for Audience Red and Far Blue, whose park is longer (`audienceParkAtMs`); the audience preload doesn't wait; each Blue auto is its Red one turned 180°; the Blue 3Tips are named for where they start, so Far Blue 3Tip is Audience Red 3Tip turned and Audience Blue 3Tip is Far Red 3Tip turned), Simple Far Preshoot and Simple Audience Preshoot Blue (`opmodes/SimpleFarPreshootAuto.kt`: shoot the preload from the start (22.7, 133.3), waiting for the tip as the 3Tips do, then park in a line at (8.6, 120.1); the Blue one is it turned) and Red Teleop and Blue Teleop (`opmodes/AllianceTeleOp.kt`; Red was Super Drive), plus Flower Test (`opmodes/diagnostics/FlowerTestTeleOp.kt`) for finding the FLOWER servo positions, Aperture Test (`opmodes/diagnostics/ApertureTestTeleOp.kt`: Circle opens, Cross closes), Turret Limits (`opmodes/diagnostics/TurretLimitsTeleOp.kt`: servos off, encoder angle and the extremes reached by hand) Turret Servo Test (`opmodes/diagnostics/TurretServoTestTeleOp.kt`: the turret alone, right stick; Cross runs the automatic servo calibration: zero, servo current both / left / right, scale, step speeds, as log events) and Servo Zeroer (`opmodes/diagnostics/ServoZeroerTeleOp.kt`: both turret servos to 0.5 for meshing, sticks move each, dpad both) and Hood Control (`opmodes/diagnostics/HoodControlTeleOp.kt`: the hood servo alone, left stick Y free over 0–1, dpad fine, Triangle to `HOOD_MAX`, Cross to `HOOD_MIN`); every other op-mode is `@Disabled` while it is finalized (2026-12-16).
 AutoTune is a web page, not a Driver Station op-mode. `opmodes/skeletons/` holds `@Disabled` op-modes; keep them disabled unless the
 user asks.
 

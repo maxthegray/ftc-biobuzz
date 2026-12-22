@@ -42,7 +42,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * view for [ThreeTipConfig.settleMs]. Not tipped by [ThreeTipConfig.blindShotAtMs]
  * and it shoots blind: the camera is ignored, and the turret, flywheel and hood
  * aim at our CELL from the odometry pose. A burst still not ready
- * [ThreeTipConfig.forceFeedMs] after it starts feeds anyway, unless the turret is far off its aim (see [Burst]). Each pickup ends with a [slowPush]. At [ThreeTipConfig.parkAtMs] whatever is running stops and
+ * [ThreeTipConfig.forceFeedMs] after it starts feeds anyway, unless the turret is far off its aim (see [Burst]). Each pickup ends with a [slowPush]. At [parkAtMs] whatever is running stops and
  * the robot parks from where it is. Shots and the turret work as in [RedAuto].
  */
 abstract class ThreeTipAuto : OpModeBase() {
@@ -74,6 +74,9 @@ abstract class ThreeTipAuto : OpModeBase() {
     protected abstract val start: Pose
     protected abstract val park: Pose
     protected abstract val routineName: String
+
+    /** Routine time at which anything still running stops and the robot parks, ms. */
+    protected open val parkAtMs: Double get() = ThreeTipConfig.parkAtMs
 
     /** Everything before the park; the deadline can cut it short. */
     protected abstract fun steps(): List<Command>
@@ -196,19 +199,16 @@ abstract class ThreeTipAuto : OpModeBase() {
 
     private fun buildRoutine(): Command = logged(
         "$routineName routine",
-        race(
-            sequential(
-                instant { routineStartNs = robot.clock.nanos() },
-                race(
-                    sequential(logged("Start delay", waitMs(startDelaySec * 1000.0)), *steps().toTypedArray()),
-                    logged("Park deadline", waitUntil { msSinceStart() >= ThreeTipConfig.parkAtMs }),
-                ),
-                flower.up(),
-                lazy { drive.followCommand(parkPath(drive.pose), name = "Park") },
-                drive.holdCommand(park, name = "Settle in park"),
-                instant { robot.recordEvent("AUTO: complete") },
+        sequential(
+            instant { routineStartNs = robot.clock.nanos() },
+            race(
+                sequential(logged("Start delay", waitMs(startDelaySec * 1000.0)), *steps().toTypedArray()),
+                logged("Park deadline", waitUntil { msSinceStart() >= parkAtMs }),
             ),
-            logged("Routine time limit", waitMs(29_000.0)),
+            flower.up(),
+            lazy { drive.followCommand(parkPath(drive.pose), name = "Park") },
+            drive.holdCommand(park, name = "Settle in park"),
+            instant { robot.recordEvent("AUTO: complete") },
         ),
     )
 
@@ -247,6 +247,9 @@ object ThreeTipConfig {
     /** A burst not ready to fire this long after it starts feeds anyway, on target or not (never over `TurretConfig.maxShotOffDeg` off), ms. */
     @JvmField var forceFeedMs = 5_000.0
 
-    /** Routine time at which anything still running stops and the robot parks, ms. */
-    @JvmField var parkAtMs = 28_000.0
+    /** Routine time at which anything still running stops and the robot parks, ms: the far-side park (39 in) takes about 1.6 s. */
+    @JvmField var parkAtMs = 27_000.0
+
+    /** The same for Audience Red and Far Blue 3Tip, whose park (up to 93 in) should take about 3 s. */
+    @JvmField var audienceParkAtMs = 25_500.0
 }

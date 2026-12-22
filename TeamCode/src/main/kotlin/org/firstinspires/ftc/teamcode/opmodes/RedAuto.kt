@@ -192,33 +192,30 @@ open class RedAuto : OpModeBase() {
 
     private fun buildRoutine(): Command = logged(
         "${alliance.name} Auto routine",
-        race(
-            sequential(
-                logged("Start delay", waitMs(startDelaySec * 1000.0)),
-                shootAt(start, "preload"),
-                collecting(gardenSweepPath(), "Sweep GARDEN"),
-                spun(drive.followCommand(toGardenShotPath(), name = "To GARDEN shot")),
-                spun(checkHiveTip()),
-                conditional(
-                    { hiveTipped },
-                    sequential(
-                        spun(drive.followCommand(crossToFarSidePath(), name = "Cross to far side")),
-                        shootAt(crossToFarSide, "GARDEN on far side"),
-                    ),
-                    sequential(
-                        shootAt(gardenShot, "GARDEN"),
-                        spun(drive.followCommand(crossToFarSidePath(), name = "Cross to far side")),
-                    ),
+        sequential(
+            logged("Start delay", waitMs(startDelaySec * 1000.0)),
+            shootAt(start, "preload"),
+            collecting(gardenSweepPath(), "Sweep GARDEN"),
+            spun(drive.followCommand(toGardenShotPath(), name = "To GARDEN shot")),
+            spun(checkHiveTip()),
+            conditional(
+                { hiveTipped },
+                sequential(
+                    spun(drive.followCommand(crossToFarSidePath(), name = "Cross to far side")),
+                    shootAt(crossToFarSide, "GARDEN on far side"),
                 ),
-                flower.collect(),
-                collecting(intoFarFlowerPath(), "Into far FLOWER"),
-                flower.up(),
-                shootAt(intoFarFlower, "FLOWER"),
-                drive.followCommand(parkInLoadingZonePath(), name = "Park in LOADING ZONE"),
-                drive.holdCommand(parkInLoadingZone, name = "Settle in LOADING ZONE"),
-                instant { robot.recordEvent("AUTO: complete") },
+                sequential(
+                    shootAt(gardenShot, "GARDEN"),
+                    spun(drive.followCommand(crossToFarSidePath(), name = "Cross to far side")),
+                ),
             ),
-            logged("Routine time limit", waitMs(29_000.0)),
+            flower.collect(),
+            collecting(intoFarFlowerPath(), "Into far FLOWER"),
+            flower.up(),
+            shootAt(intoFarFlower, "FLOWER"),
+            drive.followCommand(parkInLoadingZonePath(), name = "Park in LOADING ZONE"),
+            drive.holdCommand(parkInLoadingZone, name = "Settle in LOADING ZONE"),
+            instant { robot.recordEvent("AUTO: complete") },
         ),
     )
 
@@ -268,9 +265,6 @@ object RedAutoConfig {
 
     /** How long that push lasts, ms. */
     @JvmField var pushMs = 1500.0
-
-    /** A path into or along a wall gives up after this and the routine moves on, ms: the wall can stop the robot short of its end. */
-    @JvmField var wallPathTimeoutMs = 5000.0
 }
 
 /** A slow push forward at [RedAutoConfig.pushPower] for [RedAutoConfig.pushMs], to finish a pickup against the wall or FLOWER. */

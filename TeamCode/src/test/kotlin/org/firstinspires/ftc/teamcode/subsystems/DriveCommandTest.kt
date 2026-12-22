@@ -11,6 +11,7 @@ import com.pedropathing.ivy.groups.Groups.sequential
 import com.pedropathing.math.Pose
 import kotlin.math.PI
 import org.firstinspires.ftc.teamcode.core.Robot
+import org.firstinspires.ftc.teamcode.core.logging.Events
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem.TeleopInput
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -206,6 +207,53 @@ class DriveCommandTest {
         assertEquals(1, reached)
         assertEquals(0, unreached)
         assertArrayEquals(DoubleArray(4), h.hardware.powers(), 1e-9)
+    }
+
+    @Test
+    fun aPathStoppedShortOfItsEndGivesUpAfterFiveSecondsAndTheRoutineMovesOn() {
+        val h = Harness()
+        val events = mutableListOf<String>()
+        Events.sink = { events += it }
+        var next = false
+        val routine = sequential(h.drive.followCommand(h.line(), name = "Into FLOWER"), instant { next = true })
+        Scheduler.schedule(routine)
+        // Against a wall, short of the path's end.
+        h.place(Pose(44.0, 0.0, 0.0))
+        repeat(49) { h.tick(100.0) }
+        assertFalse(next)
+        assertEquals("FOLLOWING", h.drive.driveModeName)
+
+        repeat(3) { h.tick(100.0) }
+        assertTrue(next)
+        assertEquals("IDLE", h.drive.driveModeName)
+        assertArrayEquals(DoubleArray(4), h.hardware.powers(), 1e-9)
+        assertEquals(listOf("PATH TIMEOUT: Into FLOWER"), events)
+    }
+
+    @Test
+    fun aPathThatTimesOutStopsEvenWithHoldEnd() {
+        val h = Harness()
+        val follow = h.drive.followCommand(h.line(), holdEnd = true)
+        Scheduler.schedule(follow)
+        h.place(Pose(44.0, 0.0, 0.0))
+        repeat(52) { h.tick(100.0) }
+        assertFalse(Scheduler.isScheduled(follow))
+        assertEquals("IDLE", h.drive.driveModeName)
+        assertArrayEquals(DoubleArray(4), h.hardware.powers(), 1e-9)
+    }
+
+    @Test
+    fun aPathThatFinishesInTimeLogsNoTimeout() {
+        val h = Harness()
+        val events = mutableListOf<String>()
+        Events.sink = { events += it }
+        val follow = h.drive.followCommand(h.line())
+        Scheduler.schedule(follow)
+        h.tick()
+        h.place(h.end)
+        repeat(3) { h.tick() }
+        assertFalse(Scheduler.isScheduled(follow))
+        assertEquals(emptyList<String>(), events)
     }
 
     @Test

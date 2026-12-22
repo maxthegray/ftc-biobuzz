@@ -30,6 +30,8 @@ open class AudienceRed3TipAuto : ThreeTipAuto() {
     // Heading: the park curve's tangent at its end.
     override val park get() = poses.of(11.8, 94.5, 95.8)
 
+    override val parkAtMs get() = ThreeTipConfig.audienceParkAtMs
+
     override fun parkPath(here: Pose): Path = curve(here, poses.of(17.2, 41.0, 0.0), park).tangent()
 
     override fun steps(): List<Command> = listOf(

@@ -153,10 +153,6 @@ open class RedAutoNoFlower : OpModeBase() {
      */
     private fun spun(command: Command): Command = deadline(command, shooter.forDistance(::goalDistance))
 
-    /** Follows [path], which runs into or along a wall, giving up after [RedAutoConfig.wallPathTimeoutMs]. */
-    private fun intoWall(path: Path, name: String): Command =
-        race(drive.followCommand(path, name = name), logged("$name timeout", waitMs(RedAutoConfig.wallPathTimeoutMs)))
-
     /** Runs [steps] in turn, then [slowPush]es, with the intake collecting and the transfer staging throughout. */
     private fun collecting(name: String, vararg steps: Command): Command = deadline(
         sequential(*steps, slowPush(drive, name)),
@@ -197,41 +193,38 @@ open class RedAutoNoFlower : OpModeBase() {
 
     private fun buildRoutine(): Command = logged(
         "${alliance.name} Auto No Flower routine",
-        race(
-            sequential(
-                instant { shotDone = false },
-                logged("Start delay", waitMs(startDelaySec * 1000.0)),
-                shootAt(
-                    start,
-                    "preload",
-                    RedAutoConfig.preloadSettleMs,
-                    burst.command(
-                        feedMs = (ShotTuningConfig.feedMs - RedAutoConfig.preloadFeedCutMs).coerceAtLeast(0.0),
-                        closeAfterFeed = true,
-                        forceAtTimeout = true,
-                    ),
+        sequential(
+            instant { shotDone = false },
+            logged("Start delay", waitMs(startDelaySec * 1000.0)),
+            shootAt(
+                start,
+                "preload",
+                RedAutoConfig.preloadSettleMs,
+                burst.command(
+                    feedMs = (ShotTuningConfig.feedMs - RedAutoConfig.preloadFeedCutMs).coerceAtLeast(0.0),
+                    closeAfterFeed = true,
+                    forceAtTimeout = true,
                 ),
-                collecting(
-                    "Sweep GARDEN",
-                    drive.followCommand(gardenSweepPath(), name = "Sweep GARDEN"),
-                    logged("GARDEN wait", waitMs(GARDEN_WAIT_MS)),
-                    drive.followCommand(gardenTurnPath(), name = "GARDEN turn"),
-                    intoWall(gardenWallPath(), "GARDEN wall"),
-                ),
-                spun(drive.followCommand(toTipCheckPath(), name = "To tip check")),
-                spun(checkHiveTip(start)),
-                conditional({ !hiveTipped }, shootAt(start, "GARDEN"), instant {}),
-                instant { shotDone = true },
-                spun(drive.followCommand(crossToPushPath(), name = "Cross to push")),
-                spun(intoWall(pushPath(), "Push")),
-                spun(drive.followCommand(backOutPath(), name = "Back out")),
-                spun(drive.followCommand(shootPosePath(), name = "To shoot pose")),
-                conditional({ hiveTipped }, shootAt(shootPose, "GARDEN on far side"), instant {}),
-                drive.followCommand(parkPath(), name = "Park"),
-                drive.holdCommand(park, name = "Settle in park"),
-                instant { robot.recordEvent("AUTO: complete") },
             ),
-            logged("Routine time limit", waitMs(29_000.0)),
+            collecting(
+                "Sweep GARDEN",
+                drive.followCommand(gardenSweepPath(), name = "Sweep GARDEN"),
+                logged("GARDEN wait", waitMs(GARDEN_WAIT_MS)),
+                drive.followCommand(gardenTurnPath(), name = "GARDEN turn"),
+                drive.followCommand(gardenWallPath(), name = "GARDEN wall"),
+            ),
+            spun(drive.followCommand(toTipCheckPath(), name = "To tip check")),
+            spun(checkHiveTip(start)),
+            conditional({ !hiveTipped }, shootAt(start, "GARDEN"), instant {}),
+            instant { shotDone = true },
+            spun(drive.followCommand(crossToPushPath(), name = "Cross to push")),
+            spun(drive.followCommand(pushPath(), name = "Push")),
+            spun(drive.followCommand(backOutPath(), name = "Back out")),
+            spun(drive.followCommand(shootPosePath(), name = "To shoot pose")),
+            conditional({ hiveTipped }, shootAt(shootPose, "GARDEN on far side"), instant {}),
+            drive.followCommand(parkPath(), name = "Park"),
+            drive.holdCommand(park, name = "Settle in park"),
+            instant { robot.recordEvent("AUTO: complete") },
         ),
     )
 

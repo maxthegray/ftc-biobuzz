@@ -21,6 +21,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Clock
 import org.firstinspires.ftc.teamcode.core.SubsystemBase
+import org.firstinspires.ftc.teamcode.core.logging.Events
 import org.firstinspires.ftc.teamcode.core.logging.StateLog
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.pedro.VoltageCompensatedMecanum
@@ -34,7 +35,8 @@ import org.firstinspires.ftc.teamcode.pedro.VoltageCompensatedMecanum
  *
  * When each command ends:
  *  - [followCommand]: when Pedro reaches the path's parametric end. That is
- *    not arrival; Pedro then holds or idles.
+ *    not arrival; Pedro then holds or idles. A robot stopped short of the end,
+ *    as by a wall, never reaches it: the path gives up after its timeout.
  *  - [holdCommand]: on measured arrival within [DriveConfig] tolerances, or
  *    after its timeout (a bounded wait, not a failure).
  *  - [turnToCommand]: on measured heading, or after its timeout (a bounded
@@ -166,9 +168,12 @@ class MecanumDriveSubsystem(
 
     /**
      * Follow [path] to its parametric end. With [holdEnd] Pedro then holds the
-     * end pose; otherwise it idles. Interruption stops the follower.
+     * end pose; otherwise it idles. Interruption stops the follower, and so
+     * does [timeoutMs] passing first, with a `PATH TIMEOUT` event.
      */
-    fun followCommand(path: Path, holdEnd: Boolean = false, name: String = "Drive follow"): Command {
+    fun followCommand(path: Path, holdEnd: Boolean = false, timeoutMs: Double = PATH_TIMEOUT_MS, name: String = "Drive follow"): Command {
+        require(timeoutMs.isFinite() && timeoutMs >= 0.0) { "follow timeout must be finite and non-negative" }
+        var startNs = 0L
         var running = false
         val command = Command.build()
             .requiring(this)
@@ -177,12 +182,15 @@ class MecanumDriveSubsystem(
                 requirePathControl("follow")
                 pathSegments = path.segments.size.coerceAtLeast(1)
                 latchedPathProgress = 0.0
+                startNs = clock.nanos()
                 follower.holdEnd.set(holdEnd)
                 follower.follow(path)
             }
-            .setDone { !follower.following() }
+            .setDone { !follower.following() || (clock.nanos() - startNs) / 1e6 >= timeoutMs }
             .setEnd {
-                if (running && it != EndCondition.NATURALLY) halt()
+                val timedOut = it == EndCondition.NATURALLY && follower.following()
+                if (running && timedOut) Events.record("PATH TIMEOUT: $name")
+                if (running && (timedOut || it != EndCondition.NATURALLY)) halt()
                 running = false
             }
         return logged(name, command)
@@ -462,6 +470,8 @@ class MecanumDriveSubsystem(
         const val CURRENT_SAMPLE_INTERVAL_NS = 200_000_000L
         /** How long a hold or turn waits for arrival before the routine moves on. */
         const val DEFAULT_TIMEOUT_MS = 2_000.0
+        /** How long a path may take before the routine moves on. */
+        const val PATH_TIMEOUT_MS = 5_000.0
     }
 }
 

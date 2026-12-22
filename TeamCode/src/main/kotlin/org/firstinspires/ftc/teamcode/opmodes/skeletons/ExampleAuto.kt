@@ -91,26 +91,23 @@ class ExampleAuto : OpModeBase() {
     // logged(). The marker and the instants stay unlogged: they are events.
     private fun buildRoutine(): Command = logged(
         "Example Auto routine",
-        race(
-            sequential(
-                logged("Start delay", waitMs(startDelaySec * 1000.0)),
-                race(
-                    deadline(
-                        drive.followCommand(outPath(), name = "Drive out"),
-                        sequential(
-                            waitUntil { drive.pathProgress() >= 0.5 },
-                            instant { robot.recordEvent("AUTO: outbound midpoint") },
-                        ),
+        sequential(
+            logged("Start delay", waitMs(startDelaySec * 1000.0)),
+            race(
+                deadline(
+                    drive.followCommand(outPath(), name = "Drive out"),
+                    sequential(
+                        waitUntil { drive.pathProgress() >= 0.5 },
+                        instant { robot.recordEvent("AUTO: outbound midpoint") },
                     ),
-                    logged("Drive out time limit", waitMs(4_000.0)),
                 ),
-                drive.holdCommand(out, name = "Settle at out"),
-                logged("Score", waitMs(300.0)), // stand-in for "score"
-                drive.turnToCommand(alliance.mirror(Math.toRadians(90.0)), name = "Turn to 90 deg"),
-                drive.followCommand(backPath(), holdEnd = true, name = "Drive back"),
-                instant { robot.recordEvent("AUTO: complete") },
+                logged("Drive out time limit", waitMs(4_000.0)),
             ),
-            logged("Routine time limit", waitMs(29_000.0)),
+            drive.holdCommand(out, name = "Settle at out"),
+            logged("Score", waitMs(300.0)), // stand-in for "score"
+            drive.turnToCommand(alliance.mirror(Math.toRadians(90.0)), name = "Turn to 90 deg"),
+            drive.followCommand(backPath(), holdEnd = true, name = "Drive back"),
+            instant { robot.recordEvent("AUTO: complete") },
         ),
     )
 

@@ -132,6 +132,8 @@ coordinates through `alliance.poses()`; the BLUE class only overrides
 
 - `drive.followCommand(path)` ends at the path's end, **not** when the robot
   arrives. Add `drive.holdCommand(pose)` when arrival matters.
+- Every path gives up after 5 s and the auto moves on, so a wall can't hold it
+  up. Longer path: `followCommand(path, timeoutMs = 8000.0)`.
 - Timeout: `race(step, waitMs(ms))`. Marker part-way along a path:
   `deadline(drive.followCommand(path), sequential(waitUntil { drive.pathProgress() >= 0.5 }, instant { … }))`.
 - Turn along a path with `.linear(a, b)`, keep a heading with `.constant(a)`.
@@ -238,7 +240,7 @@ Every op-mode records a `.wpilog` on the hub automatically (30 kept).
 | Op-mode stopped | Driver Station error, `LOOP CRASHED` event, battery |
 | A mechanism stopped / auto skipped a step | `COMMAND FAULT` / `SUBSYSTEM FAULT` events, `FAIL` in `commands/events` |
 | Auto did the wrong thing | `commands/events` and `commands/active` at that moment |
-| Path stopped short | `follow/translationalErrorIn`; add a `holdCommand` |
+| Path stopped short | `PATH TIMEOUT` event (took over 5 s), `follow/translationalErrorIn`; add a `holdCommand` |
 | Wrong only on BLUE | a pose or heading not going through `alliance` |
 | Paths refuse to start | A localizer fault |
 | Drifted | small `follow/translationalErrorIn` = odometry, large = following |
