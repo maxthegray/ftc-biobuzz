@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes
 
 import com.pedropathing.ivy.Command
+import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitUntil
 import com.pedropathing.ivy.groups.Groups.race
@@ -36,7 +37,7 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * for it, a forced one up to [SWING_MS] more before it ends unfed, and one already feeding pauses
  * (the transfer shuts the aperture). With `closeAfterFeed` the aperture closes when the feed ends, so a
  * ball not yet through stays in. Once feeding, it keeps feeding past
- * `feedMs` while `held` (teleop's button), and the tail starts on release.
+ * `feedMs` while `held` (teleop's shot buttons, on either gamepad), and the tail starts on release.
  *
  * The driver's [feederByHand] and [intakeByHand] powers (0 for none) work
  * during a burst too, except forwards while it waits to feed with the aperture
@@ -71,6 +72,8 @@ class Burst(
     private var spinUpMs: Double? = null
     private var holding: () -> Boolean = { false }
     private var lastFeedingNs = 0L
+    private var feedingNow = false
+    private var pressed: Command? = null
 
     /** A new burst command; each can run once at a time. [feedMs] is how long it feeds. */
     fun command(
@@ -93,6 +96,7 @@ class Burst(
                 count++
                 startNs = robot.clock.nanos()
                 feedNs = null
+                feedingNow = false
                 fed = null
             },
             race(
@@ -117,6 +121,18 @@ class Burst(
             },
         ),
     )
+
+    /**
+     * A driver's shoot button: starts [shot]. Ignored while the last one
+     * pressed is feeding (starting over would stop the feeder), and an
+     * [override] still waiting to feed only gives way to another override.
+     */
+    fun press(shot: Command, override: Boolean = false) {
+        val running = pressed?.let { Scheduler.isScheduled(it) } ?: false
+        if (running && (feedingNow || (overriding && feedNs == null && !override))) return
+        pressed = shot
+        Scheduler.schedule(shot)
+    }
 
     private fun byHand(power: Double) = if (power > 0.0 && feedNs == null && transfer.apertureOpen) 0.0 else power
 
@@ -153,6 +169,7 @@ class Burst(
         }
         val on = feedNs?.let { msSince(it) < feedForMs || holding() } ?: false
         if (on) lastFeedingNs = robot.clock.nanos()
+        feedingNow = on
         return on
     }
 

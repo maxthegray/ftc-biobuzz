@@ -55,6 +55,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, moving or not, aimed or not
  * unless the turret is over [TurretConfig.maxShotOffDeg] off its aim (swinging around): then the aperture stays shut for every shot. Gamepad2 **Cross** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
+ * The two gamepads share one burst ([Burst.press]): a press while it feeds does nothing, a normal shot doesn't replace a waiting override, and it
+ * feeds for as long as any shot button on either is held.
  * Gamepad2 **Square** (held) runs the intake forward; **Circle** (held) runs the intake and feeder backward with the aperture open.
  * Gamepad2 **Dpad right / R1 / L1** mark the last burst made / too high / too low,
  * as gamepad1's dpad.
@@ -120,20 +122,13 @@ abstract class AllianceTeleOp : TeleOpBase() {
             feederByHand = ::feederByHand,
             intakeByHand = ::intakeByHand,
         ) { if (cameraOff) "odometry" else "camera" }
-        burstCommand = burst.command(held = { driver.held(Button.CROSS) || operator.held(Button.TRIANGLE) || operator.l2 > 0.5 })
-        overrideCommand = burst.command(override = true, held = { operator.r2 > 0.5 })
-        driver.button(Button.CROSS).onTrue(
-            instant { Scheduler.schedule(burstCommand) },
-        )
-        operator.button(Button.TRIANGLE).onTrue(
-            instant { Scheduler.schedule(burstCommand) },
-        )
-        operator.trigger { operator.l2 > 0.5 }.onTrue(
-            instant { Scheduler.schedule(burstCommand) },
-        )
-        operator.trigger { operator.r2 > 0.5 }.onTrue(
-            instant { Scheduler.schedule(overrideCommand) },
-        )
+        val shootHeld = { driver.held(Button.CROSS) || operator.held(Button.TRIANGLE) || operator.l2 > 0.5 || operator.r2 > 0.5 }
+        burstCommand = burst.command(held = shootHeld)
+        overrideCommand = burst.command(override = true, held = shootHeld)
+        driver.button(Button.CROSS).onTrue(instant { burst.press(burstCommand) })
+        operator.button(Button.TRIANGLE).onTrue(instant { burst.press(burstCommand) })
+        operator.trigger { operator.l2 > 0.5 }.onTrue(instant { burst.press(burstCommand) })
+        operator.trigger { operator.r2 > 0.5 }.onTrue(instant { burst.press(overrideCommand, override = true) })
         val idle = shooter.defaultCommand
         val spin = shooter.forDistance(::shotDistance)
         shooter.defaultCommand = spin

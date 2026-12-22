@@ -124,6 +124,85 @@ class BurstTest {
     }
 
     @Test
+    fun pressingAgainWhileABurstFeedsDoesNotStopTheFeeder() {
+        val kingshot = burst.command(override = true)
+        ready = true
+        burst.press(shot)
+        run(400.0)
+        assertTrue(feeder.power > 0.0)
+        burst.press(shot)
+        run(100.0) { assertTrue(feeder.power > 0.0) }
+        burst.press(kingshot, override = true)
+        run(100.0) { assertTrue(feeder.power > 0.0) }
+        assertEquals(1, burst.count)
+    }
+
+    @Test
+    fun aNormalShotDoesNotReplaceAWaitingKingshot() {
+        goalDeg = 170.0
+        run(40.0)
+        val kingshot = burst.command(override = true)
+        burst.press(kingshot, override = true)
+        run(100.0)
+        assertNull(burst.fed)
+        burst.press(shot)
+        run(100.0)
+        assertTrue(Scheduler.isScheduled(kingshot))
+        assertFalse(Scheduler.isScheduled(shot))
+    }
+
+    @Test
+    fun pressingAWaitingKingshotAgainRestartsItsWait() {
+        TurretConfig.maxTurretDegPerS = 0.0
+        goalDeg = 100.0
+        run(40.0)
+        val kingshot = burst.command(override = true)
+        burst.press(kingshot, override = true)
+        run(ShotTuningConfig.spinUpTimeoutMs - 500.0)
+        burst.press(kingshot, override = true)
+        run(1000.0)
+        assertTrue(Scheduler.isScheduled(kingshot))
+    }
+
+    @Test
+    fun aKingshotReplacesAWaitingNormalShot() {
+        burst.press(shot)
+        run(500.0)
+        assertNull(burst.fed)
+        burst.press(burst.command(override = true), override = true)
+        run(500.0)
+        assertFalse(Scheduler.isScheduled(shot))
+        assertTrue(feeder.power > 0.0)
+    }
+
+    @Test
+    fun aPressOnceTheFeedHasEndedStartsAnotherBurst() {
+        ready = true
+        burst.press(shot)
+        run(400.0)
+        while (feeder.power > 0.0) run(20.0)
+        assertTrue(Scheduler.isScheduled(shot))
+        burst.press(shot)
+        run(400.0)
+        assertEquals(2, burst.count)
+        assertTrue(feeder.power > 0.0)
+    }
+
+    @Test
+    fun aPressWorksAfterABurstWasCutOffMidFeed() {
+        ready = true
+        burst.press(shot)
+        run(400.0)
+        assertTrue(feeder.power > 0.0)
+        Scheduler.cancel(shot)
+        run(100.0)
+        burst.press(shot)
+        run(400.0)
+        assertEquals(2, burst.count)
+        assertTrue(feeder.power > 0.0)
+    }
+
+    @Test
     fun aShotThatReplacesARunningOneDoesNotTwitchTheAperture() {
         var button = false
         val next = burst.command(override = true, held = { true })
