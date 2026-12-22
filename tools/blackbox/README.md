@@ -254,11 +254,12 @@ the results.
   Commands lane.
 - **Turret** (shown when the log has turret channels) draws the turret on the
   robot and a solid ray from its axis (26 mm ahead of the robot's centre)
-  where the camera points. The angle comes from what the servos were told:
+  where the camera points. With the turret encoder in the log
+  (`Turret/measuredDeg`) that is `Turret/angleDeg`, the measured angle. Older
+  logs use what the servos were told, up to 10° off under load:
   `Turret/servoPosition` back through the logged `forwardPosition` and
   `degPerPosition`, then the robot's servo model (the logged `servoLagMs`
-  delay, then `maxTurretDegPerS`). Logs without servo positions use
-  `Turret/angleDeg`. While the camera sees the goal, a
+  delay, then `maxTurretDegPerS`). While the camera sees the goal, a
   dashed line runs to it along `Turret/goalAngleDeg`, ending in a dot at
   `Turret/goalDistanceIn` when that is known; the corner readout gives both
   angles (degrees CCW from the robot's front) and the distance. Every
@@ -266,6 +267,8 @@ the results.
   turret were when the image was taken (`Limelight/frameAgeMs` earlier): a
   labelled square where the Full 3D solve placed it, or a dotted ray along its
   `tx` without one. Tags off the camera ray mean the turret is off target.
+  Until `0073b0d` (2026-12-21) the robot aimed by the camera's `tx`, so in those logs the dashed
+  line falls about a quarter short of the tags' middle, measured from the camera ray.
 - **Start** in the field's **View** menu shows where the run's pose began. When the robot
   started somewhere other than where the op-mode assumed (Turret Test assumes
   the field's centre facing +X), type the real start X, Y and heading: the

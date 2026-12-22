@@ -2,6 +2,7 @@ import gzip
 import http.client
 import json
 import math
+import re
 import struct
 import sys
 import tempfile
@@ -75,6 +76,13 @@ class ViewerTest(unittest.TestCase):
         for script in log_viewer.ASSETS.glob("*.*js"):
             if ".test." not in script.name:
                 self.assertIn(f'"/{script.name}"', source)
+
+    def test_every_channel_the_page_plays_back_is_sent(self):
+        made_by_the_page = {"Turret/servoAngleDeg"}
+        read = {name for script in log_viewer.ASSETS.glob("*.*js") if ".test." not in script.name
+                for name in re.findall(r"""playback\??\.?\[['"]([^'"]+)['"]\]""", script.read_text())}
+        self.assertIn("Turret/angleDeg", read)
+        self.assertEqual(set(), read - made_by_the_page - set(log_viewer.PLAYBACK_CHANNELS))
 
     def test_native_pose_and_microsecond_command_times_survive(self):
         run = self.library.overview(self.ident)
