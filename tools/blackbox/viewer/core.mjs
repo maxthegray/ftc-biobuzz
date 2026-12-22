@@ -43,20 +43,25 @@ export function moveStart(poses, start) {
   });
 }
 
-// Square view over the field and the whole robot at every pose of the run, in whole field tiles.
-// The robot counts by its drawn body at its heading, so a robot half over a wall still shows in
-// full; overhanging by under `toleranceIn` doesn't add a tile. Each side grows by at most
-// `maxExtraFields` field lengths so a pose glitch can't shrink the field to a dot.
-export function fieldView(poses, length, maxExtraFields = 1, toleranceIn = 0.5) {
+// How far past a wall the robot's centre may be and still count as on the field.
+export const OFF_FIELD_IN = 0.5;
+
+// Square view over the field, in whole field tiles. A side grows only for poses whose centre is off
+// the field there, and then holds the whole drawn body: near a wall its corners are always a little
+// over, since the marker isn't a measured footprint. Each side grows by at most `maxExtraFields`
+// field lengths so a pose glitch can't shrink the field to a dot.
+export function fieldView(poses, length, maxExtraFields = 1) {
   const tile = length / 6, cap = 6 * maxExtraFields;
   let minX = 0, maxX = length, minY = 0, maxY = length;
   for (const [, pose] of poses) {
     if (!Array.isArray(pose) || !finite(pose[0]) || !finite(pose[1])) continue;
     const reach = finite(pose[2]) ? ROBOT_HALF_IN * (Math.abs(Math.cos(pose[2])) + Math.abs(Math.sin(pose[2]))) : ROBOT_HALF_IN * Math.SQRT2;
-    minX = Math.min(minX, pose[0] - reach); maxX = Math.max(maxX, pose[0] + reach);
-    minY = Math.min(minY, pose[1] - reach); maxY = Math.max(maxY, pose[1] + reach);
+    if (pose[0] < -OFF_FIELD_IN) minX = Math.min(minX, pose[0] - reach);
+    if (pose[0] > length + OFF_FIELD_IN) maxX = Math.max(maxX, pose[0] + reach);
+    if (pose[1] < -OFF_FIELD_IN) minY = Math.min(minY, pose[1] - reach);
+    if (pose[1] > length + OFF_FIELD_IN) maxY = Math.max(maxY, pose[1] + reach);
   }
-  const tiles = (lo, hi) => [Math.max(-cap, Math.floor((lo + toleranceIn) / tile)), Math.min(6 + cap, Math.ceil((hi - toleranceIn) / tile))];
+  const tiles = (lo, hi) => [Math.max(-cap, Math.floor((lo + OFF_FIELD_IN) / tile)), Math.min(6 + cap, Math.ceil((hi - OFF_FIELD_IN) / tile))];
   const x = tiles(minX, maxX), y = tiles(minY, maxY);
   const count = Math.max(x[1] - x[0], y[1] - y[0]);
   const low = ([lo, hi]) => lo - Math.floor((count - (hi - lo)) / 2);

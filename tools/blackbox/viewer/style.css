@@ -501,7 +501,7 @@ body:has(#workspace[hidden]) .view-tabs { visibility: hidden; }
   position: relative;
   flex: 1;
   min-width: 40px;
-  height: calc(40px + var(--rows, 0) * 4px);
+  height: calc(40px + var(--rows, 0) * 4px + var(--shots, 0px));
   border-radius: var(--radius-control);
 }
 
@@ -540,7 +540,7 @@ body:has(#workspace[hidden]) .view-tabs { visibility: hidden; }
   clip-path: polygon(0 0, 100% 0, 100% 6px, 6.5px 11px, 6.5px 100%, 4.5px 100%, 4.5px 11px, 0 6px);
 }
 
-.ticks, .scrub-markers, .scrub-activity { position: absolute; right: 5.5px; left: 5.5px; }
+.ticks, .scrub-markers, .scrub-activity, .scrub-shots { position: absolute; right: 5.5px; left: 5.5px; }
 .ticks { top: 0; height: 36px; border-bottom: 1px solid var(--neutral); }
 .tick { position: absolute; bottom: 0; left: calc(var(--at) * 100%); width: 1px; height: 5px; background: var(--neutral); }
 .tick.major { height: 20px; background: var(--muted); }
@@ -568,6 +568,14 @@ body:has(#workspace[hidden]) .view-tabs { visibility: hidden; }
 .activity-span { position: absolute; top: calc(var(--row) * 4px); left: calc(var(--start) * 100%); width: max(2px, calc(var(--span) * 100%)); height: 3px; background: var(--activity); cursor: pointer; }
 .activity-span:hover { outline: 1px solid var(--ink); }
 .scrub-marker:hover { outline: 1px solid var(--ink); }
+
+/* Which bursts went in, in a last row of their own */
+.scrub-wrap.with-shots { --shots: 9px; }
+.scrub-shots { z-index: 3; top: calc(40px + var(--rows, 0) * 4px); height: 7px; }
+.shot-mark { position: absolute; top: 0; bottom: 0; left: calc(var(--start) * 100%); box-sizing: border-box; width: 7px; border: 1px solid var(--muted); cursor: pointer; }
+.shot-mark.made { border-color: var(--success); background: var(--success); }
+.shot-mark.missed { border-color: var(--failure); background: var(--failure); }
+.shot-mark:hover { outline: 1px solid var(--ink); }
 
 /* Tabs and panels */
 .view-panel, .view-column { display: flex; flex-direction: column; min-width: 0; }
@@ -613,7 +621,7 @@ summary.card-heading::before { content: ""; width: 0; border: solid transparent;
 .section-note { margin: 0 var(--space-3) var(--space-2); color: var(--muted); font-size: var(--text-sm); }
 
 /* Run summary */
-.metrics { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--hairline); }
+.metrics { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; border-top: 1px solid var(--hairline); }
 .metric { padding: var(--space-2) var(--space-3); }
 .metric strong { display: block; font-size: var(--text-xl); font-weight: var(--regular); line-height: 1.3; }
 .metric small { margin-left: var(--space-1); color: var(--muted); font-size: var(--text-sm); }
@@ -642,7 +650,8 @@ summary.card-heading::before { content: ""; width: 0; border: solid transparent;
 .field-mouse, .field-hint, .field-zoom { top: auto; bottom: var(--space-2); color: var(--ink); }
 .field-mouse { right: var(--space-2); left: auto; white-space: pre; pointer-events: none; }
 .field-zoom { left: 112px; }
-.field-hint { bottom: 40px; left: 50%; white-space: nowrap; transform: translateX(-50%); }
+.field-hint { right: var(--space-2); bottom: 40px; width: fit-content; margin: 0 auto; text-align: center; pointer-events: none; }
+.field-hint.high { top: 40px; bottom: auto; }
 .field-zoom { display: flex; align-items: center; gap: var(--space-2); }
 
 [data-panel="field"] .card-heading > .menu { margin-left: auto; }
@@ -747,6 +756,10 @@ summary.card-heading::before { content: ""; width: 0; border: solid transparent;
 .event time, .problem time { color: var(--muted); font-size: var(--text-sm); text-align: right; }
 .event span { white-space: pre-wrap; overflow-wrap: anywhere; }
 .event.fault span { color: var(--warning); }
+.event:has(.shot-result) { grid-template-columns: 76px 1fr auto; }
+.shot-result { color: var(--muted); font-weight: var(--regular); }
+.shot-result.made { color: var(--success); font-weight: var(--strong); }
+.shot-result.missed { color: var(--failure); font-weight: var(--strong); }
 .event:hover, .problem:hover { background: var(--raised); }
 .event.current, .problem.current { background: var(--selected); }
 .event:focus-visible, .problem:focus-visible { outline-offset: -2px; }
@@ -805,6 +818,11 @@ dialog {
 dialog::backdrop { background: var(--backdrop); }
 .picker-heading, .picker-footer { display: flex; align-items: center; justify-content: space-between; padding: var(--space-2) var(--space-3); }
 dialog input[type="search"] { display: block; width: calc(100% - 2 * var(--space-3)); margin: 0 var(--space-3) var(--space-2); }
+#match-editor { width: min(360px, calc(100vw - 32px)); }
+.match-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); padding: 0 var(--space-3) var(--space-2); }
+.match-fields label { display: grid; gap: var(--space-1); color: var(--muted); font-size: var(--text-sm); cursor: default; }
+.match-fields :is(input, select) { width: 100%; color: var(--ink); font-size: var(--text-md); }
+.match-field-note { grid-column: 1 / -1; }
 .channel-tree, .overlay-list { height: min(420px, calc(100dvh - 220px)); overflow: auto; padding: 0 var(--space-2); }
 .picker-note { margin: 0; padding: var(--space-2) var(--space-3) 0; color: var(--muted); font-size: var(--text-sm); }
 
@@ -818,11 +836,6 @@ dialog input[type="search"] { display: block; width: calc(100% - 2 * var(--space
 .channel-folder summary:focus-visible, .channel-leaf:focus-visible, .overlay-option:focus-visible { outline-offset: -2px; }
 .channel-name { overflow-wrap: anywhere; }
 .rarely-needed { margin-top: var(--space-2); }
-#match-editor { width: min(360px, calc(100vw - 32px)); }
-.match-fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); padding: 0 var(--space-3) var(--space-2); }
-.match-fields label { display: grid; gap: var(--space-1); color: var(--muted); font-size: var(--text-sm); cursor: default; }
-.match-fields :is(input, select) { width: 100%; color: var(--ink); font-size: var(--text-md); }
-.match-field-note { grid-column: 1 / -1; }
 .rarely-needed > summary .channel-unit { margin-left: var(--space-2); }
 .channel-unit { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
 .overlay-group { padding: var(--space-3) var(--space-2) var(--space-1); }
@@ -839,7 +852,7 @@ dialog input[type="search"] { display: block; width: calc(100% - 2 * var(--space
 }
 
 @media (max-width: 900px) {
-  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .metrics { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
   .transport { flex-wrap: wrap; }
   .scrub-wrap { order: 1; flex-basis: 100%; }
   .duration { margin-left: auto; }

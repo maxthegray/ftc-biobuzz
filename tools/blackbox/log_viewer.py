@@ -35,7 +35,7 @@ CACHE_RUNS = 6
 CACHE_BYTES = 64 * 1024 * 1024
 PLAYBACK_CHANNELS = ("pose", "driveMode", "gamepad1/axes", "gamepad1/buttons",
                      "gamepad2/axes", "gamepad2/buttons", "commands/active", "commands/running",
-                     "Hive/RED/state", "Hive/BLUE/state",
+                     "Hive/RED/state", "Hive/BLUE/state", "Flower/collecting",
                      "Limelight/connected", "Localizer/faulted", "Drive/odometryFallback", "Turret/encoderFault",
                      "Turret/angleDeg", "Turret/targetDeg", "Turret/goalAngleDeg", "Turret/goalDistanceIn",
                      "Turret/servoPosition", "Turret/config/forwardPosition", "Turret/config/degPerPosition",
@@ -332,6 +332,23 @@ def check_labels(labels):
         raise ValueError("a run is in two matches")
 
 
+def check_shots(shots):
+    """Raises unless this is what shots.json holds; viewer/shots.mjs describes it."""
+    def ball(value):
+        return (isinstance(value, dict) and value.get("result") in ("made", "missed", "unclear")
+                and type(value.get("leftSec", 0)) in (int, float) and isinstance(value.get("note", ""), str))
+
+    if not (isinstance(shots, dict) and all(isinstance(bursts, list) for bursts in shots.values())):
+        raise ValueError("expected a list of bursts for each log file name")
+    for name, bursts in shots.items():
+        for burst in bursts:
+            if not (isinstance(burst, dict) and type(burst.get("burst")) is int and isinstance(burst.get("balls"), list)
+                    and all(map(ball, burst["balls"]))):
+                raise ValueError(f"a burst of {name} is malformed: {json.dumps(burst)[:200]}")
+        if len({burst["burst"] for burst in bursts}) != len(bursts):
+            raise ValueError(f"a burst of {name} is listed twice")
+
+
 class LogLibrary:
     def __init__(self, directory, upload_directory):
         self.directory = Path(directory).resolve()
@@ -412,6 +429,17 @@ class LogLibrary:
             os.replace(draft, self.directory / "labels.json")
             return self.labels()
 
+    def shots(self, name):
+        """This run's bursts from shots.json, and what is wrong with the file, if anything."""
+        try:
+            shots = json.loads((self.directory / "shots.json").read_bytes())
+            check_shots(shots)
+        except FileNotFoundError:
+            return [], None
+        except ValueError as error:
+            return [], f"shots.json can't be read, so its shots are off until it is fixed: {error}"
+        return shots.get(name, []), None
+
     def cached(self, ident):
         with self.lock:
             if ident not in self.paths:
@@ -483,7 +511,9 @@ class LogLibrary:
             length = max((len(v) for _, v in series), default=0) if types.get(name) == "double[]" else 0
             channels.append({"name": name, "type": types.get(name), "count": len(series),
                              "components": length, "constant": unchanged(series)})
+        shots, shots_error = self.shots(self.names[ident])
         return {"id": ident, "name": self.names[ident], "report": report,
+                "shots": shots, "shotsError": shots_error,
                 "startSec": raw.get("opModeStartSec"),
                 "endSec": max(timestamps, default=0) / 1e6,
                 "fieldLengthIn": field_length(), "channels": channels,
@@ -547,10 +577,10 @@ def handler_for(library):
             try:
                 if url.path == "/api/logs":
                     self.send_json(library.catalog())
-                elif url.path == "/api/log":
-                    self.send_json(library.overview(query.get("id", [""])[0]))
                 elif url.path == "/api/labels":
                     self.send_json(library.labels())
+                elif url.path == "/api/log":
+                    self.send_json(library.overview(query.get("id", [""])[0]))
                 elif url.path == "/api/problems":
                     self.send_json(library.problems(query.get("id", [""])[0]))
                 elif url.path == "/api/series":
@@ -563,10 +593,11 @@ def handler_for(library):
                              "/charts.js": ("charts.js", "text/javascript"),
                              "/field.js": ("field.js", "text/javascript"),
                              "/overlays.js": ("overlays.js", "text/javascript"),
-                             "/field-elements.js": ("field-elements.js", "text/javascript"),
-                             # The experimental 3D page and its vendored three.js; see vendor/three/README.md.
                              "/library.js": ("library.js", "text/javascript"),
                              "/labels.mjs": ("labels.mjs", "text/javascript"),
+                             "/shots.mjs": ("shots.mjs", "text/javascript"),
+                             "/field-elements.js": ("field-elements.js", "text/javascript"),
+                             # The experimental 3D page and its vendored three.js; see vendor/three/README.md.
                              "/3d": ("field3d.html", "text/html; charset=utf-8"),
                              "/field3d.js": ("field3d.js", "text/javascript"),
                              "/field3d.css": ("field3d.css", "text/css"),

@@ -70,11 +70,11 @@ coordinates to canvas pixels. Existing AdvantageScope output remains
 compatible. Field size is not historical metadata in today's logs, so older
 logs with different field dimensions need a future metadata addition.
 
-When the robot leaves the field, even partly (for example an op-mode that
-never set a starting pose), the view grows by whole tiles so the whole robot
-marker is always visible at every pose, rotated corners included, at most one
-field length past each wall. Overhanging by under half an inch doesn't add a
-tile. The view stays square. The field keeps its outline;
+When the robot's centre goes more than half an inch past a wall (for example an
+op-mode that never set a starting pose), the view grows on that side by whole tiles
+to hold the whole robot marker, at most one field length past each wall. Corners
+over a wall don't count: the marker isn't a measured footprint, so near a wall they
+always are, and they may be cut off. The view stays square. The field keeps its outline;
 the area outside it is hatched. A pose past that limit is shown as an arrow on
 the edge of the view. The view is fixed for the run, so it doesn't move while
 scrubbing.
@@ -97,6 +97,30 @@ doesn't count), fading behind the robot, and the faint trail only the run still
 ahead
 (`TRAIL_SECONDS` in `core.mjs`). Drawing uses a reduced trail; the coordinate readout always uses the full
 pose series.
+
+A yellow bar across the robot's front means the FLOWER mechanism is down
+(`Flower/collecting`). That is what the code asked for, not a measurement: in
+Playoff 3 on 2026-12-20 the arm rose 2.7 s after it was told to.
+
+### Which balls went in
+
+With results for a run, each ball crosses the map as the run plays. It leaves the turret at
+the time given for it and moves in a straight line, along the logged turret angle and as far
+as the CELL was. Only the launch is real: every ball takes 0.7 s, and the line is where the
+turret pointed, not the ball's path. Its trace turns green if it went in, red with a cross
+if it missed, grey if unclear, and fades in 1 s. A count such as **4/4** stays where the
+burst was fired; hover it for the burst's numbers and how any missed, click it to go there.
+The same results are the last row under the timeline, the **Shots in** tile and the right of
+each `BURST` line in Events. **View → Shots** (on by default, saved) hides them on the map.
+
+Results come from `shots.json` in the logs directory, by log file name; `viewer/shots.mjs`
+describes it. It is written by hand or by a script, never by Black Box; reopen the run
+after changing it. A burst with no balls listed fired nothing and isn't on the map. One
+that isn't in the file is "not marked": unknown, never a miss. Bursts marked on a gamepad
+(`MADE`, `HIGH`, `LOW`) show the same way, as one ball, unless the file has them. That ball,
+like any with no launch time in the file, leaves when its burst starts. Shot Tuning logs no
+pose, so its marks show everywhere but the map. `robot-logs/` isn't in git, so neither are
+the results.
 
 ## Controls
 
@@ -184,7 +208,8 @@ pose series.
   whole path, the turret and the tags move rigidly with it. Reset puts back
   the logged pose. Only the open run moves; nothing is saved.
 - **Shots** in the Events filter shows only the shots: how long each waited, for
-  what, and how the feed went (`ai/LOGGING.md`, Shots), plus made/high/low marks.
+  what, and how the feed went (`ai/LOGGING.md`, Shots), plus made/high/low marks and
+  what went in.
 - The Commands view (Events tab) has a bar for each execution and the
   playback cursor; click a bar to seek. Instrumented logs use the recorded
   executions; older logs fall back to spans derived from the sampled active

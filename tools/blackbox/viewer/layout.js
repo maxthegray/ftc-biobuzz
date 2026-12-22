@@ -32,7 +32,7 @@ export function createLayout({seek, preparePlots}) {
   function saveLayout() {
     state.layout = {layers: state.charts.length ? state.charts.map(chart => [...chart.keys]) : state.layout?.layers,
       discrete: state.charts.length ? state.charts.map(chart => [...chart.discreteKeys]) : state.layout?.discrete,
-      fieldActivity: $('field-activity-toggle').checked, fieldTurret: $('field-turret-toggle').checked, fieldElements: $('field-elements-toggle').checked, fieldFade: $('field-fade-toggle').checked, gamepads: $('gamepads-card').open};
+      fieldActivity: $('field-activity-toggle').checked, fieldTurret: $('field-turret-toggle').checked, fieldElements: $('field-elements-toggle').checked, fieldFade: $('field-fade-toggle').checked, fieldShots: $('field-shots-toggle').checked, gamepads: $('gamepads-card').open};
     try { localStorage.setItem(layoutKey, JSON.stringify(state.layout)); } catch { /* Storage may be disabled. */ }
   }
 
@@ -57,6 +57,7 @@ export function createLayout({seek, preparePlots}) {
       $('field-turret-toggle').checked = saved?.fieldTurret !== false;
       $('field-elements-toggle').checked = saved?.fieldElements !== false;
       $('field-fade-toggle').checked = saved?.fieldFade !== false;
+      $('field-shots-toggle').checked = saved?.fieldShots !== false;
       $('gamepads-card').open = saved?.gamepads === true;
       if (Array.isArray(saved?.layers) && saved.layers.length) {
         state.layout = {layers: saved.layers.slice(0, 8).map(strings),

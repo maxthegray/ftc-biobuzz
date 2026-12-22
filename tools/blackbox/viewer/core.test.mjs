@@ -4,6 +4,7 @@ import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS
 import {CHANNEL_NOTES} from './channel-notes.mjs';
 import {readdirSync} from 'node:fs';
 import {EMPTY_LABELS, assignRun, libraryDays, matchName, matchTitle, runType, suggestMatches} from './labels.mjs';
+import {FLIGHT_SEC, LANDED_SEC, ballsAt, placeChips, runShots, shotDetail, shotLine, shotTotals, unknownBursts} from './shots.mjs';
 
 test('Pedro field corners retain their axes with only screen Y inverted', () => {
   const view = {minX: 0, minY: 0, span: 141.5};
@@ -19,12 +20,12 @@ test('field view stays on the field when the whole robot does', () => {
   assert.deepEqual(fieldView([], 141.5).tiles, 6);
 });
 
-test('field view grows to show a robot that is partly over a wall', () => {
-  assert.equal(fieldView([[0, [8, 72, 0]]], 144).tiles, 6);
-  assert.equal(fieldView([[0, [8.2, 72, 0]]], 144).minX, 0);
-  assert.equal(fieldView([[0, [8, 72, Math.PI / 4]]], 144).minX, -24);
-  assert.equal(fieldView([[0, [2, 72, 0]]], 144).minX, -24);
-  assert.equal(fieldView([[0, [72, 140, NaN]]], 144).tiles, 7);
+test('field view grows only once the centre of the robot is past a wall', () => {
+  for (const pose of [[2, 72, 0], [8, 72, Math.PI / 4], [72, 140, NaN], [-0.4, 72, 0]]) {
+    assert.deepEqual(fieldView([[0, pose]], 144), {minX: 0, minY: 0, span: 144, tile: 24, tiles: 6});
+  }
+  assert.equal(fieldView([[0, [-0.6, 72, 0]]], 144).minX, -24);
+  assert.equal(fieldView([[0, [-20, 72, 0]]], 144).minX, -48);
 });
 
 test('field view grows by whole tiles to hold an off-field path and stays square', () => {
@@ -460,4 +461,97 @@ test('the library filters by type, name and note, and keeps the short runs of a 
 test('suggestions show under All and Matches, and stay plain runs under Practice', () => {
   const groups = type => libraryDays(DEC_20, labelled(), {type}).days.flatMap(day => day.items.filter(item => item.match).map(item => item.suggested));
   assert.deepEqual([groups('all'), groups('match'), groups('practice')], [[true, true, true, true], [true, true, true, true], []]);
+});
+
+const feed = (tSec, burst, rest = 'distance=41.2 rpm=2229 target=2147 hood=0.056 aimError=-3.39 source=camera') => ({tSec, text: `BURST ${burst} ${rest}`});
+const ball = (result, note) => ({result, ...(note && {note})});
+const shotRun = (events, shots = []) => ({shots, report: {events}});
+
+test('a burst takes its balls from the video', () => {
+  const event = feed(16, 7);
+  const [shot] = runShots(shotRun([{tSec: 15, text: 'start'}, event], [{burst: 7, balls: [ball('made'), ball('made')]}]));
+  assert.equal(shot.event, event);
+  assert.deepEqual([shot.burst, shot.tSec, shot.distance, shot.rpm, shot.target, shot.aimError], [7, 16, 41.2, 2229, 2147, -3.39]);
+  assert.deepEqual([shot.result, shot.label], ['made', '2/2']);
+});
+
+test('each ball leaves at its own time from the op-mode start, or with its burst when that is unknown', () => {
+  const run = {...shotRun([feed(16, 7)], [{burst: 7, balls: [{result: 'made', leftSec: 6.2}, {result: 'missed', leftSec: 6.5}, ball('made')]}]), startSec: 10};
+  assert.deepEqual(runShots(run)[0].balls.map(({leftSec}) => leftSec), [16.2, 16.5, 16]);
+  const marked = runShots(shotRun([feed(16, 7), {tSec: 18, text: 'MADE 7 rpm=2186'}]));
+  assert.equal(marked[0].balls[0].leftSec, 16);
+});
+
+test('a ball crosses to the CELL after it leaves, then stays a moment', () => {
+  const shots = [{balls: [{result: 'made', leftSec: 10}, {result: 'missed', leftSec: 10.5}]}];
+  const at = time => ballsAt(shots, time).map(({ball, fraction, landedSec}) => [ball.result, +fraction.toFixed(3), +landedSec.toFixed(3)]);
+  assert.deepEqual(at(9.99), []);
+  assert.deepEqual(at(10), [['made', 0, 0]]);
+  assert.deepEqual(at(10 + FLIGHT_SEC / 2), [['made', 0.5, 0]]);
+  assert.deepEqual(at(10.5 + FLIGHT_SEC), [['made', 1, 0.5], ['missed', 1, 0]]);
+  assert.deepEqual(at(10.51 + FLIGHT_SEC + LANDED_SEC), []);
+});
+
+test('one miss makes a burst missed, and one unclear ball without a miss makes it unclear', () => {
+  const results = (...balls) => { const [shot] = runShots(shotRun([feed(16, 7)], [{burst: 7, balls: balls.map(result => ball(result))}])); return [shot.result, shot.label]; };
+  assert.deepEqual(results('made', 'unclear', 'missed'), ['missed', '1/3']);
+  assert.deepEqual(results('made', 'made', 'unclear'), ['unclear', '2/3']);
+});
+
+test('an unmarked burst is unknown and an empty one fired nothing: neither is a miss', () => {
+  const shots = runShots(shotRun([feed(16, 7), feed(17, 8)], [{burst: 8, balls: []}]));
+  assert.deepEqual(shots.map(shot => [shot.result, shot.label, shot.balls.length]), [[null, 'not marked', 0], ['none', 'no ball', 0]]);
+  assert.equal(shotTotals(shots), null);
+});
+
+test('only the line that starts a feed is a shot', () => {
+  const lines = ['BURST 1 done: fed 0.8s, aim off up to 6.0°, rpm down to 2100', 'BURST 2 cancelled after 0.6s (turret 0.6s) presses=2', 'BURST 3 not fed: never ready to fire, waited=1.0s'];
+  assert.deepEqual(runShots(shotRun(lines.map(text => ({tSec: 1, text})))), []);
+});
+
+test('the latest gamepad mark counts, and the video wins over it', () => {
+  const mark = (tSec, what, burst) => ({tSec, text: `${what} ${burst} rpm=2186 target=2150 hood=0.000 distance=48.5 aimError=0.09`});
+  const events = [feed(16, 1, 'rpm=2186 target=2150 hood=0.000 distance=48.5 range=48.3-48.9 aimError=0.09 inView=false'),
+    mark(18, 'HIGH', 1), mark(19, 'MADE', 1), feed(26, 2), mark(28, 'LOW', 2), feed(36, 3), mark(38, 'MADE', 3)];
+  const shots = runShots(shotRun(events, [{burst: 3, balls: [ball('missed')]}]));
+  assert.deepEqual(shots.map(shot => [shot.result, shot.label]), [['made', 'in'], ['missed', 'low'], ['missed', '0/1']]);
+  assert.equal(shots[0].distance, 48.5);
+  assert.equal(shots[0].balls.length, 1);
+});
+
+test('totals count the video balls, or gamepad-marked bursts when there is no video', () => {
+  const events = [feed(16, 1), feed(26, 2), {tSec: 28, text: 'HIGH 2 distance=40.0 rpm=2100'}, feed(36, 3)];
+  assert.deepEqual(shotTotals(runShots(shotRun(events, [{burst: 1, balls: [ball('made'), ball('missed'), ball('unclear')]}]))),
+    {made: 1, missed: 1, unclear: 1, total: 3, unmarked: 1, unit: 'balls'});
+  assert.deepEqual(shotTotals(runShots(shotRun(events))), {made: 0, missed: 1, unclear: 0, total: 1, unmarked: 2, unit: 'bursts'});
+});
+
+test('a burst number the log does not have is reported, not dropped', () => {
+  assert.deepEqual(unknownBursts(shotRun([feed(16, 7)], [{burst: 7, balls: []}, {burst: 99, balls: []}])), [99]);
+});
+
+test('a shot is a straight line along the turret angle, as long as the distance then or at the burst', () => {
+  const end = goalDistanceIn => shotLine({distance: 40}, {origin: [50, 10], cameraBearing: Math.PI / 2, goalDistanceIn})[1].map(Math.round);
+  assert.deepEqual([end(null), end(45)], [[50, 50], [50, 55]]);
+  assert.deepEqual(shotLine({distance: 40}, {origin: [50, 10], cameraBearing: 0, goalDistanceIn: null})[0], [50, 10]);
+  assert.equal(shotLine({distance: null}, {origin: [50, 10], cameraBearing: 0, goalDistanceIn: null}), null);
+  assert.equal(shotLine({distance: 40}, null), null);
+});
+
+test('counts from the same spot stack instead of covering each other', () => {
+  const placed = placeChips([{x: 10, y: 10, w: 30, h: 14}, {x: 12, y: 11, w: 30, h: 14}, {x: 90, y: 10, w: 30, h: 14}], 100);
+  assert.deepEqual(placed.map(({y}) => y), [10, 26, 10]);
+});
+
+test('counts with no room left below stack upward and stay on the map', () => {
+  const at = y => ({x: 10, y, w: 30, h: 14});
+  assert.deepEqual(placeChips([at(90), at(90), at(90), at(130)], 100).map(({y}) => y), [90, 74, 58, 42]);
+  assert.deepEqual(placeChips([at(130)], 100).map(({y}) => y), [93]);
+});
+
+test('a shot reads as one line with how each ball missed', () => {
+  const [shot, blind] = runShots(shotRun([feed(16, 25), feed(20, 26, 'distance=34.6 rpm=2100 target=2110 hood=0.072 aimError=NaN source=camera')],
+    [{burst: 25, balls: [ball('made'), ball('missed', 'short and left')]}]));
+  assert.equal(shotDetail(shot), 'Burst 25 · 1 of 2 in · 41 in. away · 2229 rpm (target 2147) · aim off 3.4° · missed: short and left');
+  assert.equal(shotDetail(blind), 'Burst 26 · not marked · 35 in. away · 2100 rpm (target 2110)');
 });

@@ -194,7 +194,8 @@ BURST 14 not fed: never ready to fire, waited=4.0s (no goal 4.0s)
   count, so they can add up to more than the wait. An override waits only for
   the flywheel and a turret far off its aim.
 - `done` covers the feed only (`cut off` if something stopped it): the furthest
-  `aimErrorDeg` and the lowest `rpm`. Whether the balls went in isn't measured.
+  `aimErrorDeg` and the lowest `rpm`. Whether the balls went in isn't measured;
+  `robot-logs/shots.json` has it for matches read off a video (format in `viewer/shots.mjs`).
 - `presses` counts the shoot buttons pressed while it waited, on either gamepad;
   the wait is from the first. `kingshot after`: when gamepad2 R2 turned a normal
   shot into an override (`commands/events` still calls it `Burst`). Presses that
@@ -249,10 +250,10 @@ See [Black Box](../tools/blackbox/README.md) for controls, limits and tests.
 
 ## Post-match debugging
 
-`make pull-logs [N]` pulls the newest N (default all 30 the hub keeps);
 `robot-logs/labels.json`, when there is one, holds what the team labelled in Black Box:
 which logs belong to which match, with notes on what happened. Read it before judging a run.
 
+`make pull-logs [N]` pulls the newest N (default all 30 the hub keeps);
 `make viewer` opens Black Box; `python3 tools/logs/analyze_wpilog.py --json`
 emits the JSON bundle (default: newest log under `robot-logs/`). It reports `commandHistoryCoverage`:
 `"all scheduled"` (pre-Ivy logs, `commands/running`), `"none"` (Ivy logs before

@@ -259,6 +259,57 @@ class LabelsTest(unittest.TestCase):
             thread.join()
 
 
+class ShotsTest(unittest.TestCase):
+    NAME = "Red-20261220-155245-314-1.wpilog"
+    SHOTS = {NAME: [{"burst": 3, "balls": [{"result": "made", "leftSec": 6.76}, {"result": "missed", "note": "short"}]},
+                    {"burst": 4, "balls": []}]}
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.file = self.root / "shots.json"
+        (self.root / self.NAME).write_bytes(fixture())
+        self.library = LogLibrary(self.root, self.root)
+        self.ident = self.library.catalog()[0]["id"]
+
+    def opened(self):
+        run = self.library.overview(self.ident)
+        return run["shots"], run["shotsError"]
+
+    def test_a_run_opens_with_its_own_shots(self):
+        self.assertEqual(([], None), self.opened())
+        self.file.write_text(json.dumps({**self.SHOTS, "Other-20261220-160000-000-1.wpilog": []}))
+        self.assertEqual((self.SHOTS[self.NAME], None), self.opened())
+
+    def test_a_broken_file_is_reported_and_the_run_still_opens(self):
+        for body in (b"{", b"\xff", b"[]", b'{"a": {}}',
+                     *(json.dumps({"a": [shot]}).encode() for shot in (
+                         None, {"burst": "3", "balls": []}, {"burst": 3}, {"burst": 3, "balls": [None]},
+                         {"burst": 3, "balls": [{"result": "in"}]}, {"burst": 3, "balls": [{"result": "made", "note": 5}]},
+                         {"burst": 3, "balls": [{"result": "made", "leftSec": "6.7"}]},
+                         {"burst": 3, "balls": [{"result": "made", "leftSec": None}]})),
+                     json.dumps({"a": [{"burst": 3, "balls": []}] * 2}).encode()):
+            self.file.write_bytes(body)
+            shots, error = self.opened()
+            self.assertEqual([], shots, body)
+            self.assertIn("shots.json", error or "", body)
+
+    def test_the_page_can_load_the_shot_code(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(self.library))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port)
+        try:
+            connection.request("GET", "/shots.mjs")
+            self.assertEqual(200, connection.getresponse().status)
+        finally:
+            connection.close()
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+
 class ProblemTest(unittest.TestCase):
     def kinds(self, records, report=None):
         return [(p["kind"], p["severity"], p["startSec"], p["endSec"], p["detail"]) for p in problems(records, report or {})[0]]

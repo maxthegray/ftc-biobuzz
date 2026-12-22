@@ -3,7 +3,7 @@ import {finite} from './core.mjs';
 export const $ = id => document.getElementById(id);
 export const state = {logs: [], labels: null, run: null, time: 0, playing: false, generation: 0, charts: [], options: [],
   series: new Map(), window: [0, 1], events: [], eventNodes: [], commandCursors: [], graphGeneration: 0, frame: null,
-  follow: true, windowLength: 10, hoverTime: null, hoverChart: null, showShort: false, knownIds: null, newIds: new Set(), openedOnce: false, problems: [], problemCounts: {}, problemsOn: false, problemGeneration: 0, problemFilter: null, problemNodes: [], overlays: [], activeTab: 'field', pickerChart: null, layout: null, focusedChart: null};
+  follow: true, windowLength: 10, hoverTime: null, hoverChart: null, showShort: false, knownIds: null, newIds: new Set(), openedOnce: false, problems: [], problemCounts: {}, problemsOn: false, problemGeneration: 0, problemFilter: null, problemNodes: [], shots: [], shotChips: [], overlays: [], activeTab: 'field', pickerChart: null, layout: null, focusedChart: null};
 export const fmt = (n, digits = 2) => finite(n) ? n.toFixed(digits) : '—';
 export const node = (tag, className, text) => {
   const element = document.createElement(tag);
@@ -84,7 +84,7 @@ export let colors = null;
 const cssColors = () => {
   const style = getComputedStyle(document.documentElement), read = name => style.getPropertyValue(`--${name}`).trim();
   const names = ['field', 'off-field', 'hatch', 'grid', 'field-label', 'wall', 'trail-future', 'run-a', 'turret', 'goal', 'tag',
-    'chart-grid', 'chart-label', 'accent', 'ink', 'muted', 'surface', 'lane', 'lane-off', 'lane-edge', 'lane-ink', 'warning', 'tooltip', 'alliance-red', 'alliance-blue', 'frame', 'flower', 'flower-core'];
+    'chart-grid', 'chart-label', 'accent', 'ink', 'muted', 'surface', 'lane', 'lane-off', 'lane-edge', 'lane-ink', 'warning', 'success', 'failure', 'tooltip', 'alliance-red', 'alliance-blue', 'frame', 'flower', 'flower-core'];
   return {...Object.fromEntries(names.map(name => [name, read(name)])),
     text: `${read('text-xs')} ${read('font-mono')}`, strong: `${read('strong')} ${read('text-xs')} ${read('font-mono')}`,
     lanes: Array.from({length: 6}, (_, i) => read(`lane-${i}`)), layers: Array.from({length: 8}, (_, i) => read(`layer-${i}`)),

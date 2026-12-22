@@ -4,7 +4,8 @@ import {createOverlays, shownOverlays} from './overlays.js';
 import {createLibrary} from './library.js';
 import {createCharts} from './charts.js';
 import {createLayout} from './layout.js';
-import {drawField, fieldInches} from './field.js';
+import {drawField, fieldInches, shotAt} from './field.js';
+import {runShots, shotDetail, shotTotals, unknownBursts} from './shots.mjs';
 
 const themeKey = 'blackbox.theme';
 const {closePicker, renderCharts, loadCharts, applyPreset, preparePlots, drawCharts, syncWindow, follow, updateWindowControls} = createCharts({seek, saveLayout: () => saveLayout(), onWindow: () => drawField()});
@@ -82,6 +83,7 @@ async function openRun(id) {
     state.problemCounts = {};
     state.problemFilter = null;
 
+    state.shots = runShots(run);
     state.eventSeries = state.events.map(event => [event.tSec, event]);
     run.loggedPose ??= run.playback.pose || [];
     run.playback.pose = run.loggedPose;
@@ -106,6 +108,7 @@ async function openRun(id) {
     overlays.render();
     renderTimeline();
     renderActivity();
+    renderShotMarks();
     renderMetrics();
     renderProblems();
     if (state.problemsOn) loadProblems();
@@ -120,6 +123,9 @@ async function openRun(id) {
     if (run.report.truncated) warnings.push('The log ends mid-record. Everything before that is shown.');
     if (run.report.empty) warnings.push('The log has no readable samples.');
     if (!run.loggedPose.length) warnings.push('No pose channel, so the field is empty.');
+    if (run.shotsError) warnings.push(run.shotsError);
+    const unknown = unknownBursts(run);
+    if (unknown.length) warnings.push(`shots.json has bursts this log doesn't: ${unknown.join(', ')}.`);
     if (run.report.commandHistoryLostRecords) warnings.push(`${run.report.commandHistoryLostRecords} command records were lost.`);
     notice(warnings.join(' '));
     if (state.layout?.layers) {
@@ -153,6 +159,9 @@ function renderMetrics() {
     ['Loop p99', fmt(report.loop?.p99Ms), 'ms', `Peak ${fmt(report.loop?.maxMs)} ms`, run => fmt(run.report.loop?.p99Ms)],
     ['Fault events', String(faults(report.events)), '', `${state.run.channels.length} recorded channels`, run => String(faults(run.report.events))],
   ];
+  const totals = run => shotTotals(runShots(run)), shots = totals(state.run), fraction = of => of ? `${of.made}/${of.total}` : '—';
+  if (shots || shownOverlays().some(overlay => totals(overlay.run))) metrics.push(['Shots in', fraction(shots), shots?.unit ?? 'balls',
+    !shots ? 'Not marked' : [shots.missed && `${shots.missed} missed`, shots.unclear && `${shots.unclear} unclear`, shots.unmarked && `${shots.unmarked} bursts not marked`].filter(Boolean).join(' · ') || 'None missed', run => fraction(totals(run))]);
   $('metrics').replaceChildren(...metrics.map(([label, value, unit, detail, of]) => {
     const item = node('div', 'metric');
     const number = node('strong', '', value);
@@ -277,6 +286,19 @@ function renderStatus() {
   }));
 }
 
+// Each burst with a known result, in its own row under the timeline.
+function renderShotMarks() {
+  const length = Math.max(state.run.endSec, 0.001), marked = state.shots.filter(shot => shot.balls.length);
+  document.querySelector('.scrub-wrap').classList.toggle('with-shots', marked.length > 0);
+  $('scrub-shots').replaceChildren(...marked.map(shot => {
+    const mark = node('span', `shot-mark ${shot.result}`);
+    mark.style.setProperty('--start', String(shot.tSec / length));
+    mark.title = `${fmtTime(shot.tSec)} · ${shotDetail(shot)}`;
+    mark.onclick = () => { stop(); seek(shot.tSec); };
+    return mark;
+  }));
+}
+
 // Fault spans on the timeline.
 function renderMarkers() {
   const length = Math.max(state.run.endSec, 0.001);
@@ -392,6 +414,8 @@ function renderEvents() {
   for (const event of visible) {
     const button = node('button', `event${faultPattern.test(event.text) ? ' fault' : ''}`);
     button.append(node('time', '', fmtTime(event.tSec, 3)), node('span', '', event.text));
+    const shot = state.shots.find(shot => shot.event === event);
+    if (shot) button.append(node('strong', `shot-result ${shot.result ?? ''}`, shot.label));
     button.onclick = () => seek(event.tSec);
     $('events').append(button);
     state.eventNodes.push([event, button]);
@@ -474,6 +498,7 @@ function seek(time) {
   $('time').textContent = fmtTime(state.time);
   $('time').title = `Log time ${fmt(state.time, 3)} s`;
   drawField(); drawCharts(); updateDetails();
+  if (state.shotHint && !state.shotChips.some(({shot}) => shot === state.shotHint)) showShotHint(null);
 }
 
 function stop() {
@@ -509,6 +534,7 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') for (const menu of document.querySelectorAll('.menu[open]')) menu.open = false;
 });
 $('field-elements-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
+$('field-shots-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
 $('field-fade-toggle').onchange = () => { saveLayout(); if (state.run) drawField(); };
 // The experimental 3D page lives in its own tab: it opens on this run and time, then follows
 // every seek through the 'blackbox' channel. Nothing else here knows it exists.
@@ -521,12 +547,15 @@ $('refresh').onclick = refresh;
 $('field-zoom-reset').onclick = () => follow();
 $('field').addEventListener('click', event => {
   if (!state.run) return;
+  const shot = shotAt(event);
+  if (shot) { stop(); seek(shot.tSec); return; }
   const point = fieldInches(event);
   if (!point) return;
   const passes = posePasses(state.run.playback.pose || [], point.at, point.radiusIn);
   const target = nextPass(passes, state.time);
   clearTimeout(state.fieldHintTimer);
   $('field-hint').hidden = false;
+  $('field-hint').classList.remove('high');
   $('field-hint').textContent = !target ? 'The robot never came here'
     : passes.length === 1 ? `Here once, at ${fmtTime(target.atSec)}` : `Here ${passes.length} times · pass ${passes.indexOf(target) + 1}, at ${fmtTime(target.atSec)} · click again for the next`;
   state.fieldHintTimer = setTimeout(() => { $('field-hint').hidden = true; }, 4000);
@@ -535,8 +564,19 @@ $('field').addEventListener('click', event => {
 $('field').addEventListener('pointermove', event => {
   const point = state.run && fieldInches(event);
   $('field-mouse').textContent = point ? `X ${point.at[0].toFixed(1)}  Y ${point.at[1].toFixed(1)}` : '';
+  showShotHint(state.run && shotAt(event), event.offsetY > $('field').clientHeight / 2);
 });
-$('field').addEventListener('pointerleave', () => { $('field-mouse').textContent = ''; });
+$('field').addEventListener('pointerleave', () => { $('field-mouse').textContent = ''; showShotHint(null); });
+// At the other end of the field from the pointer, so it never covers the counts around it.
+function showShotHint(shot, high = false) {
+  if (shot) {
+    clearTimeout(state.fieldHintTimer);
+    $('field-hint').textContent = shotDetail(shot);
+    $('field-hint').classList.toggle('high', high);
+    $('field-hint').hidden = false;
+  } else if (state.shotHint) $('field-hint').hidden = true;
+  state.shotHint = shot || null;
+}
 $('file').onchange = async event => {
   const file = event.target.files[0];
   if (!file) return;

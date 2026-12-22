@@ -1,7 +1,8 @@
-import {finite, indexAt, sampleAt, fieldPoint, ROBOT_HALF_IN, TRAIL_SECONDS, TURRET_AXIS_FORWARD_IN, turretAim, tagSightings} from './core.mjs';
+import {finite, indexAt, sampleAt, fieldPoint, OFF_FIELD_IN, ROBOT_HALF_IN, TRAIL_SECONDS, TURRET_AXIS_FORWARD_IN, turretAim, tagSightings} from './core.mjs';
 import {$, state, fmt, fmtTime, context, colors} from './ui.js';
 import {shownOverlays} from './overlays.js';
 import {drawBiobuzz, drawTileNames, hiveStates} from './field-elements.js';
+import {LANDED_SEC, ballsAt, placeChips, shotLine} from './shots.mjs';
 
 export function drawField() {
   if (!state.run || !$('field').clientWidth) return;
@@ -123,7 +124,7 @@ export function drawField() {
     const color = colors.overlays[overlay.slot];
     const [gx, gy] = fieldPoint(ghost, view, left, top, size);
     ctx.save(); ctx.translate(gx, gy); ctx.rotate(-ghost[2]);
-    drawRobot(ctx, radius, color);
+    drawRobot(ctx, radius, color, sampleAt(overlay.series.get('Flower/collecting'), state.time) === true);
     ctx.restore();
     ctx.globalAlpha = 1; ctx.font = colors.strong; ctx.textAlign = 'center';
     ctx.fillStyle = color; ctx.fillText(overlay.letter, gx, gy - radius * 1.5 - 3);
@@ -136,7 +137,8 @@ export function drawField() {
   const age = index >= 0 ? state.time - series[index][0] : null;
   const outside = valid && (pose[0] < 0 || pose[1] < 0 || pose[0] > length || pose[1] > length);
   const [x, y] = valid ? fieldPoint(pose, view, left, top, size) : [];
-  const offView = valid && (x < left || x > left + size || y < top || y > top + size);
+  const slack = OFF_FIELD_IN * size / view.span + 1;
+  const offView = valid && (x < left - slack || x > left + size + slack || y < top - slack || y > top + size + slack);
   $('pose-status').textContent = !valid ? 'No valid pose at this time' : offView ? 'Pose is beyond the view' : outside ? 'Pose is outside the field' : age > 0.25 ? `Last pose ${fmt(age)} s ago` : '';
   // The turret: a solid ray where the camera points, and while it sees the goal a dashed line to
   // it, ending in a dot where its distance is known. Rays without a distance run off the view.
@@ -183,7 +185,7 @@ export function drawField() {
   } else if (valid) {
     const radius = Math.max(5, ROBOT_HALF_IN * size / view.span);
     ctx.translate(x, y); ctx.rotate(-pose[2]);
-    drawRobot(ctx, radius, colors['run-a']);
+    drawRobot(ctx, radius, colors['run-a'], sampleAt(state.run.playback['Flower/collecting'], state.time) === true);
     if (aim) drawTurret(ctx, TURRET_AXIS_FORWARD_IN * size / view.span, radius, aim.angleDeg, colors.turret);
     // With overlays on, the open run's robot is A, matching the overlay bar.
     if (overlays.length) {
@@ -192,11 +194,72 @@ export function drawField() {
     }
   }
   ctx.restore();
+  state.shotChips = [];
+  if ($('field-shots-toggle').checked) {
+    ctx.save(); ctx.beginPath(); ctx.rect(left, top, size, size); ctx.clip();
+    drawShots(ctx, point => fieldPoint(point, view, left, top, size), size / view.span, top + size);
+    ctx.restore();
+  }
+}
+
+const shotColor = result => ({made: colors.success, missed: colors.failure})[result] ?? colors.muted;
+
+// Each ball along a straight line from where the turret was as it left, with a trace that takes the
+// colour of its result when it gets there.
+function drawBalls(ctx, at) {
+  const {playback} = state.run;
+  for (const {shot, ball, fraction, landedSec} of ballsAt(state.shots, state.time)) {
+    const line = shotLine(shot, turretAim(sampleAt(playback.pose, ball.leftSec), playback, ball.leftSec));
+    if (!line) continue;
+    const [from, to] = line.map(at), x = from[0] + (to[0] - from[0]) * fraction, y = from[1] + (to[1] - from[1]) * fraction;
+    const landed = fraction === 1, missed = landed && ball.result === 'missed';
+    ctx.globalAlpha = 1 - landedSec / LANDED_SEC;
+    ctx.strokeStyle = landed ? shotColor(ball.result) : colors.flower; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(...from); ctx.lineTo(x, y); ctx.stroke();
+    ctx.beginPath();
+    if (missed) {
+      ctx.lineWidth = 3;
+      for (const side of [-7, 7]) { ctx.moveTo(x - side, y - 7); ctx.lineTo(x + side, y + 7); }
+    } else {
+      ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fillStyle = ctx.strokeStyle; ctx.fill();
+      ctx.strokeStyle = colors.ink; ctx.lineWidth = 1;
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// The balls in the air, and a count left where each burst was fired from.
+function drawShots(ctx, at, scale, bottom) {
+  const {playback} = state.run, chips = [];
+  ctx.font = colors.strong; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const shot of state.shots) {
+    const pose = shot.balls.length && shot.tSec <= state.time ? sampleAt(playback.pose, shot.tSec) : null;
+    if (!Array.isArray(pose) || !pose.slice(0, 2).every(finite)) continue;
+    const [x, y] = at(pose), w = ctx.measureText(shot.label).width + 10, h = 16;
+    chips.push({shot, spot: [x, y], x, y: y + ROBOT_HALF_IN * scale + h / 2 + 2, w, h});
+  }
+  drawBalls(ctx, at);
+  state.shotChips = placeChips(chips, bottom);
+  for (const {shot, spot, x, y, w, h} of state.shotChips) {
+    ctx.strokeStyle = ctx.fillStyle = shotColor(shot.result); ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(...spot); ctx.lineTo(x, y); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.arc(...spot, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = colors.surface; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = shotColor(shot.result); ctx.fillText(shot.label, x, y + 0.5);
+  }
+}
+
+// The count under the pointer, or null.
+export function shotAt(event) {
+  const rect = $('field').getBoundingClientRect(), x = event.clientX - rect.left, y = event.clientY - rect.top;
+  return state.shotChips.findLast(chip => Math.abs(chip.x - x) <= chip.w / 2 && Math.abs(chip.y - y) <= chip.h / 2)?.shot ?? null;
 }
 
 // The robot marker, already translated and rotated to the pose (+x is the front): a chassis
-// outline, a wheel pod in each corner, and a heading line from the centre to the front edge.
-function drawRobot(ctx, radius, color) {
+// outline, a wheel pod in each corner, and a heading line from the centre to the front edge. A bar across
+// the front is the FLOWER mechanism told to go down (collecting).
+function drawRobot(ctx, radius, color, flowerDown) {
   ctx.lineJoin = 'round';
   ctx.globalAlpha = 0.16; ctx.fillStyle = color; ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
   ctx.globalAlpha = 1; ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.strokeRect(-radius, -radius, radius * 2, radius * 2);
@@ -209,6 +272,9 @@ function drawRobot(ctx, radius, color) {
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(radius, 0); ctx.stroke();
   ctx.beginPath(); ctx.arc(0, 0, Math.max(2, radius * 0.12), 0, Math.PI * 2); ctx.fill();
   ctx.lineCap = 'butt';
+  if (!flowerDown) return;
+  ctx.fillStyle = colors.flower; ctx.strokeStyle = colors.ink; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.rect(radius * 1.2, -radius, Math.max(4, radius * 0.28), radius * 2); ctx.fill(); ctx.stroke();
 }
 
 // The turret on the robot marker (already at the pose, +x the front): a ring on its axis and a
