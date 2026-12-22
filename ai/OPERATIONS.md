@@ -295,8 +295,13 @@ The step test hasn't been run yet. Single jumps in the logs up to 2026-12-08:
   about 1.3° at the turret.
 - **Bench, 2026-12-01, before the lead existed:** turning the base by hand at
   about 30°/s left the turret about 7° behind; it settled in about 0.25 s.
-- **Why positional servos, not continuous rotation:** a CR turret would need our
-  loop to do the braking, at an estimated 150–200 Hz. Match runs at 35–50.
+- **Why positional servos, not continuous rotation:** they know where to point
+  without the encoder, stop at the commanded angle if the loop freezes, and
+  resist a shove between loops. A CR turret with a PID wouldn't stop short, but
+  the trim already corrects that. Loop rate isn't the reason: in a rough
+  simulation with guessed friction (2026-12-22) a PID did nearly as well at
+  37 Hz as at 150. Reconsider if shots still often wait over 1 s for the turret
+  with the recalibration and the trim jump.
 - **No I term on the camera error:** it overshoots when the goal stops.
 
 Loop Time Test, 2026-12-01, median ms per loop:
@@ -309,6 +314,12 @@ Loop Time Test, 2026-12-01, median ms per loop:
 | Shooter write (motor + hood) | 2.2 | 2.2 |
 | Shooter periodic (velocity read) | 3.6 | 3.6 |
 | Loop rate | about 35 Hz | about 50 Hz |
+
+In the 2026-12-20 matches the loop ran at 37–38 Hz in teleop and 31–33 in auto,
+with none over 100 ms after the first second. Teleop means: drive write 7.5 ms,
+turret write 4.8, shooter periodic 3.7, drive periodic 2.4. With the Pinpoint
+faulted (13:49 match) the drive write fell to 1.0 ms and the loop ran at 68 Hz,
+so the Pinpoint read and Pedro's update cost about 6 ms together.
 
 Each motor or servo write costs 1.1–1.4 ms. The 5.3 is probably the Pinpoint
 read and the 3.6 a bulk read; neither has been timed on its own. The estimated
