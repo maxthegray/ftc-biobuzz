@@ -8,6 +8,7 @@ export function createLibrary({openRun, toggleOverlay}) {
   let saves = 0, saving = Promise.resolve(), saveFailed = false, type = 'all', edited = null;
   // state.labels is the server's {revision, labels}; null while labels.json can't be read.
   const labels = () => state.labels?.labels ?? EMPTY_LABELS;
+  const canLabel = () => state.labels && !state.shared;
 
   // Returns whether anything changed. A server that can't be reached throws and leaves the labels alone.
   async function loadLabels() {
@@ -95,7 +96,7 @@ export function createLibrary({openRun, toggleOverlay}) {
     if (state.newIds.has(log.id)) button.append(node('span', 'run-new', 'new'));
     button.append(node('span', 'run-length', !log.scanned ? '…' : log.drivenSec !== null ? minutes(log.drivenSec) : 'init only'));
     button.onclick = () => openRun(log.id);
-    if (state.labels && !log.uploaded && dayOf(log.name)) actions.append(labelMenu(log));
+    if (canLabel() && !log.uploaded && dayOf(log.name)) actions.append(labelMenu(log));
     if (log.id !== state.run?.id && state.run) {
       const overlay = state.overlays.find(item => item.id === log.id);
       const toggle = iconButton('plus', '', `run-overlay${overlay ? ' on' : ''}`);
@@ -137,7 +138,7 @@ export function createLibrary({openRun, toggleOverlay}) {
       confirm.onclick = () => change(next => { next.matches.push(match); });
       dismiss.onclick = () => change(next => { for (const run of match.runs) assignRun(next, run, 'practice'); });
       heading.append(confirm, dismiss);
-    } else if (state.labels) {
+    } else if (canLabel()) {
       const edit = iconButton('more', `Edit ${matchTitle(match)}`);
       edit.onclick = () => editMatch(match);
       heading.append(edit);
@@ -151,7 +152,7 @@ export function createLibrary({openRun, toggleOverlay}) {
   function dayHeading({day, first}) {
     const heading = node('div', 'run-day'), title = runDay(first);
     heading.append(node('span', '', first.uploaded && title !== 'Imported' ? `${title} · Imported` : title));
-    if (state.labels && day) {
+    if (canLabel() && day) {
       const on = labels().competitions.includes(day), button = node('button', 'text-button competition', 'Competition');
       if (!on) button.prepend(icon('plus'));
       button.setAttribute('aria-pressed', String(on));

@@ -22,6 +22,7 @@ make scrcpy       # show the control hub's screen
 make pull-logs    # download the robot logs to robot-logs/
 make pull-logs 2  # download just the newest 2 logs
 make viewer       # open Black Box to look at logs (http://127.0.0.1:8008)
+make export MATCH="Playoff 3"  # one html file of a match to send to a teammate
 ```
 
 `make deploy` figures out if it needs a full install or can just hot reload.
@@ -242,6 +243,8 @@ Every op-mode records a `.wpilog` on the hub automatically (30 kept).
   `robot-logs/`.
 - `make viewer` opens Black Box at `http://127.0.0.1:8008`: field playback,
   graphs, commands and events on one timeline.
+- `make export MATCH="Playoff 3"` puts a labelled match in one file in
+  `robot-logs/shared/`. Teammates just open it in a browser.
 - AdvantageScope also works: put `Field/Robot` on a 2D FTC field (not `pose`,
   whose inches it reads as metres).
 

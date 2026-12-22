@@ -185,6 +185,8 @@
 /* Base */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* A shared copy (export_matches.py) has no server: nothing to open, rescan or draw in 3D. */
+[data-shared] :is(label[for="file"], #refresh, #field-3d) { display: none; }
 
 body {
   margin: 0;

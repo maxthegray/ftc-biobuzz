@@ -230,6 +230,8 @@ Pedro `pose` in inches/radians: origin at the audience-left corner, +X right,
 is needed. Robot logging remains compatible with both viewers.
 
 Black Box runs locally with Python 3.10+ and no extra dependencies.
+`make export MATCH="Playoff 3"` writes a labelled match to one read-only HTML file in
+`robot-logs/shared/`, for someone without this repo.
 See [Black Box](../tools/blackbox/README.md) for controls, limits and tests.
 
 ## Download a WPILOG and open it in AdvantageScope

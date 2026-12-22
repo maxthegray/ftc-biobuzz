@@ -354,10 +354,15 @@ def check_shots(shots):
             raise ValueError(f"a burst of {name} is listed twice")
 
 
+def file_identity(path):
+    stat = path.stat()
+    return f"{path}:{stat.st_mtime_ns}:{stat.st_size}"
+
+
 class LogLibrary:
-    def __init__(self, directory, upload_directory):
+    def __init__(self, directory, upload_directory=None):
         self.directory = Path(directory).resolve()
-        self.upload_directory = Path(upload_directory)
+        self.upload_directory = upload_directory and Path(upload_directory)
         self.paths = {}
         self.names = {}
         self.cache = OrderedDict()
@@ -383,10 +388,14 @@ class LogLibrary:
             scanner.stdin.flush()
             self.summaries[identity] = json.loads(scanner.stdout.readline())
 
+    def summarize(self, path):
+        """Measures a run now instead of in the background."""
+        self.summaries[file_identity(path.resolve())] = scan_run(path)
+
     def register(self, path, name=None):
         path = path.resolve()
         stat = path.stat()
-        identity = f"{path}:{stat.st_mtime_ns}:{stat.st_size}"
+        identity = file_identity(path)
         ident = hashlib.sha256(identity.encode()).hexdigest()[:24]
         self.paths[ident] = path
         self.names[ident] = name or path.name
@@ -602,6 +611,7 @@ def handler_for(library):
                              "/library.js": ("library.js", "text/javascript"),
                              "/labels.mjs": ("labels.mjs", "text/javascript"),
                              "/shots.mjs": ("shots.mjs", "text/javascript"),
+                             "/shared.mjs": ("shared.mjs", "text/javascript"),
                              "/field-elements.js": ("field-elements.js", "text/javascript"),
                              # The experimental 3D page and its vendored three.js; see vendor/three/README.md.
                              "/3d": ("field3d.html", "text/html; charset=utf-8"),

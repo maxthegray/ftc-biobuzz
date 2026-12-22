@@ -53,9 +53,10 @@ async function refresh() {
 async function poll(first = false) {
   clearTimeout(state.pollTimer);
   const scanning = first || !document.hidden ? await refresh() : false;
+  if (state.shared) return;
   state.pollTimer = setTimeout(poll, scanning ? 1000 : 5000);
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !state.shared) poll(); });
 
 async function openRun(id) {
   const generation = ++state.generation;

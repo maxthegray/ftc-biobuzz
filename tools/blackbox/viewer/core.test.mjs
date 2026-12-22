@@ -5,6 +5,7 @@ import {CHANNEL_NOTES} from './channel-notes.mjs';
 import {readdirSync} from 'node:fs';
 import {EMPTY_LABELS, assignRun, libraryDays, matchName, matchTitle, runType, suggestMatches} from './labels.mjs';
 import {FLIGHT_SEC, LANDED_SEC, ballsAt, placeChips, runShots, shotDetail, shotLine, shotTotals, unknownBursts} from './shots.mjs';
+import {sharedApi} from './shared.mjs';
 
 test('Pedro field corners retain their axes with only screen Y inverted', () => {
   const view = {minX: 0, minY: 0, span: 141.5};
@@ -599,4 +600,22 @@ test('a kingshot saves the time from when it feeds until a normal shot would hav
   assert.deepEqual(saved(9.2), [0, true], 'a normal shot would have fed at once');
   assert.equal(saved(10.5), null, 'not a kingshot');
   assert.equal(kingshotSaved({}, 1), null);
+});
+
+test('a shared copy answers the page from its own data, as the server would', async () => {
+  const run = {overview: {id: 'a', name: 'Red.wpilog', report: {empty: false}}, playback: ['pose', 'gone'], problems: {problems: [], counts: {}},
+    series: {pose: [[1000001, 1000000], [[8, 56, 0], [20, 60, null]]], battery: [[5, 0], [12.4, 12.3]], gone: [[], []]}};
+  const packed = Buffer.from(await new Response(new Blob([JSON.stringify(run)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()).toString('base64');
+  let reads = 0;
+  const api = sharedApi({logs: [{id: 'a'}], labels: {matches: []}}, id => { reads++; assert.equal(id, 'a'); return packed; });
+  assert.deepEqual(await api('/api/logs'), [{id: 'a'}]);
+  assert.deepEqual((await api('/api/labels')).labels, {matches: []});
+  const pose = [[1.000001, [8, 56, 0]], [2.000001, [20, 60, null]]];
+  const opened = await api('/api/log?id=a');
+  assert.deepEqual(opened, {...run.overview, playback: {pose, gone: []}});
+  opened.playback.pose = 'moved';
+  assert.deepEqual((await api('/api/log?id=a')).playback.pose, pose, 'the page may change the run it got');
+  assert.deepEqual(await api('/api/problems?id=a'), run.problems);
+  assert.deepEqual(await api('/api/series?id=a&channel=battery&channel=pose&channel=missing'), {battery: [[0.000005, 12.4], [0.000005, 12.3]], pose, missing: []});
+  assert.equal(reads, 1);
 });

@@ -57,6 +57,29 @@ Alternate directory or port:
 python3 tools/blackbox/log_viewer.py --logs /path/to/logs --port 8010
 ```
 
+## Sending a match to someone
+
+```sh
+make export MATCH="Playoff 3"   # one match, about 3 MB
+make export                     # every labelled match of the newest day that has any
+make export MATCH="Qual 2" DAY=2026-12-20
+```
+
+writes one HTML file to `robot-logs/shared/`: Black Box with those runs inside. Send the
+file; it opens in a desktop browser (Chrome, Edge or Safari 16.4+) without Python, a server
+or internet. Firefox and phones aren't tested.
+
+- `MATCH` is the name in Black Box; the newest match with that name unless `DAY` is given.
+- It is a read-only copy of that moment: labels can't be changed, other logs can't be opened,
+  and there is no 3D view. Export again after changing labels or `shots.json`.
+- It holds every channel of those runs, their shot results and the match's note, and whoever
+  has the file can read all of it. Other matches' names and notes are left out. Samples keep
+  their exact times; decimals are rounded to 6 digits.
+- A log that was moved to `archive/` is found; one that is gone is named and left out.
+
+`export_matches.py` packs the viewer's own files, so changes to the viewer carry over. In the
+copy `viewer/shared.mjs` answers the page's requests instead of the server (`state.shared`).
+
 ## Coordinates
 
 The field uses `pose = [x inches, y inches, heading radians]` directly:
@@ -405,7 +428,7 @@ selection. Green and red only mean made and missed; faults and warnings are
 monospace for values and names from the log.
 
 ```sh
-python3 -m unittest tools/logs/test_analyze_wpilog.py tools/blackbox/test_log_viewer.py tools/blackbox/test_traction.py tools/blackbox/test_battery.py tools/blackbox/test_match_video.py
+python3 -m unittest tools/logs/test_analyze_wpilog.py tools/blackbox/test_log_viewer.py tools/blackbox/test_traction.py tools/blackbox/test_battery.py tools/blackbox/test_match_video.py tools/blackbox/test_export_matches.py
 node --test tools/blackbox/viewer/core.test.mjs
 ```
 
