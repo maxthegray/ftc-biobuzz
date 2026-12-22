@@ -102,7 +102,10 @@ pose series.
 - Each graph's **⋯** menu has Overview, Drive, Timing, Shooter, Turret and Vision presets for its own
   signal layers. Applying a preset replaces that graph’s selection. Click a
   graph's **+ Signal** button to browse expandable folders (for example,
-  `Drive → motors → leftFront → power`) or search full channel paths.
+  `Drive → motors → leftFront → power`) or search full channel paths and the
+  plain descriptions shown on hover (`viewer/channel-notes.mjs`; add a line there
+  for a new channel). **Rarely needed** at the bottom holds settings, loop timing
+  details and anything that never changed in the run; search still finds them.
   Arrays such as `pose` expand into named components. Escape closes the
   picker, and **Clear graph** empties that graph. Each graph supports up to
   eight overlaid signals. Signals with matching units share a scale; each
@@ -156,6 +159,8 @@ pose series.
   the field's centre facing +X), type the real start X, Y and heading: the
   whole path, the turret and the tags move rigidly with it. Reset puts back
   the logged pose. Only the open run moves; nothing is saved.
+- **Shots** in the Events filter shows only the shots: how long each waited, for
+  what, and how the feed went (`ai/LOGGING.md`, Shots), plus made/high/low marks.
 - The Commands view (Events tab) has a bar for each execution and the
   playback cursor; click a bar to seek. Instrumented logs use the recorded
   executions; older logs fall back to spans derived from the sampled active

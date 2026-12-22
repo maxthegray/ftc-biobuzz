@@ -1,12 +1,10 @@
-import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, channelTree, discreteOptions, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, minutes, posePasses, nextPass} from './core.mjs';
+import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, discreteOptions, faultPattern, eventShown, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, minutes, posePasses, nextPass} from './core.mjs';
 import {$, state, fmt, fmtTime, node, api, notice, refreshColors, runLabel, runDay, runClock, runDate, setIcon, iconButton} from './ui.js';
 import {createOverlays, shownOverlays, MAX_OVERLAYS} from './overlays.js';
 import {createCharts} from './charts.js';
 import {createLayout} from './layout.js';
 import {drawField, fieldInches} from './field.js';
 
-// Whole words, so "schedule default Drive" isn't a FAULT. Matches the server's problem rule.
-const faultPattern = /\b(?:FAULT|CRASH|FAIL(?:ED|URE)?|LOST|INCOMPLETE|DISABLED|OVERRUN)\b/i;
 const themeKey = 'blackbox.theme';
 const {closePicker, renderCharts, loadCharts, applyPreset, preparePlots, drawCharts, syncWindow, follow, updateWindowControls} = createCharts({seek, saveLayout: () => saveLayout(), onWindow: () => drawField()});
 const {initializeLayout, saveLayout, selectTab} = createLayout({seek, preparePlots});
@@ -116,7 +114,6 @@ async function openRun(id) {
     state.follow = true;
     state.hoverTime = null;
     state.options = channelOptions(run.channels);
-    state.channelTree = channelTree(state.options);
     state.discreteOptions = discreteOptions(run.channels);
     state.events = [...(run.report.events || []), ...run.commandEvents].sort((a, b) => a.tSec - b.tSec);
     state.problems = [];
@@ -423,7 +420,8 @@ function renderCommands() {
 function renderEvents() {
   $('events').replaceChildren();
   state.eventNodes = [];
-  const events = state.events.filter(event => $('event-filter').value !== 'faults' || faultPattern.test(event.text));
+  const filter = $('event-filter').value;
+  const events = state.events.filter(event => eventShown(filter, event.text));
   // Render a bounded page; all events remain searchable through the time cursor.
   const current = indexAt(events.map(event => [event.tSec]), state.time);
   const start = Math.max(0, current - 100);
@@ -436,7 +434,7 @@ function renderEvents() {
     $('events').append(button);
     state.eventNodes.push([event, button]);
   }
-  if (!events.length) $('events').append(node('p', 'empty', $('event-filter').value === 'faults' ? 'No fault events in this run.' : 'No events in this run.'));
+  if (!events.length) $('events').append(node('p', 'empty', {faults: 'No fault events in this run.', shots: 'No shots in this run.'}[filter] ?? 'No events in this run.'));
   state.eventPageTime = state.time;
 }
 

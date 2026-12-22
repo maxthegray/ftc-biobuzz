@@ -1,4 +1,4 @@
-import {finite, indexAt, sampleAt, scalarSeries, extremes, plotPoints, plotBounds, plotMargins, OUTER_AXIS_WIDTH, channelTree, discreteSeries, discreteIntervals, activeCommandSpans, buttonNames, shiftSeries, followWindow} from './core.mjs';
+import {finite, indexAt, sampleAt, scalarSeries, extremes, plotPoints, plotBounds, plotMargins, OUTER_AXIS_WIDTH, channelTree, splitChannels, matchChannels, discreteSeries, discreteIntervals, activeCommandSpans, buttonNames, shiftSeries, followWindow} from './core.mjs';
 import {$, state, fmt, fmtTime, node, api, notice, commandCoverage, context, colors, icon, setIcon, iconButton} from './ui.js';
 import {OVERLAY_DASHES, shownOverlays} from './overlays.js';
 
@@ -450,14 +450,14 @@ export function createCharts({seek, saveLayout, onWindow}) {
   function renderChannelTree() {
     const tree = $('channel-tree');
     tree.replaceChildren();
-    const query = $('channel-search').value.trim().toLowerCase();
+    const query = $('channel-search').value.trim();
     const discrete = state.pickerMode === 'discrete';
     const options = discrete ? state.discreteOptions : state.options;
     const selectedKeys = (discrete ? state.pickerChart?.discreteKeys : state.pickerChart?.keys) || [];
     const selected = options.filter(option => selectedKeys.includes(option.key));
     const leaf = (option, label) => {
       const button = node('button', 'channel-leaf');
-      button.title = option.label;
+      button.title = option.note ? `${option.label}: ${option.note}` : option.label;
       const included = selectedKeys.includes(option.key);
       button.setAttribute('aria-pressed', String(included));
       button.disabled = included || selectedKeys.length >= 8;
@@ -467,7 +467,7 @@ export function createCharts({seek, saveLayout, onWindow}) {
       return button;
     };
     if (query) {
-      const matches = options.filter(option => query.split(/\s+/).every(word => option.label.toLowerCase().includes(word)));
+      const matches = matchChannels(options, query);
       for (const option of matches) tree.append(leaf(option, option.label));
       if (!matches.length) tree.append(node('p', 'empty', `No channel matches "${query}".`));
       $('channel-count').textContent = `${matches.length} matches`;
@@ -495,7 +495,21 @@ export function createCharts({seek, saveLayout, onWindow}) {
         }
       }
     };
-    render(discrete ? channelTree(options) : state.channelTree, tree);
+    const {common, rare} = splitChannels(options);
+    render(channelTree(common), tree);
+    if (rare.length) {
+      const folder = node('details', 'channel-folder rarely-needed');
+      folder.title = 'Settings, loop timing details, and anything that never changed in this run';
+      const summary = node('summary');
+      const icon = node('span', 'folder-icon');
+      icon.setAttribute('aria-hidden', 'true');
+      summary.append(icon, node('span', '', 'Rarely needed'), node('span', 'channel-unit', String(rare.length)));
+      const contents = node('div', 'folder-contents');
+      folder.open = selected.some(option => rare.includes(option));
+      render(channelTree(rare), contents);
+      folder.append(summary, contents);
+      tree.append(folder);
+    }
     $('channel-count').textContent = `${options.length} ${discrete ? 'states' : 'signals'}`;
   }
 

@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import log_viewer
 from log_viewer import LogLibrary, ThreadingHTTPServer, handler_for, json_safe, problems, scan_run, status
 
 
@@ -56,6 +57,22 @@ class ViewerTest(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_channels_that_never_change_are_flagged(self):
+        nan = float("nan")
+        for series, expected in (([], True), ([(1, False)], True), ([(1, 2.0), (2, 2.0)], True), ([(1, nan), (2, nan)], True),
+                                 ([(1, -0.0), (2, 0.0)], True), ([(1, nan), (2, 3.0)], False), ([(1, 3.0), (2, nan)], False),
+                                 ([(1, [0.0, 0.0]), (2, [0.0, 0.0])], True), ([(1, [0.0, 0.0]), (2, [0.0, 1.0])], False)):
+            self.assertEqual(expected, log_viewer.unchanged(series), series)
+        flags = {channel["name"]: channel["constant"] for channel in self.library.overview(self.ident)["channels"]}
+        self.assertFalse(flags["pose"])
+        self.assertTrue(flags["commands/lost"])
+
+    def test_the_viewers_own_modules_are_all_served(self):
+        source = Path(log_viewer.__file__).read_text()
+        for script in log_viewer.ASSETS.glob("*.*js"):
+            if ".test." not in script.name:
+                self.assertIn(f'"/{script.name}"', source)
 
     def test_native_pose_and_microsecond_command_times_survive(self):
         run = self.library.overview(self.ident)

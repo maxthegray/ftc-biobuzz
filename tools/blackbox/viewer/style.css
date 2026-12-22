@@ -797,6 +797,8 @@ dialog input[type="search"] { display: block; width: calc(100% - 2 * var(--space
 .channel-leaf[aria-pressed="true"], .overlay-option[aria-pressed="true"] { background: var(--selected); opacity: 1; }
 .channel-folder summary:focus-visible, .channel-leaf:focus-visible, .overlay-option:focus-visible { outline-offset: -2px; }
 .channel-name { overflow-wrap: anywhere; }
+.rarely-needed { margin-top: var(--space-2); }
+.rarely-needed > summary .channel-unit { margin-left: var(--space-2); }
 .channel-unit { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
 .overlay-group { padding: var(--space-3) var(--space-2) var(--space-1); }
 .overlay-option { display: grid; grid-template-columns: 16px 1fr auto 42px; align-items: center; gap: var(--space-3); width: 100%; border: 0; background: none; text-align: left; }

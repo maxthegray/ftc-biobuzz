@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass, followWindow} from './core.mjs';
+import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass, followWindow, matchChannels, splitChannels, eventShown} from './core.mjs';
+import {CHANNEL_NOTES} from './channel-notes.mjs';
 
 test('Pedro field corners retain their axes with only screen Y inverted', () => {
   const view = {minX: 0, minY: 0, span: 141.5};
@@ -320,4 +321,46 @@ test('timeline ticks land on round times from the op-mode start', () => {
   assert.deepEqual(labelled.map(tick => [tick.tSec, tick.label]), [[0.5, '−2'], [2.5, '0'], [4.5, '2'], [6.5, '4'], [8.5, '6'], [10.5, '8']]);
   assert.ok(ticks.every(tick => tick.tSec >= 0 && tick.tSec <= 12));
   assert.ok(timelineTicks(7200, 0, 300).length < 100);
+});
+
+const matchChannelList = [
+  {name: 'Turret/goalAngleDeg', type: 'double'}, {name: 'Turret/measuredDeg', type: 'double'},
+  {name: 'Turret/config/leadMs', type: 'double'}, {name: 'Turret/loop/periodicNanos', type: 'int64'},
+  {name: 'loop/totalNanos', type: 'int64'}, {name: 'loop/hz', type: 'double'}, {name: 'loop/windowMax/recordNanos', type: 'int64'},
+  {name: 'Intake/velocityTps', type: 'double', constant: true}, {name: 'Turret/encoderFault', type: 'boolean', constant: true},
+  {name: 'Turret/onTarget', type: 'boolean'},
+];
+
+test('loop timings, settings and channels that never changed are set apart, in both pickers', () => {
+  const signals = splitChannels(channelOptions(matchChannelList));
+  assert.deepEqual(signals.common.map(option => option.name), ['Turret/goalAngleDeg', 'Turret/measuredDeg', 'loop/totalNanos', 'loop/hz', 'Turret/onTarget']);
+  assert.deepEqual(signals.rare.map(option => option.name), ['Turret/config/leadMs', 'Turret/loop/periodicNanos', 'loop/windowMax/recordNanos', 'Intake/velocityTps', 'Turret/encoderFault']);
+  const states = splitChannels(discreteOptions(matchChannelList));
+  assert.ok(states.common.some(option => option.name === 'Turret/onTarget') && states.common.some(option => option.key === '@commands'));
+  assert.ok(states.rare.some(option => option.name === 'Turret/encoderFault'));
+});
+
+test('channel search reads the plain descriptions as well as the names, rarely needed channels included', () => {
+  const options = channelOptions(matchChannelList);
+  const names = query => matchChannels(options, query).map(option => option.name);
+  assert.equal(names('where the goal is')[0], 'Turret/goalAngleDeg');
+  assert.equal(names('where is the goal')[0], 'Turret/goalAngleDeg');
+  assert.deepEqual(names('turret measured'), ['Turret/measuredDeg']);
+  assert.deepEqual(names('leadms'), ['Turret/config/leadMs']);
+  assert.deepEqual(names('no such channel'), []);
+});
+
+test('every array component carries its channel description, and loop/hz reads in Hz', () => {
+  const options = channelOptions([{name: 'velocity', type: 'double[]', components: 3}, {name: 'loop/hz', type: 'double'}]);
+  assert.ok(options.slice(0, 3).every(option => option.note === CHANNEL_NOTES.velocity));
+  assert.equal(options.at(-1).unit, 'Hz');
+  assert.equal(channelOptions([{name: 'Some/newChannel', type: 'double'}])[0].note, '');
+});
+
+test('the shots filter keeps shot lines and marks, not the burst commands or other events', () => {
+  const texts = ['start', 'BURST 12 distance=44.2 waited=1.9s (turret 1.6s)', 'BURST 13 cancelled after 0.6s (turret 0.6s)', 'MADE 12 distance=44.2',
+    'HIGH 12 distance=44.2', 'LOW 12 distance=44.2', 'START #7 Burst', 'LOOP OVERRUN: 110 ms'];
+  assert.deepEqual(texts.filter(text => eventShown('shots', text)), texts.slice(1, 6));
+  assert.deepEqual(texts.filter(text => eventShown('faults', text)), ['LOOP OVERRUN: 110 ms']);
+  assert.equal(texts.filter(text => eventShown('all', text)).length, texts.length);
 });

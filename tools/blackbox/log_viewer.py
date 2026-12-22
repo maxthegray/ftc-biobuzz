@@ -298,6 +298,16 @@ def field_length():
     return float(match[1])
 
 
+def unchanged(series):
+    """Whether a channel held one value the whole run (or logged nothing)."""
+    if not series:
+        return True
+    first = series[0][1]
+    if first != first:  # NaN
+        return all(value != value for _, value in series)
+    return all(value == first for _, value in series)
+
+
 def series_seconds(records, names):
     # Preserve microsecond timestamps and native units; never use Field/Robot.
     return {name: [[ts / 1e6, value] for ts, value in records.get(name, [])] for name in names}
@@ -430,7 +440,7 @@ class LogLibrary:
         for name, series in sorted(records.items()):
             length = max((len(v) for _, v in series), default=0) if types.get(name) == "double[]" else 0
             channels.append({"name": name, "type": types.get(name), "count": len(series),
-                             "components": length})
+                             "components": length, "constant": unchanged(series)})
         return {"id": ident, "name": self.names[ident], "report": report,
                 "startSec": raw.get("opModeStartSec"),
                 "endSec": max(timestamps, default=0) / 1e6,
@@ -518,6 +528,7 @@ def handler_for(library):
                              "/vendor/three/three.core.js": ("vendor/three/three.core.js", "text/javascript"),
                              "/vendor/three/OrbitControls.js": ("vendor/three/OrbitControls.js", "text/javascript"),
                              "/core.mjs": ("core.mjs", "text/javascript"),
+                             "/channel-notes.mjs": ("channel-notes.mjs", "text/javascript"),
                              "/theme.js": ("theme.js", "text/javascript"),
                              "/style.css": ("style.css", "text/css"),
                              "/icons.svg": ("icons.svg", "image/svg+xml")}

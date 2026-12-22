@@ -1,3 +1,5 @@
+import {CHANNEL_NOTES} from './channel-notes.mjs';
+
 export const finite = v => typeof v === 'number' && Number.isFinite(v);
 
 export function indexAt(series, time) {
@@ -224,16 +226,35 @@ export function channelOptions(channels) {
       else if (/In$/.test(name)) unit = 'in';
       else if (/Ms$/.test(name)) unit = 'ms';
       else if (/Deg$|Degrees$/.test(name)) unit = 'deg';
-      else if (/Fps$|Hz$/.test(name)) unit = 'Hz';
+      else if (/Fps$|Hz$/i.test(name)) unit = 'Hz';
       else if (/Tps$/.test(name)) unit = 'ticks/s';
       else if (/rpm$/i.test(name)) unit = 'rpm';
       const componentLabel = component === null ? null
         : String(derived[name]?.[component] ?? labels[name]?.[component] ?? component);
       const suffix = componentLabel === null ? '' : ` / ${componentLabel}`;
-      return {key: `${name}::${component ?? ''}`, name, component, componentLabel, unit, scale, label: name + suffix};
+      return {key: `${name}::${component ?? ''}`, name, component, componentLabel, unit, scale, label: name + suffix,
+        note: CHANNEL_NOTES[name] ?? '', constant: Boolean(channel.constant)};
     });
   });
 }
+
+// Channels hardly anyone graphs: settings, loop timing details (the loop's own time stays), and
+// whatever held one value all run.
+const isRare = ({name, constant}) => constant || name.includes('/config/') || (name.endsWith('Nanos') && name !== 'loop/totalNanos');
+export const splitChannels = options => ({common: options.filter(option => !isRare(option)), rare: options.filter(isRare)});
+
+// Every word of the query, in a channel's name or its description; name matches come first.
+export function matchChannels(options, query) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const has = text => words.every(word => text.toLowerCase().includes(word));
+  const named = options.filter(option => has(option.label));
+  return [...named, ...options.filter(option => !named.includes(option) && has(`${option.label} ${option.note}`))];
+}
+
+// Whole words, so "schedule default Drive" isn't a FAULT. Matches the server's problem rule.
+export const faultPattern = /\b(?:FAULT|CRASH|FAIL(?:ED|URE)?|LOST|INCOMPLETE|DISABLED|OVERRUN)\b/i;
+const shotPattern = /^(?:BURST|MADE|HIGH|LOW) \d/;
+export const eventShown = (filter, text) => filter === 'faults' ? faultPattern.test(text) : filter === 'shots' ? shotPattern.test(text) : true;
 
 export function channelTree(options) {
   const root = {children: new Map(), options: []};
@@ -308,10 +329,11 @@ export const buttonNames = ['Cross', 'Circle', 'Square', 'Triangle', 'L1', 'R1',
 
 export function discreteOptions(channels) {
   const commandSource = ['commands/active', 'commands/running'].find(name => channels.some(channel => channel.name === name));
-  const options = [{key: '@commands', name: 'Commands', source: commandSource, label: 'Commands', componentLabel: null, unit: 'state'}];
+  const options = [{key: '@commands', name: 'Commands', source: commandSource, label: 'Commands', componentLabel: null, unit: 'state', note: 'Commands running'}];
   for (const channel of channels) {
     if (!['string', 'boolean', 'int64'].includes(channel.type) || ['events', 'commands/events', 'commands/active', 'commands/running'].includes(channel.name)) continue;
-    const base = {key: channel.name, name: channel.name, source: channel.name, label: channel.name, componentLabel: null, unit: channel.type === 'boolean' ? 'on/off' : 'state'};
+    const base = {key: channel.name, name: channel.name, source: channel.name, label: channel.name, componentLabel: null, unit: channel.type === 'boolean' ? 'on/off' : 'state',
+      note: CHANNEL_NOTES[channel.name] ?? '', constant: Boolean(channel.constant)};
     options.push(base);
     if (/^gamepad[12]\/buttons$/.test(channel.name)) {
       buttonNames.forEach((label, bit) => options.push({...base, key: `${channel.name}::${bit}`, label: `${channel.name} / ${label}`, componentLabel: label, bit, unit: 'on/off'}));
