@@ -439,7 +439,7 @@ any match op-mode yet.
   shot. Centring needs the Limelight pipeline's Full 3D and two tags of the CELL
   within the last 3 s; without it R2 never feeds.
 
-**Match RED / Match BLUE** (`opmodes/MatchTeleOp.kt`) drive on gamepad1 as in
+**Match RED / Match BLUE** (`opmodes/MatchTeleOp.kt`, `@Disabled`; matches use Red Teleop and Blue Teleop, whose controls are in the README) drive on gamepad1 as in
 `TeleOpBase`. Operator (gamepad2):
 
 | Control | Action |

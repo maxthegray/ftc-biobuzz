@@ -147,19 +147,39 @@ when a value is right, type it into the code.
 
 ## Match controls
 
-Driver (gamepad1): sticks drive, Triangle resets heading, Circle toggles
-field-centric.
+**Red Teleop** and **Blue Teleop** are the same but for the alliance. The
+turret tracks our goal by itself. With no goal in view it aims by odometry
+once the pose is known (from auto or the HIVE tags), else it holds its direction.
+
+| Driver (gamepad1) | Action |
+|---|---|
+| Sticks | drive (left) and turn (right), field-centric |
+| Triangle | reset heading: face away from your alliance wall first |
+| Circle | field-centric on/off |
+| R2 (hold) | intake and feeder forward (R2 does nothing while a shot waits to fire) |
+| L2 (hold) | intake and feeder backward |
+| R1 | FLOWER mechanism down/up; it goes up by itself 1 s after you stop intaking |
+| Cross | shoot; keep holding to keep feeding |
+| Dpad right / up / down | mark the last shot made / too high / too low, for the log |
 
 | Operator (gamepad2) | Action |
 |---|---|
-| Right stick X | aim the turret until the camera sees our goal; then the camera takes over. At the end of its travel the turret swings 360° back |
-| R3 held + right stick X | override the camera |
-| R1 (hold) | collect (intake + transfer stage) |
-| L1 (hold) | eject |
-| Triangle | toggle flywheel pre-spin |
-| R2 (hold) | dump the mag: feeds once the flywheel is at speed and the turret is on target |
+| Triangle or L2 | shoot, same as the driver's Cross |
+| R2 | override shot: only waits for the flywheel, not for aim or the robot to stop |
+| Right stick X | turn the turret by hand, over the camera |
+| Cross | keep the flywheel spinning between shots on/off (starts on) |
+| Square (hold) | intake forward |
+| Circle (hold) | intake and feeder backward, aperture open |
+| Dpad right / R1 / L1 | mark the last shot made / too high / too low |
 
-R1 or L1 during R2 cancels the shot; press R2 again.
+- A shot fires once the robot is still, the flywheel is at speed and the turret
+  is on the goal; the screen says what it is waiting for. No shot, override
+  included, fires with the turret more than 15° off its aim.
+- Both gamepads share one shot: a press while it is feeding does nothing.
+- **Gamepad1 buzzes** while a shot waits for the robot to stop, twice when the
+  shot is done, and once for 2 s if odometry is lost. Driving is then
+  robot-centric for the rest of the run, and the screen says so.
+- **Gamepad2 buzzes** when the camera finds the goal again.
 
 ## Robot setup (in this order)
 
@@ -173,7 +193,7 @@ R1 or L1 during R2 cancels the shot; press R2 again.
 4. **Driving (slow, on carpet).** Check stick signs and field-centric in
    Drive Only.
 5. **Foresight Tuner** (clear carpet, full battery). Paste the Java tab into
-   `foresightConfig`. Until then paths run on the last chassis's tuning. Then run AutoTune's **Tests** (Line before Curve).
+   `foresightConfig` (last done 2026-12-19). Then run AutoTune's **Tests** (Line before Curve).
 6. **Mechanisms.** If a motor runs backwards, change its `direction` in its
    subsystem's `init`. Tune powers in Panels.
 
@@ -208,21 +228,11 @@ forward/backward (both full power), Cross aperture open/closed.
 The robot can't drive; the turret tracks the goal for the camera's distance.
 Gamepad1: Triangle flywheel on/off, dpad up/down RPM ±50, dpad right/left
 hood ±0.01, Cross burst, Circle abort, Square marks the last burst as all 4
-in (a `MADE` event in the log), R1/L1 (held) intake forward/backward,
+in (a `MADE` event in the log), L3 tracking on/off, left stick X turns the
+turret, R3 loads the fitted RPM and hood, R1/L1 (held) intake forward/backward,
 R2/L2 (held) feeder forward/backward (aperture stays closed). After a burst the screen
 shows the distance and aim error. Settings are in
 Panels (`ShotTuningConfig`).
-
-### Red Teleop
-
-The match teleop for RED, one driver, field-centric. The turret tracks our
-goal; with it out of view it aims where odometry remembers it, and sweeps only
-with nothing remembered. The HIVE tags correct the odometry's x/y. Gamepad1:
-sticks drive, Triangle heading reset (square up facing the blue wall first),
-Circle field-centric toggle, R1/L1 intake, R2/L2 feeder (aperture closed),
-Cross burst at the fitted RPM and hood for the goal distance (only in the
-36 in strips along the audience and far walls once the pose is known), then
-dpad right made, dpad up too high, dpad down too low.
 
 ## Logs
 

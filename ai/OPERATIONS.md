@@ -375,8 +375,8 @@ The match teleops **Red Teleop** and **Blue Teleop** (`opmodes/AllianceTeleOp.kt
 mode (`precisionOnR2 = false`), and
 shoots with the fitted `shotRpm`/`shotHood` for the camera's goal distance;
 the turret tracks our alliance's goal, and while it sees none holds its
-field direction (gamepad2 right stick X turns it). **R1/L1** intake and **R2/L2**
-feeder as in Shot Tuning; **Cross** burst (feeds once `readyToFire`, for
+field direction (gamepad2 right stick X turns it). **R2/L2** (held) intake and
+feeder forward/backward, **R1** the FLOWER mechanism down/up; **Cross** burst (feeds once `readyToFire`, for
 `ShotTuningConfig.feedMs`, or for as long as the button is held once feeding); **dpad right** made, **dpad up** too high,
 **dpad down** too low (gamepad2: **dpad right**, **R1**, **L1**), each an event (`MADE`/`HIGH`/`LOW` followed by the burst's
 `<n> distance rpm target hood aimError`; the latest mark counts). A fed burst
