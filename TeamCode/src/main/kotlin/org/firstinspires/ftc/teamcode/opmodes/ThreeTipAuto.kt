@@ -42,7 +42,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * view for [ThreeTipConfig.settleMs]. Not tipped by [ThreeTipConfig.blindShotAtMs]
  * and it shoots blind: the camera is ignored, and the turret, flywheel and hood
  * aim at our CELL from the odometry pose. A burst still not ready
- * [ThreeTipConfig.forceFeedMs] after it starts feeds anyway. Each pickup ends with a [slowPush]. At [ThreeTipConfig.parkAtMs] whatever is running stops and
+ * [ThreeTipConfig.forceFeedMs] after it starts feeds anyway, unless the turret is far off its aim (see [Burst]). Each pickup ends with a [slowPush]. At [ThreeTipConfig.parkAtMs] whatever is running stops and
  * the robot parks from where it is. Shots and the turret work as in [RedAuto].
  */
 abstract class ThreeTipAuto : OpModeBase() {
@@ -97,7 +97,7 @@ abstract class ThreeTipAuto : OpModeBase() {
         limelight = robot.register(LimelightSubsystem())
         turret = robot.register(TurretSubsystem())
         shooter = robot.register(ShooterSubsystem(robot.clock) { robot.hubPower.batteryVolts })
-        transfer = robot.register(TransferSubsystem(robot.clock))
+        transfer = robot.register(TransferSubsystem(robot.clock) { turret.nearAim })
         intake = robot.register(IntakeSubsystem())
         flower = robot.register(FlowerSubsystem())
         hive = robot.register(HiveSubsystem())
@@ -244,7 +244,7 @@ object ThreeTipConfig {
     /** Routine time at which a shot still waiting for the tip goes blind, from odometry, ms. */
     @JvmField var blindShotAtMs = 15_000.0
 
-    /** A burst not ready to fire this long after it starts feeds anyway, aimed or not, ms. */
+    /** A burst not ready to fire this long after it starts feeds anyway, on target or not (never over `TurretConfig.maxShotOffDeg` off), ms. */
     @JvmField var forceFeedMs = 5_000.0
 
     /** Routine time at which anything still running stops and the robot parks, ms. */

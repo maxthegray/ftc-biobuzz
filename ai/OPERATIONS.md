@@ -379,7 +379,12 @@ feeder as in Shot Tuning; **Cross** burst (feeds once `readyToFire`, for
 `ShotTuningConfig.feedMs`, or for as long as the button is held once feeding); **dpad right** made, **dpad up** too high,
 **dpad down** too low (gamepad2: **dpad right**, **R1**, **L1**), each an event (`MADE`/`HIGH`/`LOW` followed by the burst's
 `<n> distance rpm target hood aimError`; the latest mark counts). A fed burst
-logs `BURST <n> …` at feed start with the measured `rpm`.
+logs `BURST <n> …` at feed start with the measured `rpm`. Gamepad2 **R2** is
+the override burst: at speed is enough. No burst, override included, feeds
+while the turret is over `TurretConfig.maxShotOffDeg` (15°) off its aim, as
+when it swings around: the aperture shuts and the screen shows
+`TURRET <n>° OFF`; hold the button and it feeds once the turret is back. A
+dead encoder or a jam keeps it shut too: raise `maxShotOffDeg` in Panels.
 
 The HIVE tags correct the odometry's x/y (`TagFixSubsystem`, channels
 `TagFix/*`) while the robot is under 10 in/s, turning under 15°/s and the

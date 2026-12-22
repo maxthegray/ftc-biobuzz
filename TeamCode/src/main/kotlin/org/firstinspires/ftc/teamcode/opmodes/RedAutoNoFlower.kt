@@ -97,7 +97,7 @@ open class RedAutoNoFlower : OpModeBase() {
         limelight = robot.register(LimelightSubsystem())
         turret = robot.register(TurretSubsystem())
         shooter = robot.register(ShooterSubsystem(robot.clock) { robot.hubPower.batteryVolts })
-        transfer = robot.register(TransferSubsystem(robot.clock))
+        transfer = robot.register(TransferSubsystem(robot.clock) { turret.nearAim })
         intake = robot.register(IntakeSubsystem())
         hive = robot.register(HiveSubsystem())
 
@@ -183,8 +183,8 @@ open class RedAutoNoFlower : OpModeBase() {
 
     /**
      * Settles at [at], waits [settleMs] once the turret has zeroed (its first
-     * swing starts then), and bursts; an auto shot is never skipped: unready
-     * at the timeout, it feeds anyway.
+     * swing starts then), and bursts; unready at the timeout, it feeds anyway
+     * unless the turret is far off its aim (see [Burst]).
      */
     private fun shootAt(at: Pose, name: String, settleMs: Double = 0.0, burst: Command = this.burst.command(forceAtTimeout = true)): Command = logged(
         "Shoot $name",

@@ -21,7 +21,8 @@ class TransferSubsystemTest {
     private val clock = FakeClock()
     private val motor = MotorProbe()
     private val aperture = ServoProbe()
-    private val transfer = TransferSubsystem(clock)
+    private var aimed = true
+    private val transfer = TransferSubsystem(clock) { aimed }
 
     private fun hardwareWith(aperture: ServoProbe) = FakeHardwareMap().apply {
         put(RobotConfig.Transfer.MOTOR, motor.device)
@@ -98,6 +99,36 @@ class TransferSubsystemTest {
         close = true
         tick()
         assertSafe()
+    }
+
+    @Test
+    fun theApertureShutsMidFeedWhileTheTurretIsOffAndFeedsAgainAfter() {
+        Scheduler.schedule(transfer.feed(openNow = true))
+        tick()
+        tick(TransferConfig.apertureTravelMs)
+        assertEquals(TransferConfig.feedPower, motor.power, 0.0)
+        aimed = false
+        tick()
+        assertEquals(TransferConfig.apertureClosedPosition, aperture.position, 0.0)
+        assertEquals(0.0, motor.power, 0.0)
+        aimed = true
+        tick()
+        assertEquals(TransferConfig.apertureOpenPosition, aperture.position, 0.0)
+        assertEquals(0.0, motor.power, 0.0)
+        tick(TransferConfig.apertureTravelMs)
+        assertEquals(TransferConfig.feedPower, motor.power, 0.0)
+    }
+
+    @Test
+    fun withTheTurretOffByHandOnlyRunningBackwardsOpensTheAperture() {
+        aimed = false
+        var power = 1.0
+        Scheduler.schedule(transfer.manual(power = { power }, open = { true }))
+        tick()
+        assertEquals(TransferConfig.apertureClosedPosition, aperture.position, 0.0)
+        power = -1.0
+        tick()
+        assertEquals(TransferConfig.apertureOpenPosition, aperture.position, 0.0)
     }
 
     @Test

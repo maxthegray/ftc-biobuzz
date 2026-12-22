@@ -52,7 +52,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *
  * Gamepad2 **right stick X** turns the turret, overriding the camera while held; gamepad2 buzzes when the camera picks up our goal after a
  * second or more without it.
- * Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, aimed or not, moving or not. Gamepad2 **Cross** toggles keeping the flywheel spinning for the shot
+ * Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, moving or not, aimed or not
+ * unless the turret is over [TurretConfig.maxShotOffDeg] off its aim (swinging around): then the aperture stays shut for every shot. Gamepad2 **Cross** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), so a burst needn't spin up from rest.
  * Gamepad2 **Square** (held) runs the intake forward; **Circle** (held) runs the intake and feeder backward with the aperture open.
  * Gamepad2 **Dpad right / R1 / L1** mark the last burst made / too high / too low,
@@ -102,7 +103,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         limelight = robot.register(LimelightSubsystem())
         turret = robot.register(TurretSubsystem())
         shooter = robot.register(ShooterSubsystem(robot.clock) { robot.hubPower.batteryVolts })
-        transfer = robot.register(TransferSubsystem(robot.clock))
+        transfer = robot.register(TransferSubsystem(robot.clock) { turret.nearAim })
         intake = robot.register(IntakeSubsystem())
         flower = robot.register(FlowerSubsystem())
         tagFix = robot.register(TagFixSubsystem(limelight, turret, drive, localizer, robot.clock) { headingKnown })
@@ -237,16 +238,21 @@ abstract class AllianceTeleOp : TeleOpBase() {
         if (!override && moving()) add("MOVING")
         if (!override && cameraOff && !poseKnown) add("POSE NOT KNOWN (camera off)")
         if (!shooter.atSpeed) add(String.format(Locale.US, "FLYWHEEL %.0f / %.0f RPM", shooter.rpm, shooter.targetRpm))
+        if (!turret.nearAim) add(turretOff())
         if (override) return@buildList
         if (cameraOff && turret.aimMode != AimMode.ODOMETRY) add("TURRET NOT ON ODOMETRY AIM")
-        if (!turret.onTarget) add("TURRET NOT ON TARGET")
+        if (turret.nearAim && !turret.onTarget) add("TURRET NOT ON TARGET")
         if (!cameraOff && !turret.goalCentred) add(if (turret.goalTxDeg.isFinite()) "GOAL NOT CENTRED" else "NO GOAL IN VIEW")
     }
+
+    private fun turretOff(): String =
+        if (turret.offAimDeg.isNaN()) "TURRET ZEROING" else String.format(Locale.US, "TURRET %.0f° OFF", abs(turret.offAimDeg))
 
     /** Big at the top while a burst runs: SHOOTING once it has fed, else what it waits on. */
     private fun shotHeadline() {
         when {
             !bursting() -> return
+            burst.fed != null && !turret.nearAim -> telemetryBag.headline(listOf(turretOff()), "#ff1744")
             burst.fed != null -> telemetryBag.headline(listOf("SHOOTING"), "#00c853")
             else -> telemetryBag.headline(blockers(Scheduler.isScheduled(overrideCommand)), "#ff1744")
         }

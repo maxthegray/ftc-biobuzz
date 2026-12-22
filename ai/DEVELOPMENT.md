@@ -293,6 +293,9 @@ any match op-mode yet.
     `apertureTravelMs`;
   - `reverse()` runs the motor backwards with the aperture closed;
   - `manual(tps, open)` is for testing: any velocity, aperture as asked.
+  - While its `aimed` is false (`turret.nearAim` in every match op-mode) no
+    ball goes up: `feed` shuts the aperture and stops the motor, and `manual`
+    opens it only to run backwards. This stops override and forced bursts too.
 - The intake runs on a power (`collect`, `eject`, `manual`).
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
 - Match RED / Match BLUE and Shoot Test register them; `init` fails on a missing device.
@@ -382,7 +385,12 @@ any match op-mode yet.
   `leadEnabled` (Panels) turns it off.
 - `onTarget`: `aimErrorDeg` (goal minus `angleDeg`) within
   `onTargetDeg` for `onTargetMs`, camera only, so shooting needs a goal in view.
-  `aim(deg)` points it at a fixed angle, for bring-up. Stopping keeps the
+- `offAimDeg` is `aimErrorDeg`, or with no goal known (lost mid-swing, held,
+  stick) the un-led aim minus `angleDeg`; `nearAim` is it within
+  `maxShotOffDeg` (15°), false while zeroing. It jumps to about 360° as a
+  swing is commanded, before the turret moves, so the aperture shuts first. In
+  the 2026-12-20 logs 29 of 227 bursts fed over 15° off, 23 of them overrides.
+- `aim(deg)` points it at a fixed angle, for bring-up. Stopping keeps the
   servos holding the last aim, without the lead.
 
 **Shooter: flywheel and hood** (`ShooterSubsystem.kt`):

@@ -104,7 +104,7 @@ open class RedAuto : OpModeBase() {
         limelight = robot.register(LimelightSubsystem())
         turret = robot.register(TurretSubsystem())
         shooter = robot.register(ShooterSubsystem(robot.clock) { robot.hubPower.batteryVolts })
-        transfer = robot.register(TransferSubsystem(robot.clock))
+        transfer = robot.register(TransferSubsystem(robot.clock) { turret.nearAim })
         intake = robot.register(IntakeSubsystem())
         hive = robot.register(HiveSubsystem())
         flower = robot.register(FlowerSubsystem())

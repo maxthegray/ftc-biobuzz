@@ -194,6 +194,18 @@ class TurretSubsystem(
     var aimErrorDeg: Double = Double.NaN
         private set
 
+    /**
+     * How far the turret is off where it should point, degrees: [aimErrorDeg],
+     * or with no goal known its aim (stick or held direction) minus [angleDeg].
+     * Near ±360 as a swing starts, before the turret moves. NaN while zeroing
+     * or not aiming.
+     */
+    var offAimDeg: Double = Double.NaN
+        private set
+
+    /** [offAimDeg] is within [TurretConfig.maxShotOffDeg]: past it nothing may shoot, not even an override. */
+    val nearAim: Boolean get() = abs(offAimDeg) <= TurretConfig.maxShotOffDeg
+
     /** Horizontal distance from the turret axis to the CELL opening's centre while tracking a centred goal, else NaN. */
     var goalDistanceIn: Double = Double.NaN
         private set
@@ -419,6 +431,7 @@ class TurretSubsystem(
                 goalHeightIn = Double.NaN
                 goalAngleDeg = Double.NaN
                 aimErrorDeg = Double.NaN
+                offAimDeg = Double.NaN
                 onTargetSinceNs = null
                 onTarget = false
                 return@infinite
@@ -462,6 +475,7 @@ class TurretSubsystem(
             if (swingAround(aimDeg + leadDeg)) goalAngleDeg = frameGoalDeg - (headingDeg - frameHeadingDeg)
             if (aimMode == AimMode.ODOMETRY) goalAngleDeg = aimDeg
             aimErrorDeg = goalAngleDeg - angleDeg
+            offAimDeg = if (aimErrorDeg.isNaN()) aimDeg - angleDeg else aimErrorDeg
             targetDeg = withinTravel(aimDeg + leadDeg)
 
             val inside = abs(aimErrorDeg) <= TurretConfig.onTargetDeg
@@ -646,6 +660,7 @@ class TurretSubsystem(
         goalTxDeg = Double.NaN
         goalAngleDeg = Double.NaN
         aimErrorDeg = Double.NaN
+        offAimDeg = Double.NaN
         goalCentred = false
         goalDistanceIn = Double.NaN
         goalHeightIn = Double.NaN
@@ -846,6 +861,9 @@ object TurretConfig {
 
     /** How long the error must stay inside [onTargetDeg], ms: longer than a swing through it (206 ms, Blue Auto 2026-12-20). */
     @JvmField var onTargetMs = 300.0
+
+    /** Further than this off its aim, degrees, the aperture stays shut, even for an override ([TurretSubsystem.nearAim]). */
+    @JvmField var maxShotOffDeg = 15.0
 
     /** Turret speed at full operator stick, degrees/second. */
     @JvmField var manualDegPerS = 230.0

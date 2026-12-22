@@ -63,7 +63,7 @@ open class MatchTeleOp : TeleOpBase() {
         limelight = robot.register(LimelightSubsystem())
         turret = robot.register(TurretSubsystem())
         shooter = robot.register(ShooterSubsystem(robot.clock) { robot.hubPower.batteryVolts })
-        transfer = robot.register(TransferSubsystem(robot.clock))
+        transfer = robot.register(TransferSubsystem(robot.clock) { turret.nearAim })
         intake = robot.register(IntakeSubsystem())
         val goalLock = GoalLock(alliance, robot.clock)
 

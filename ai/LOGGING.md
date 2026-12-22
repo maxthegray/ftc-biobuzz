@@ -30,7 +30,8 @@ Alongside arbitrary channels users select, built-in lookups depend on:
 - `follow/translationalErrorIn`, `follow/headingErrorRad`, `loop/totalNanos`,
   `loop/windowMaxTotalNanos`, `loop/windowMax/<phase>Nanos`;
   `events`, `commands/events`, `commands/active`, `commands/lost`.
-- `Shooter/rpm`, `Shooter/targetRpm`, `Transfer/velocityTps`, `Transfer/apertureOpen`:
+- `Shooter/rpm`, `Shooter/targetRpm`, `Transfer/velocityTps`, `Transfer/apertureOpen`
+  (`Transfer/blockerOpen` before 2026-12-21):
   Black Box's Shooter preset.
 - Older logs: `loop/<phase>Nanos`, `commands/running`, `Hive/RED/state`, `Hive/BLUE/state`.
   `BlackBox/traction/*` and `BlackBox/battery/*` are
@@ -75,6 +76,7 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `Turret/config/<name>` | double | the `TurretConfig` calibration in use (forwardPosition, degPerPosition, maxTurretDegPerS, servoLagMs, cameraDeadbandDeg, goalStillDegPerS, leadEnabled, leadMs, maxLeadDeg, encoderReversed) and `encoderFullScaleVolts` (`RobotConfig.Turret.ENCODER_FULL_SCALE_VOLTS`), so a log shows what Panels had set |
 | `Turret/targetDeg`, `Turret/angleDeg`, `Turret/servoPosition` | double | commanded angle (CCW from the robot's front, includes `leadDeg`), the real angle the aim uses (`measuredDeg`, or the servo model without a working encoder), and the first servo's commanded position |
 | `Turret/encoderVolts`, `Turret/encoderRawDeg`, `Turret/measuredDeg` | double | the ELC encoder's analog voltage, that voltage as the encoder's own 0–360° (over `encoderFullScaleVolts`), and the turret angle: `targetDeg` at the last stop plus the encoder's turn since; NaN without an encoder and until the first stop (it keeps going through an `encoderFault`). A sweep's `encoderVolts` peak just before the wrap is the real full-scale voltage |
+| `Turret/offAimDeg`, `Turret/nearAim` | double, boolean | how far the turret is off where it should point, goal known or not (NaN while zeroing), and whether that is within `TurretConfig.maxShotOffDeg`; while `nearAim` is false the aperture stays shut |
 | `Turret/stopErrorDeg` | double | at the turret's last stop, `measuredDeg` minus `targetDeg` before the measured angle took the target; over 3° the servos didn't land where told or the encoder slipped. NaN before the second stop |
 | `Turret/trimDeg` | double | added to `targetDeg` in the servo command so the encoder reaches the target (drag and backlash); 0 when `trimEnabled` is off |
 | `Shooter/smoothedRpm` | double | `rpm` smoothed over `rpmSmoothingMs`; `atSpeed` compares it to the target |

@@ -27,10 +27,16 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
  *  - [reverse]: aperture closed, motor backwards.
  *  - [manual]: a test op-mode's motor power and aperture, set separately.
  * Every command closes the aperture and stops the motor when it ends.
+ * While [aimed] is false (the turret is far off its aim, say swinging around)
+ * no ball can go up: [feed] closes the aperture and stops the motor, and
+ * [manual] opens it only to run backwards.
  *
  * Collecting while staging is `parallel(intake.collect(), transfer.stage())`.
  */
-class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase("Transfer") {
+class TransferSubsystem(
+    private val clock: Clock = Clock.SYSTEM,
+    private val aimed: () -> Boolean = { true },
+) : SubsystemBase("Transfer") {
 
     private var motor: DcMotorEx? = null
     private var aperture: Servo? = null
@@ -101,8 +107,9 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
      * the aperture shuts and stays shut.
      */
     fun feed(openNow: Boolean = false, close: () -> Boolean = { false }, ready: () -> Boolean = { true }): Command = transferCommand("Transfer feed") {
-        val go = ready()
-        if (close()) apertureOpen = false else if (go || openNow) openAperture()
+        val aimed = aimed()
+        val go = ready() && aimed
+        if (close() || !aimed) apertureOpen = false else if (go || openNow) openAperture()
         motorPower = if (go && apertureSettled) TransferConfig.feedPower else 0.0
     }
 
@@ -118,8 +125,9 @@ class TransferSubsystem(private val clock: Clock = Clock.SYSTEM) : SubsystemBase
      * into a closed aperture if asked.
      */
     fun manual(power: () -> Double, open: () -> Boolean): Command = transferCommand("Transfer manual") {
-        if (open()) openAperture() else apertureOpen = false
-        motorPower = power()
+        val asked = power()
+        if (open() && (asked < 0.0 || aimed())) openAperture() else apertureOpen = false
+        motorPower = asked
     }
 
     private fun transferCommand(name: String, apply: () -> Unit): Command =

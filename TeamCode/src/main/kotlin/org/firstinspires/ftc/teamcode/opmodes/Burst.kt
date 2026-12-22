@@ -12,6 +12,7 @@ import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
+import org.firstinspires.ftc.teamcode.subsystems.TurretConfig
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.shotHood
 
@@ -25,9 +26,12 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * `BURST <n> distance rpm target hood aimError source` at feed start, or
  * `BURST <n> not fed: never ready to fire`. An [override] burst feeds as
  * soon as the flywheel is at speed, aimed or not, moving or not (`override`
- * at the end of its line). A [command] with `forceAtTimeout` (auto) never
- * ends unfed: at the timeout it feeds anyway (`forced` at the end of its
- * line). With `closeAfterFeed` the aperture closes when the feed ends, so a
+ * at the end of its line). A [command] with `forceAtTimeout` (auto)
+ * doesn't end unfed there: at the timeout it feeds anyway (`forced` at the end of its
+ * line). None of them feeds while the turret is over
+ * [TurretConfig.maxShotOffDeg] off its aim (swinging around): a burst waits
+ * for it, a forced one up to [SWING_MS] more before it ends unfed, and one already feeding pauses
+ * (the transfer shuts the aperture). With `closeAfterFeed` the aperture closes when the feed ends, so a
  * ball not yet through stays in. Once feeding, it keeps feeding past
  * `feedMs` while `held` (teleop's button), and the tail starts on release.
  */
@@ -88,22 +92,27 @@ class Burst(
                 transfer.feed(openNow = true, ready = ::feeding, close = { closeAfterFeed && feedEnded() }),
                 feedWhile(::feeding, intake.collect()),
             ),
-            instant { if (feedNs == null) robot.recordEvent("BURST $count not fed: never ready to fire") },
+            instant {
+                if (feedNs == null) {
+                    val why = if (turret.nearAim) "never ready to fire" else String.format(Locale.US, "turret %.0f° off its aim", turret.offAimDeg)
+                    robot.recordEvent("BURST $count not fed: $why")
+                }
+            },
         ),
     )
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
 
-    private fun timedOut() = msSince(startNs) >= (spinUpMs ?: ShotTuningConfig.spinUpTimeoutMs)
+    private fun timedOut(graceMs: Double = 0.0) = msSince(startNs) >= (spinUpMs ?: ShotTuningConfig.spinUpTimeoutMs) + graceMs
 
     private fun done(): Boolean = feedNs?.let { !feeding() && msSince(lastFeedingNs) >= ShotTuningConfig.tailMs }
-        ?: (!forcing && timedOut())
+        ?: timedOut(if (forcing) SWING_MS else 0.0)
 
     private fun feedEnded(): Boolean = feedNs?.let { !feeding() } ?: false
 
     private fun feeding(): Boolean {
         val go = if (overriding) shooter.atSpeed else ready()
-        if (feedNs == null && (go || (forcing && timedOut()))) {
+        if (feedNs == null && turret.nearAim && (go || (forcing && timedOut()))) {
             forced = !go
             feedNs = robot.clock.nanos()
             val d = distance()
@@ -118,5 +127,10 @@ class Burst(
         val on = feedNs?.let { msSince(it) < feedForMs || holding() } ?: false
         if (on) lastFeedingNs = robot.clock.nanos()
         return on
+    }
+
+    private companion object {
+        /** A whole swing around takes about 1.9 s. */
+        const val SWING_MS = 2000.0
     }
 }

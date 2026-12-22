@@ -523,6 +523,41 @@ class TurretEncoderTest {
     }
 
     @Test
+    fun theTurretIsNotNearItsAimAnywhereInASwingWithTheGoalOutOfView() {
+        startAt(250.0)
+        trackFor(1.0, goalFieldDeg = 250.0)
+        assertTrue(turret.nearAim)
+        var swinging = 0
+        var lostMidSwing = 0
+        trackFor(1.0, turnDegPerS = -30.0, goalFieldDeg = 250.0) {
+            if (abs(turret.targetDeg - physicalDeg) > 40.0) {
+                swinging++
+                if (turret.aimErrorDeg.isNaN()) lostMidSwing++
+                assertFalse(turret.nearAim)
+            }
+        }
+        assertTrue(swinging > 0)
+        assertTrue(lostMidSwing > 0)
+        trackFor(2.0, goalFieldDeg = 250.0)
+        assertTrue(turret.nearAim)
+    }
+
+    @Test
+    fun aTurretStillZeroingIsNotNearItsAim() {
+        Scheduler.schedule(
+            turret.track(
+                goal = { null },
+                captureNanos = { 0L },
+                robotHeading = { 0.0 },
+                robotVelocity = { Velocity.zero() },
+            ),
+        )
+        repeat(10) { tick() }
+        assertEquals(AimMode.ZEROING, turret.aimMode)
+        assertFalse(turret.nearAim)
+    }
+
+    @Test
     fun aTurningRobotSwingsTheTurretBeforeTheGoalReachesTheEnd() {
         TurretConfig.leadMs = 200.0
         TurretConfig.maxLeadDeg = 60.0
