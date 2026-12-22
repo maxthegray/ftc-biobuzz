@@ -6,6 +6,7 @@ import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver.DeviceStatus
 import com.qualcomm.robotcore.hardware.I2cDeviceSynchSimple
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Robot
 import org.firstinspires.ftc.teamcode.core.sim.FakeClock
@@ -14,22 +15,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PinpointReadinessTest {
-    /** [autoPolicy]: separate status-fault callback, as the autos pass it. */
-    private class Harness(autoPolicy: Boolean = false) {
+    /** [autoPolicy]: separate status-fault callback, as the autos pass it. [firmware] 3 and up, as the robot has, can check its reads (CRC8). */
+    private class Harness(autoPolicy: Boolean = false, firmware: Int = 3) {
         val hardware = PedroDriveFixture()
         val clock = FakeClock()
         var deviceStatusBits = 0
         var failReads = false
+        var emptyReads = false
+        var xMm = 0f
         val pinpoint = GoBildaPinpointDriver(deviceProxy(I2cDeviceSynchSimple::class.java) { name, args ->
             if (name == "read") {
                 check(!failReads) { "I2C unavailable" }
                 val bytes = ByteBuffer.allocate(args[1] as Int).order(ByteOrder.LITTLE_ENDIAN)
-                when (args[0] as Int) {
-                    2 -> bytes.putInt(2) // Firmware v2, fixed 40-byte bulk packet.
-                    18 -> { bytes.putInt(deviceStatusBits); bytes.putInt(1000) }
+                val length = when (args[0] as Int) {
+                    2 -> { bytes.putInt(firmware); 4 }
+                    18 -> { bytes.putInt(deviceStatusBits); bytes.putInt(1000); bytes.putFloat(16, xMm); 40 }
                     else -> error("Unexpected Pinpoint register ${args[0]}")
                 }
-                bytes.array()
+                if (firmware >= 3 && bytes.capacity() > length) bytes.put(length, crc8(bytes.array().copyOf(length)))
+                if (emptyReads) ByteArray(bytes.capacity()) else bytes.array()
             } else null
         }, false)
         var faults = 0
@@ -54,6 +58,62 @@ class PinpointReadinessTest {
             clock.advanceMs(ms)
             robot.initTick()
         }
+    }
+
+    /** A failed I2C read comes back as all zeros: pose (0, 0, 0), NOT_READY (log 20261220-134955). */
+    @Test
+    fun anAllZeroReadKeepsThePoseAndIsNotAFault() {
+        val h = Harness()
+        h.deviceStatusBits = 1
+        h.xMm = 1000f
+        h.initTick()
+        assertTrue(h.localizer.ready)
+        h.robot.start()
+        h.emptyReads = true
+        h.clock.advanceMs(20.0)
+        h.robot.loop()
+        assertEquals(1000.0, h.pinpoint.getPosX(DistanceUnit.MM), 0.01)
+        h.emptyReads = false
+        h.xMm = 1010f
+        repeat(2) {
+            h.clock.advanceMs(20.0)
+            h.robot.loop()
+        }
+        assertEquals(1010.0, h.pinpoint.getPosX(DistanceUnit.MM), 0.01)
+        assertNull(h.localizer.statusFault)
+        assertTrue(h.localizer.ready)
+        assertEquals(0, h.faults)
+    }
+
+    @Test
+    fun oldFirmwareWithoutChecksStillReads() {
+        val h = Harness(firmware = 2)
+        h.deviceStatusBits = 1
+        h.xMm = 1000f
+        h.initTick()
+        h.robot.start()
+        repeat(3) {
+            h.clock.advanceMs(20.0)
+            h.robot.loop()
+        }
+        assertTrue(h.localizer.ready)
+        assertEquals(1000.0, h.pinpoint.getPosX(DistanceUnit.MM), 0.01)
+        assertEquals(0, h.faults)
+    }
+
+    @Test
+    fun aPinpointThatStaysSilentIsStillAFault() {
+        val h = Harness()
+        h.deviceStatusBits = 1
+        h.initTick()
+        h.robot.start()
+        h.emptyReads = true
+        repeat(7) {
+            h.clock.advanceMs(20.0)
+            h.robot.loop()
+        }
+        assertTrue(h.localizer.statusFault!!.contains("FAULT_BAD_READ"))
+        assertEquals(1, h.faults)
     }
 
     @Test
@@ -224,5 +284,14 @@ class PinpointReadinessTest {
         h.robot.loop()
         assertEquals(2, h.hardware.localizer.reads)
         assertNull(h.localizer.fault)
+    }
+
+    private companion object {
+        /** The checksum the Pinpoint appends to a read (goBILDA's driver: start 0x90, polynomial 0x31). */
+        fun crc8(bytes: ByteArray): Byte = bytes.fold(0x90) { start, b ->
+            (0 until 8).fold(start xor (b.toInt() and 0xff)) { crc, _ ->
+                (if (crc and 0x80 != 0) (crc shl 1) xor 0x31 else crc shl 1) and 0xff
+            }
+        }.toByte()
     }
 }

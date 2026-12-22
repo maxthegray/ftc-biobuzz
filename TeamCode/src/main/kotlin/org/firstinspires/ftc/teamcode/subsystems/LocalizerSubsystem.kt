@@ -100,9 +100,25 @@ class LocalizerSubsystem(
         } catch (_: Throwable) {
             null
         }
+        rawPinpoint?.let(::checkReads)
         startPoseConfirmed = false
         badReadsInARow = 0
         follower.setPose(startingPose)
+    }
+
+    /**
+     * Has the driver check each read's CRC8. A failed I2C read comes back as
+     * all zeros, which it otherwise takes for pose (0, 0, 0) and `NOT_READY`
+     * (logs 20261220-134955, 20261220-120903); checked, it keeps the last pose
+     * and reports `FAULT_BAD_READ`. Firmware 1 and 2 have no CRC, and the driver throws.
+     */
+    private fun checkReads(pinpoint: GoBildaPinpointDriver) {
+        val firmware = try {
+            pinpoint.deviceVersion
+        } catch (_: Exception) {
+            return
+        }
+        if (firmware != 1 && firmware != 2) pinpoint.setErrorDetectionType(GoBildaPinpointDriver.ErrorDetectionType.CRC)
     }
 
     override fun initPeriodic() {

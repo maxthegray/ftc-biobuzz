@@ -529,7 +529,9 @@ every tag and each alliance's goal.
 ## Sensors and I²C
 
 1. Keep Pinpoint direct on its own Control Hub I²C port. Pedro reads it inside
-   `Follower.update()`.
+   `Follower.update()`. `LocalizerSubsystem.init` turns on the driver's CRC
+   check (firmware 3 and up): a failed read comes back as all zeros, which the
+   driver otherwise takes for pose (0, 0, 0) and `NOT_READY`.
 2. For several auxiliary I²C sensors, use an SRS Hub read inline in
    `periodic()`: in the August lab test it saved about 19 ms a loop over
    direct I²C. Its driver and subsystem were removed until a
