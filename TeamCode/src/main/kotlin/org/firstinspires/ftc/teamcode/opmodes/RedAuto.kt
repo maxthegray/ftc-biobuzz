@@ -160,10 +160,16 @@ open class RedAuto : OpModeBase() {
      */
     private fun spun(command: Command): Command = deadline(command, shooter.forDistance(::goalDistance))
 
+    /**
+     * [spun] for a step that drives to a shot, at [ShooterSubsystem.preSpin]'s limited speed, so
+     * the flywheel isn't still coasting down from a longer distance when it gets there.
+     */
+    private fun preSpun(command: Command): Command = deadline(command, shooter.preSpin(::goalDistance))
+
     /** Follows [path], then [slowPush]es, with the intake collecting and the transfer staging throughout. */
     private fun collecting(path: Path, name: String): Command = deadline(
         sequential(drive.followCommand(path, name = name), slowPush(drive, name)),
-        parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)),
+        parallel(intake.collect(), transfer.stage(), shooter.preSpin(::goalDistance)),
     )
 
     /** Holds at [gardenShot] until our CELL on its half (raised at setup) shows or [RedAutoConfig.tipCheckMs] passes; none means tipped. */
@@ -196,17 +202,17 @@ open class RedAuto : OpModeBase() {
             logged("Start delay", waitMs(startDelaySec * 1000.0)),
             shootAt(start, "preload"),
             collecting(gardenSweepPath(), "Sweep GARDEN"),
-            spun(drive.followCommand(toGardenShotPath(), name = "To GARDEN shot")),
+            preSpun(drive.followCommand(toGardenShotPath(), name = "To GARDEN shot")),
             spun(checkHiveTip()),
             conditional(
                 { hiveTipped },
                 sequential(
-                    spun(drive.followCommand(crossToFarSidePath(), name = "Cross to far side")),
+                    preSpun(drive.followCommand(crossToFarSidePath(), name = "Cross to far side")),
                     shootAt(crossToFarSide, "GARDEN on far side"),
                 ),
                 sequential(
                     shootAt(gardenShot, "GARDEN"),
-                    spun(drive.followCommand(crossToFarSidePath(), name = "Cross to far side")),
+                    preSpun(drive.followCommand(crossToFarSidePath(), name = "Cross to far side")),
                 ),
             ),
             flower.collect(),

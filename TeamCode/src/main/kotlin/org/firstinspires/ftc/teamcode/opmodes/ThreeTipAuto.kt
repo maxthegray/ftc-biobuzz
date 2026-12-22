@@ -130,13 +130,19 @@ abstract class ThreeTipAuto : OpModeBase() {
 
     protected fun spun(command: Command): Command = deadline(command, shooter.forDistance(::goalDistance))
 
-    /** [path] with the flywheel kept at speed. */
-    protected fun drive(path: Path, name: String): Command = spun(drive.followCommand(path, name = name))
+    /**
+     * [spun] for a step that drives to a shot, at [ShooterSubsystem.preSpin]'s limited speed, so
+     * the flywheel isn't still coasting down from a longer distance when it gets there.
+     */
+    private fun preSpun(command: Command): Command = deadline(command, shooter.preSpin(::goalDistance))
+
+    /** Follows [path], [preSpun]. */
+    protected fun drive(path: Path, name: String): Command = preSpun(drive.followCommand(path, name = name))
 
     /** Follows [path], then [slowPush]es, with the intake collecting and the transfer staging throughout. */
     protected fun collecting(path: Path, name: String): Command = deadline(
         sequential(drive.followCommand(path, name = name), slowPush(drive, name)),
-        parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)),
+        parallel(intake.collect(), transfer.stage(), shooter.preSpin(::goalDistance)),
     )
 
     /** Our CELL on the robot's half of the field: the one we shoot at from here. */

@@ -433,7 +433,8 @@ any match op-mode yet.
 - `forDistance { distanceIn }` is `spin` at those two for the goal distance
   (logged as "Shooter for distance"); a NaN distance keeps the last shot.
   `preSpin(distanceIn)` ("Shooter pre-spin") is the same but no faster than
-  `ShooterConfig.preSpinMaxRpm`: the match teleops run it between shots, since
+  `ShooterConfig.preSpinMaxRpm`: the match teleops run it between shots and the
+  autos while driving to one (full speed from the settle before the shot), since
   the wheel speeds up in a moment but takes seconds to coast down. `readyToFire(shooter, turret)`
   is `atSpeed && turret.onTarget && turret.goalCentred`: the gate for feeding a
   shot. Centring needs the Limelight pipeline's Full 3D and two tags of the CELL

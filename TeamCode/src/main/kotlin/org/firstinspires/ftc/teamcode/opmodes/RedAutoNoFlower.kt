@@ -153,10 +153,16 @@ open class RedAutoNoFlower : OpModeBase() {
      */
     private fun spun(command: Command): Command = deadline(command, shooter.forDistance(::goalDistance))
 
+    /**
+     * [spun] for a step that drives to a shot, at [ShooterSubsystem.preSpin]'s limited speed, so
+     * the flywheel isn't still coasting down from a longer distance when it gets there.
+     */
+    private fun preSpun(command: Command): Command = deadline(command, shooter.preSpin(::goalDistance))
+
     /** Runs [steps] in turn, then [slowPush]es, with the intake collecting and the transfer staging throughout. */
     private fun collecting(name: String, vararg steps: Command): Command = deadline(
         sequential(*steps, slowPush(drive, name)),
-        parallel(intake.collect(), transfer.stage(), shooter.forDistance(::goalDistance)),
+        parallel(intake.collect(), transfer.stage(), shooter.preSpin(::goalDistance)),
     )
 
     /** Holds at [at] until our CELL on its half (raised at setup) shows or [RedAutoConfig.tipCheckMs] passes; none means tipped. */
@@ -213,14 +219,14 @@ open class RedAutoNoFlower : OpModeBase() {
                 drive.followCommand(gardenTurnPath(), name = "GARDEN turn"),
                 drive.followCommand(gardenWallPath(), name = "GARDEN wall"),
             ),
-            spun(drive.followCommand(toTipCheckPath(), name = "To tip check")),
+            preSpun(drive.followCommand(toTipCheckPath(), name = "To tip check")),
             spun(checkHiveTip(start)),
             conditional({ !hiveTipped }, shootAt(start, "GARDEN"), instant {}),
             instant { shotDone = true },
-            spun(drive.followCommand(crossToPushPath(), name = "Cross to push")),
-            spun(drive.followCommand(pushPath(), name = "Push")),
-            spun(drive.followCommand(backOutPath(), name = "Back out")),
-            spun(drive.followCommand(shootPosePath(), name = "To shoot pose")),
+            preSpun(drive.followCommand(crossToPushPath(), name = "Cross to push")),
+            preSpun(drive.followCommand(pushPath(), name = "Push")),
+            preSpun(drive.followCommand(backOutPath(), name = "Back out")),
+            preSpun(drive.followCommand(shootPosePath(), name = "To shoot pose")),
             conditional({ hiveTipped }, shootAt(shootPose, "GARDEN on far side"), instant {}),
             drive.followCommand(parkPath(), name = "Park"),
             drive.holdCommand(park, name = "Settle in park"),

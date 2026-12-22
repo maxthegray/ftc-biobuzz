@@ -218,7 +218,7 @@ object ShooterConfig {
     @JvmField var defaultHood = 0.206
 
     /**
-     * Teleop's flywheel speed limit between shots ([ShooterSubsystem.preSpin]).
+     * The flywheel's speed limit between teleop's shots and while an auto drives to one ([ShooterSubsystem.preSpin]).
      * It gains about 570 rpm a second but coasts down 15-35, so a shot from
      * closer than the last distance waited seconds for it. 2100: 90% of the
      * 2026-12-20 match shots were at 2106 or more.
