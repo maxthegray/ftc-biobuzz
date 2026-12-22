@@ -526,5 +526,5 @@ bundle's fields and the full workflow.
 ```
 JAVA_HOME="/Users/maximilianreich/Library/Java/JavaVirtualMachines/corretto-17.0.13/Contents/Home" \
   ./gradlew :TeamCode:testDebugUnitTest :TeamCode:assembleDebug
-python3 -m unittest tools/logs/test_analyze_wpilog.py tools/blackbox/test_log_viewer.py tools/blackbox/test_traction.py tools/blackbox/test_battery.py
+python3 -m unittest tools/logs/test_analyze_wpilog.py tools/blackbox/test_log_viewer.py tools/blackbox/test_traction.py tools/blackbox/test_battery.py tools/blackbox/test_match_video.py
 ```

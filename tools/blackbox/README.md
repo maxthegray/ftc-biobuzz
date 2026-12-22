@@ -39,6 +39,10 @@ header-only scan of every log in the background when the server starts, about
 - A match's runs stay together under its heading (short ones too), with its note.
   **⋯** there changes its name (any text, like "Qual 9"), alliance and note, or
   deletes the match; its logs stay.
+- After an event, `uv run tools/blackbox/match_video.py matches <season>/<event code> --save`
+  names the matches from the official schedule instead ("Qual 9", "Playoff 3"). It goes by
+  when each op-mode was started, so a hub clock that is steadily off doesn't matter, and
+  it leaves names typed by hand alone.
 - The flag on a run (hover it) labels it practice or test, moves it into one of
   that day's matches, or starts a new match with it.
 - Labels are in `labels.json` in the logs directory, by log file name, so a run
@@ -114,8 +118,9 @@ The same results are the last row under the timeline, the **Shots in** tile and 
 each `BURST` line in Events. **View → Shots** (on by default, saved) hides them on the map.
 
 Results come from `shots.json` in the logs directory, by log file name; `viewer/shots.mjs`
-describes it. It is written by hand or by a script, never by Black Box; reopen the run
-after changing it. A burst with no balls listed fired nothing and isn't on the map. One
+describes it. It is written by hand or by `match_video.py mark`, never by Black Box; reopen the run
+after changing it. The `match-shots` skill (`.claude/skills/match-shots/`) reads a match's
+shots off the event's stream; each call is made by eye. A burst with no balls listed fired nothing and isn't on the map. One
 that isn't in the file is "not marked": unknown, never a miss. Bursts marked on a gamepad
 (`MADE`, `HIGH`, `LOW`) show the same way, as one ball, unless the file has them. That ball,
 like any with no launch time in the file, leaves when its burst starts. Shot Tuning logs no
@@ -382,7 +387,7 @@ selection. Green and red only mean made and missed; faults and warnings are
 monospace for values and names from the log.
 
 ```sh
-python3 -m unittest tools/logs/test_analyze_wpilog.py tools/blackbox/test_log_viewer.py tools/blackbox/test_traction.py tools/blackbox/test_battery.py
+python3 -m unittest tools/logs/test_analyze_wpilog.py tools/blackbox/test_log_viewer.py tools/blackbox/test_traction.py tools/blackbox/test_battery.py tools/blackbox/test_match_video.py
 node --test tools/blackbox/viewer/core.test.mjs
 ```
 
