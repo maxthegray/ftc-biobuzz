@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import json
 import math
+import os
 import queue
 import re
 import struct
@@ -27,6 +28,7 @@ import traction  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = Path(__file__).with_name("viewer")
 MAX_UPLOAD = 256 * 1024 * 1024
+MAX_LABELS = 4 * 1024 * 1024
 # Decoded runs stay cached so overlays don't re-parse on every graph change: up to CACHE_RUNS, and
 # while their files total CACHE_BYTES (decoded, a run takes about 8x its file size in memory).
 CACHE_RUNS = 6
@@ -313,6 +315,23 @@ def series_seconds(records, names):
     return {name: [[ts / 1e6, value] for ts, value in records.get(name, [])] for name in names}
 
 
+def check_labels(labels):
+    """Raises unless this is what labels.json holds; viewer/labels.mjs describes it."""
+    def strings(value):
+        return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+    if not (isinstance(labels, dict) and strings(labels.get("competitions")) and isinstance(labels.get("types"), dict)
+            and all(value in ("practice", "test") for value in labels["types"].values())
+            and isinstance(labels.get("matches"), list)
+            and all(isinstance(match, dict) and strings(match.get("runs"))
+                    and all(isinstance(match.get(key), str) for key in ("day", "name", "alliance", "note"))
+                    for match in labels["matches"])):
+        raise ValueError("not the labels Black Box writes")
+    runs = [run for match in labels["matches"] for run in match["runs"]]
+    if len(runs) != len(set(runs)):
+        raise ValueError("a run is in two matches")
+
+
 class LogLibrary:
     def __init__(self, directory, upload_directory):
         self.directory = Path(directory).resolve()
@@ -369,6 +388,29 @@ class LogLibrary:
                      and not p.is_relative_to(archive)]
             paths.sort(key=analyze_wpilog.run_time, reverse=True)
             return [self.register(p) for p in paths]
+
+    def labels(self):
+        try:
+            body = (self.directory / "labels.json").read_bytes()
+        except FileNotFoundError:
+            return {"revision": "", "labels": {"competitions": [], "types": {}, "matches": []}}
+        try:
+            labels = json.loads(body)
+            check_labels(labels)
+        except ValueError as error:
+            raise ValueError(f"labels.json can't be read, so labels are off until it is fixed: {error}") from error
+        return {"revision": hashlib.sha256(body).hexdigest()[:16], "labels": labels}
+
+    def save_labels(self, revision, labels):
+        """Replaces labels.json, unless it is unreadable or no longer the `revision` these labels came from."""
+        check_labels(labels)
+        with self.lock:
+            if self.labels()["revision"] != revision:
+                raise ValueError("The labels changed in another tab or on disk and were reloaded. Try again.")
+            draft = self.directory / "labels.json.tmp"
+            draft.write_text(json.dumps(labels, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            os.replace(draft, self.directory / "labels.json")
+            return self.labels()
 
     def cached(self, ident):
         with self.lock:
@@ -507,6 +549,8 @@ def handler_for(library):
                     self.send_json(library.catalog())
                 elif url.path == "/api/log":
                     self.send_json(library.overview(query.get("id", [""])[0]))
+                elif url.path == "/api/labels":
+                    self.send_json(library.labels())
                 elif url.path == "/api/problems":
                     self.send_json(library.problems(query.get("id", [""])[0]))
                 elif url.path == "/api/series":
@@ -521,6 +565,8 @@ def handler_for(library):
                              "/overlays.js": ("overlays.js", "text/javascript"),
                              "/field-elements.js": ("field-elements.js", "text/javascript"),
                              # The experimental 3D page and its vendored three.js; see vendor/three/README.md.
+                             "/library.js": ("library.js", "text/javascript"),
+                             "/labels.mjs": ("labels.mjs", "text/javascript"),
                              "/3d": ("field3d.html", "text/html; charset=utf-8"),
                              "/field3d.js": ("field3d.js", "text/javascript"),
                              "/field3d.css": ("field3d.css", "text/css"),
@@ -545,9 +591,28 @@ def handler_for(library):
         def do_POST(self):
             if not self.local_request():
                 return
-            if urlsplit(self.path).path != "/api/upload":
+            path = urlsplit(self.path).path
+            if path == "/api/labels":
+                self.receive_labels()
+            elif path == "/api/upload":
+                self.receive_upload()
+            else:
                 self.send_json({"error": "Not found"}, 404)
-                return
+
+        def receive_labels(self):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= MAX_LABELS:
+                    raise ValueError("Labels must be between 1 byte and 4 MiB")
+                self.connection.settimeout(30)
+                sent = json.loads(self.rfile.read(length))
+                if not isinstance(sent, dict):
+                    raise ValueError("Expected the labels and their revision")
+                self.send_json(library.save_labels(sent.get("revision"), sent.get("labels")))
+            except (ValueError, OSError) as error:
+                self.send_json({"error": str(error)}, 400)
+
+        def receive_upload(self):
             temp_path = None
             try:
                 length = int(self.headers.get("Content-Length", "0"))

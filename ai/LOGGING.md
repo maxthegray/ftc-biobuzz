@@ -250,6 +250,9 @@ See [Black Box](../tools/blackbox/README.md) for controls, limits and tests.
 ## Post-match debugging
 
 `make pull-logs [N]` pulls the newest N (default all 30 the hub keeps);
+`robot-logs/labels.json`, when there is one, holds what the team labelled in Black Box:
+which logs belong to which match, with notes on what happened. Read it before judging a run.
+
 `make viewer` opens Black Box; `python3 tools/logs/analyze_wpilog.py --json`
 emits the JSON bundle (default: newest log under `robot-logs/`). It reports `commandHistoryCoverage`:
 `"all scheduled"` (pre-Ivy logs, `commands/running`), `"none"` (Ivy logs before

@@ -183,6 +183,82 @@ def seconds(*points):
     return [(round(t * 1e6), v) for t, v in points]
 
 
+class LabelsTest(unittest.TestCase):
+    LABELS = {"competitions": ["2026-12-20"], "types": {"Red-20261220-160020-182-1.wpilog": "test"},
+              "matches": [{"day": "2026-12-20", "name": "Qual 9", "alliance": "Red", "note": "died from ESD – loose lead",
+                           "runs": ["RedAuto-20261220-120903-057-1.wpilog", "RedTeleOp-20261220-121431-623-1.wpilog"]}]}
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.file = self.root / "labels.json"
+        self.library = LogLibrary(self.root, self.root)
+
+    def test_labels_start_empty_and_survive_a_restart(self):
+        empty = self.library.labels()
+        self.assertEqual({"revision": "", "labels": {"competitions": [], "types": {}, "matches": []}}, empty)
+        self.assertFalse(self.file.exists())
+        saved = self.library.save_labels(empty["revision"], self.LABELS)
+        self.assertEqual(self.LABELS, saved["labels"])
+        self.assertEqual(saved, LogLibrary(self.root, self.root).labels())
+        self.assertEqual(["labels.json"], [path.name for path in self.root.iterdir()])
+
+    def test_an_unreadable_file_is_an_error_and_is_never_overwritten(self):
+        for body in (b"{not json", b"\xff\xfe", b"[]", b'{"competitions": [], "types": {"a": "match"}, "matches": []}'):
+            self.file.write_bytes(body)
+            with self.assertRaisesRegex(ValueError, "labels.json"):
+                self.library.labels()
+            for revision in ("", "anything"):
+                with self.assertRaisesRegex(ValueError, "labels.json"):
+                    self.library.save_labels(revision, self.LABELS)
+            self.assertEqual(body, self.file.read_bytes())
+
+    def test_a_save_over_someone_elses_change_is_refused(self):
+        self.library.save_labels("", self.LABELS)
+        before = self.file.read_bytes()
+        with self.assertRaisesRegex(ValueError, "changed"):
+            self.library.save_labels("", {"competitions": [], "types": {}, "matches": []})
+        self.assertEqual(before, self.file.read_bytes())
+
+    def test_malformed_labels_are_refused(self):
+        match = self.LABELS["matches"][0]
+        for labels in (None, {}, {**self.LABELS, "types": {"a": []}}, {**self.LABELS, "matches": [{**match, "note": None}]},
+                       {**self.LABELS, "matches": [match, match]}):
+            with self.assertRaises(ValueError):
+                self.library.save_labels("", labels)
+        self.assertFalse(self.file.exists())
+
+    def test_the_endpoint_saves_for_this_page_only(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(self.library))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_port)
+
+        def request(method, body=None, headers={}):
+            connection.request(method, "/api/labels", body=body, headers=headers)
+            response = connection.getresponse()
+            return response.status, json.loads(response.read())
+        try:
+            body = json.dumps({"revision": "", "labels": self.LABELS})
+            self.assertEqual(403, request("POST", body, {"Origin": "https://example.com"})[0])
+            self.assertEqual(400, request("POST", b"{")[0])
+            self.assertEqual(400, request("POST", b"[]")[0])
+            self.assertFalse(self.file.exists())
+            status, saved = request("POST", body, {"Origin": f"http://127.0.0.1:{server.server_port}"})
+            self.assertEqual((200, self.LABELS), (status, saved["labels"]))
+            self.assertEqual((200, saved), request("GET"))
+            self.file.write_text("{")
+            status, error = request("GET")
+            self.assertEqual(400, status)
+            self.assertIn("labels.json", error["error"])
+        finally:
+            connection.close()
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+
 class ProblemTest(unittest.TestCase):
     def kinds(self, records, report=None):
         return [(p["kind"], p["severity"], p["startSec"], p["endSec"], p["detail"]) for p in problems(records, report or {})[0]]

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass, followWindow, matchChannels, splitChannels, eventShown} from './core.mjs';
 import {CHANNEL_NOTES} from './channel-notes.mjs';
+import {readdirSync} from 'node:fs';
+import {EMPTY_LABELS, assignRun, libraryDays, matchName, matchTitle, runType, suggestMatches} from './labels.mjs';
 
 test('Pedro field corners retain their axes with only screen Y inverted', () => {
   const view = {minX: 0, minY: 0, span: 141.5};
@@ -363,4 +365,99 @@ test('the shots filter keeps shot lines and marks, not the burst commands or oth
   assert.deepEqual(texts.filter(text => eventShown('shots', text)), texts.slice(1, 6));
   assert.deepEqual(texts.filter(text => eventShown('faults', text)), ['LOOP OVERRUN: 110 ms']);
   assert.equal(texts.filter(text => eventShown('all', text)).length, texts.length);
+});
+
+// The Dec 20 competition: name, driven from (null: never left init) and log end, seconds.
+const DEC_20 = [
+  ['FlowerTestTeleOp-20261220-085056-387-1', 1, 500], ['BlueAutoNoFlower-20261220-111649-417-1', 2.38, 5.82],
+  ['BlueAutoNoFlower-20261220-112413-953-1', null, 12.46], ['BlueAutoNoFlower-20261220-112620-813-1', 186.72, 211.65],
+  ['BlueTeleOp-20261220-113002-690-1', 3.13, 124.06], ['RedTeleOp-20261220-114446-501-1', 1.43, 91.1],
+  ['RedAutoNoFlower-20261220-120744-509-1', null, 4.04], ['RedAutoNoFlower-20261220-120822-914-1', null, 10.08],
+  ['RedAutoNoFlower-20261220-120903-057-1', 292.44, 313.89], ['RedTeleOp-20261220-121431-623-1', 1.52, 40.95],
+  ['RedTeleOp-20261220-121624-639-1', 1.11, 10.8], ['RedTeleOp-20261220-124634-487-1', 1.56, 20.37],
+  ['RedTeleOp-20261220-125719-728-1', 1.55, 71.09], ['RedTeleOp-20261220-132354-332-1', 1.34, 546.67],
+  ['RedAutoNoFlower-20261220-134706-521-1', 131.13, 151.87], ['RedTeleOp-20261220-134955-985-1', 1.01, 114.97],
+  ['RedTeleOp-20261220-150823-849-1', 0.63, 7.41], ['RedTeleOp-20261220-150834-035-1', 0.62, 217.15],
+  ['SimpleFarPreshootAuto-20261220-155136-490-1', 30.55, 43.68], ['RedTeleOp-20261220-155245-314-1', 0.96, 118.46],
+  ['RedTeleOp-20261220-160020-182-1', 1.23, 9.29],
+].map(([name, start, endSec]) => ({id: name, name: `${name}.wpilog`, scanned: true, uploaded: false, endSec, short: start === null || endSec - start < 5})).reverse();
+const labelled = (changes = {}) => ({...structuredClone(EMPTY_LABELS), competitions: ['2026-12-20'], ...changes});
+const clocks = names => names.map(name => name.match(/-\d{8}-(\d{4})/)[1]);
+
+test('a competition day suggests each auto with the teleops right after it', () => {
+  assert.deepEqual(suggestMatches(DEC_20, labelled()).map(match => [match.name, match.alliance, match.day, ...clocks(match.runs)]), [
+    ['Match 1', 'Blue', '2026-12-20', '1126', '1130'], ['Match 2', 'Red', '2026-12-20', '1209', '1214', '1216'],
+    ['Match 3', 'Red', '2026-12-20', '1347', '1349'], ['Match 4', 'Red', '2026-12-20', '1551', '1552']]);
+  assert.deepEqual(suggestMatches(DEC_20, EMPTY_LABELS), []);
+});
+
+test('saved matches and hand-set runs are not suggested again, and the rest are named in time order', () => {
+  const [first, second, third, fourth] = suggestMatches(DEC_20, labelled());
+  const left = suggestMatches(DEC_20, labelled({matches: [second], types: {[third.runs[0]]: 'practice'}}));
+  assert.deepEqual(left.map(match => [match.name, match.runs]), [['Match 1', first.runs], ['Match 3', fourth.runs]]);
+  const renamed = [{...third, name: 'Playoff 3'}, {...first, name: 'Qual 2'}];
+  assert.deepEqual(suggestMatches(DEC_20, labelled({matches: renamed})).map(match => match.name), ['Match 2', 'Match 4']);
+  assert.equal(matchName(renamed, 'RedTeleOp-20261220-114446-501-1.wpilog'), 'Match 2');
+  assert.equal(matchName([first, {...third, name: 'Match 2'}], 'RedTeleOp-20261220-114446-501-1.wpilog'), 'Match 3');
+  assert.equal(matchName(renamed, 'RedTeleOp-20261221-114446-501-1.wpilog'), 'Match 1');
+});
+
+test('nothing is suggested while a run of that day is still being measured', () => {
+  assert.deepEqual(suggestMatches(DEC_20.map((log, i) => i ? log : {...log, scanned: false}), labelled()), []);
+});
+
+test('a teleop more than two minutes after the auto, and diagnostics, are not a match', () => {
+  const log = (name, endSec) => ({id: name, name: `${name}.wpilog`, scanned: true, uploaded: false, endSec, short: false});
+  const suggested = (...logs) => suggestMatches(logs, labelled()).length;
+  assert.equal(suggested(log('RedAuto-20261220-120000-000-1', 30), log('RedTeleOp-20261220-120230-000-1', 90)), 1);
+  assert.equal(suggested(log('RedAuto-20261220-120000-000-1', 30), log('RedTeleOp-20261220-120231-000-1', 90)), 0);
+  assert.equal(suggested(log('RedAuto-20261220-120000-000-1', 30), log('ShotTuningTeleOp-20261220-120100-000-1', 90)), 0);
+});
+
+test('every diagnostic op-mode defaults to Test and every other one to Practice', () => {
+  const folder = new URL('../../../TeamCode/src/main/kotlin/org/firstinspires/ftc/teamcode/opmodes/', import.meta.url);
+  const type = file => runType({name: `${file.replace('.kt', '')}-20261220-120000-000-1.wpilog`}, EMPTY_LABELS);
+  for (const file of readdirSync(new URL('diagnostics/', folder))) assert.equal(type(file), 'test', file);
+  for (const file of readdirSync(folder).filter(name => /(TeleOp|Auto)\.kt$/.test(name))) assert.equal(type(file), 'practice', file);
+});
+
+test('assigning a run moves it, and a match left without runs goes away', () => {
+  const [match] = suggestMatches(DEC_20, labelled()), labels = labelled({matches: [match]});
+  const [auto, teleop] = match.runs, extra = 'RedTeleOp-20261220-114446-501-1.wpilog';
+  assignRun(labels, extra, match);
+  assert.equal(runType({name: extra}, labels), 'match');
+  assignRun(labels, extra, 'test');
+  assert.deepEqual([match.runs, labels.types], [[auto, teleop], {[extra]: 'test'}]);
+  assignRun(labels, auto, 'practice');
+  assignRun(labels, teleop, 'practice');
+  assert.deepEqual(labels.matches, []);
+});
+
+test('a match is titled by its name and alliance', () => {
+  assert.equal(matchTitle({name: 'Qual 9', alliance: 'Red'}), 'Qual 9 · Red');
+  assert.equal(matchTitle({name: 'Playoff 3', alliance: ''}), 'Playoff 3');
+});
+
+test('the library filters by type, name and note, and keeps the short runs of a match', () => {
+  const match = {day: '2026-12-20', name: 'Qual 9', alliance: 'Red', note: 'died from ESD',
+    runs: ['RedAutoNoFlower-20261220-120903-057-1.wpilog', 'RedTeleOp-20261220-121431-623-1.wpilog', 'RedAutoNoFlower-20261220-120744-509-1.wpilog']};
+  const labels = labelled({competitions: [], matches: [match], types: {'RedTeleOp-20261220-160020-182-1.wpilog': 'test'}});
+  const upload = {id: 'u', name: 'RedTeleOp-20261220-121431-623-1.wpilog', uploaded: true, scanned: true, short: false};
+  const view = options => {
+    const {days, hidden} = libraryDays([upload, ...DEC_20], labels, options);
+    return {hidden, items: days.flatMap(day => day.items.map(item => item.match ? clocks(item.runs.map(log => log.name)) : `${item.log.uploaded ? 'imported ' : ''}${clocks([item.log.name])[0]}`))};
+  };
+  assert.deepEqual(view({type: 'match'}), {hidden: 0, items: [['1214', '1209', '1207']]});
+  assert.deepEqual(view({type: 'test'}), {hidden: 0, items: ['1600', '0850']});
+  for (const search of ['esd', 'qual 9']) assert.deepEqual(view({type: 'match', search}).items, [['1214', '1209', '1207']]);
+  assert.deepEqual(view({type: 'match', search: 'teleop'}).items, [['1214']]);
+  assert.deepEqual(view({type: 'practice', search: 'blue'}), {hidden: 2, items: ['1130', '1126']});
+  assert.deepEqual(view({type: 'practice', search: 'blue', showShort: true}).items, ['1130', '1126', '1124', '1116']);
+  assert.equal(view({}).items[0], 'imported 1214');
+  assert.equal(view({}).items.filter(item => Array.isArray(item)).length, 1);
+});
+
+test('suggestions show under All and Matches, and stay plain runs under Practice', () => {
+  const groups = type => libraryDays(DEC_20, labelled(), {type}).days.flatMap(day => day.items.filter(item => item.match).map(item => item.suggested));
+  assert.deepEqual([groups('all'), groups('match'), groups('practice')], [[true, true, true, true], [true, true, true, true], []]);
 });

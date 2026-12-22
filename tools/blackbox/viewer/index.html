@@ -10,7 +10,9 @@
       <label class="icon-button" for="file" title="Open a WPILOG file"><svg class="icon" aria-hidden="true"><use href="/icons.svg#open"/></svg><input id="file" type="file" accept=".wpilog" class="file-input" aria-label="Open a WPILOG file"></label>
       <button id="refresh" class="icon-button" title="Rescan robot-logs" aria-label="Rescan robot-logs"><svg class="icon" aria-hidden="true"><use href="/icons.svg#refresh"/></svg></button>
       <button id="theme-toggle" class="icon-button" type="button"></button></div>
-    <input id="search" type="search" placeholder="Filter by name" aria-label="Filter runs by name">
+    <input id="search" type="search" placeholder="Filter by name or note" aria-label="Filter runs by name or match note">
+    <div id="type-filter" class="segmented" role="group" aria-label="Show"><button data-type="all">All</button><button data-type="match">Matches</button><button data-type="practice">Practice</button><button data-type="test">Tests</button></div>
+    <p id="labels-error" class="labels-error" role="alert" hidden></p>
     <button id="short-toggle" class="text-button short-toggle" hidden></button>
     <div id="runs" class="runs" aria-label="Recorded runs"><p class="empty">Reading robot-logs…</p></div>
   </aside>
@@ -82,5 +84,14 @@
     <div class="picker-footer"><span class="muted">Up to 4 runs · <span id="overlay-count"></span></span><button id="overlay-clear" class="text-button">Remove all</button></div>
   </dialog>
   <script type="module" src="/app.js"></script>
+  <dialog id="match-editor" aria-labelledby="match-title"><form id="match-form" method="dialog">
+    <div class="picker-heading"><h2 id="match-title">Match</h2><button id="match-close" type="button" class="icon-button" title="Close (Esc)" aria-label="Close match editor"><svg class="icon" aria-hidden="true"><use href="/icons.svg#close"/></svg></button></div>
+    <div class="match-fields">
+      <label>Name <input id="match-name" type="text" required autocomplete="off"></label>
+      <label>Alliance <select id="match-alliance"><option value="">Unknown</option><option>Red</option><option>Blue</option></select></label>
+      <label class="match-field-note">Note <input id="match-note" type="text" autocomplete="off"></label>
+    </div>
+    <div class="picker-footer"><button id="match-delete" type="button" class="text-button" title="Its logs stay">Delete match</button><button class="button primary">Save</button></div>
+  </form></dialog>
 </body>
 </html>

@@ -1,6 +1,7 @@
-import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, discreteOptions, faultPattern, eventShown, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, minutes, posePasses, nextPass} from './core.mjs';
-import {$, state, fmt, fmtTime, node, api, notice, refreshColors, runLabel, runDay, runClock, runDate, setIcon, iconButton} from './ui.js';
-import {createOverlays, shownOverlays, MAX_OVERLAYS} from './overlays.js';
+import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, discreteOptions, faultPattern, eventShown, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass} from './core.mjs';
+import {$, state, fmt, fmtTime, node, api, notice, refreshColors, runLabel, runDate, setIcon} from './ui.js';
+import {createOverlays, shownOverlays} from './overlays.js';
+import {createLibrary} from './library.js';
 import {createCharts} from './charts.js';
 import {createLayout} from './layout.js';
 import {drawField, fieldInches} from './field.js';
@@ -15,51 +16,12 @@ const overlays = createOverlays({downsample: poses => downsample(poses), onChang
   if (!state.run) return;
   updateFieldView();
   renderMetrics();
-  renderLibrary();
+  library.render();
   if (reload) loadCharts(); else { preparePlots(); drawCharts(); }
   seek(state.time);
 }});
 
-// Runs that never left init, or stopped within seconds of start, are hidden unless asked for or open.
-const listed = log => state.showShort || !log.short || log.id === state.run?.id;
-
-function renderLibrary() {
-  const search = $('search').value.toLowerCase();
-  const matching = state.logs.filter(log => log.name.toLowerCase().includes(search));
-  const runs = matching.filter(listed);
-  const hidden = matching.filter(log => log.short).length;
-  $('short-toggle').hidden = !hidden;
-  $('short-toggle').textContent = state.showShort ? 'Hide short runs' : `Show ${hidden} short run${hidden === 1 ? '' : 's'}`;
-  $('runs').replaceChildren();
-  let day = null;
-  for (const log of runs) {
-    const date = runDay(log);
-    if (date !== day) { day = date; $('runs').append(node('div', 'run-day', date)); }
-    const row = node('div', 'run-row');
-    const button = node('button', 'run');
-    button.classList.toggle('selected', log.id === state.run?.id);
-    button.classList.toggle('short', log.short);
-    button.title = `${log.name} · ${(log.bytes / 1048576).toFixed(1)} MiB`;
-    button.append(node('span', 'run-clock', runClock(log).slice(0, 5)), node('strong', '', runLabel(log.name)));
-    if (state.newIds.has(log.id)) button.append(node('span', 'run-new', 'new'));
-    button.append(node('span', 'run-length', !log.scanned ? '…' : log.drivenSec !== null ? minutes(log.drivenSec) : 'init only'));
-    button.onclick = () => openRun(log.id);
-    row.append(button);
-    if (log.id !== state.run?.id && state.run) {
-      const overlay = state.overlays.find(item => item.id === log.id);
-      const toggle = iconButton('plus', '', `run-overlay${overlay ? ' on' : ''}`);
-      if (overlay) toggle.textContent = overlay.letter;
-      if (overlay) toggle.style.setProperty('--run', `var(--overlay-${overlay.slot})`);
-      toggle.title = overlay ? `Remove overlay ${overlay.letter}` : 'Overlay this run';
-      toggle.setAttribute('aria-label', `${toggle.title}: ${runLabel(log.name)} ${runDate(log)}`);
-      toggle.disabled = !overlay && state.overlays.length >= MAX_OVERLAYS;
-      toggle.onclick = () => overlays.toggle(log.id);
-      row.append(toggle);
-    }
-    $('runs').append(row);
-  }
-  if (!runs.length) $('runs').append(node('p', 'empty', state.logs.length ? 'No run matches this filter.' : 'robot-logs is empty. Run make pull-logs, or open a WPILOG.'));
-}
+const library = createLibrary({openRun, toggleOverlay: id => overlays.toggle(id)});
 
 // The newest pulled run worth opening: scanned, and not a short one. Null while it is still scanning.
 function newestRun() {
@@ -72,13 +34,13 @@ function newestRun() {
 // is decided when a run opens, so a pull that is still being scanned doesn't break it).
 async function refresh() {
   try {
-    const logs = await api('/api/logs');
+    const [logs, labelsChanged] = await Promise.all([api('/api/logs'), library.loadLabels()]);
     const signature = list => list.map(log => `${log.id}:${log.scanned}`).join();
-    const changed = !state.knownIds || signature(logs) !== signature(state.logs.filter(log => !log.uploaded));
+    const changed = labelsChanged || !state.knownIds || signature(logs) !== signature(state.logs.filter(log => !log.uploaded));
     if (state.knownIds) for (const log of logs) if (!state.knownIds.has(log.id)) state.newIds.add(log.id);
     state.knownIds = new Set([...(state.knownIds || []), ...logs.map(log => log.id)]);
     state.logs = [...state.logs.filter(log => log.uploaded), ...logs];
-    if (changed) renderLibrary();
+    if (changed) library.render();
     const newest = newestRun();
     if (newest && !state.openedOnce) openRun(newest.id);
     else if (newest && state.following && newest.id !== state.run?.id) { await openRun(newest.id); notice(`Opened the newest run, ${runLabel(newest.name)} · ${runDate(newest)}.`); }
@@ -151,7 +113,7 @@ async function openRun(id) {
     renderEvents();
     renderGamepads();
     renderCharts();
-    renderLibrary();
+    library.render();
     // Op-mode start, or the first pose after it: the start event lands a loop before any sample.
     seek(Math.max(state.run.startSec ?? 0, run.loggedPose[0]?.[0] ?? 0));
     const warnings = [];
@@ -556,9 +518,7 @@ $('problems-toggle').onclick = () => setProblems(!state.problemsOn);
 $('problem-prev').onclick = () => stepProblem(-1);
 $('problem-next').onclick = () => stepProblem(1);
 $('refresh').onclick = refresh;
-$('search').oninput = renderLibrary;
 $('field-zoom-reset').onclick = () => follow();
-$('short-toggle').onclick = () => { state.showShort = !state.showShort; renderLibrary(); };
 $('field').addEventListener('click', event => {
   if (!state.run) return;
   const point = fieldInches(event);
@@ -584,7 +544,7 @@ $('file').onchange = async event => {
   notice('Reading file…');
   try {
     const log = await api(`/api/upload?name=${encodeURIComponent(file.name)}`, {method: 'POST', body: file, headers: {'Content-Type': 'application/octet-stream'}});
-    state.logs.unshift(log); renderLibrary(); await openRun(log.id);
+    state.logs.unshift(log); library.render(); await openRun(log.id);
   } catch (error) { notice(error.message, true); }
   event.target.value = '';
 };

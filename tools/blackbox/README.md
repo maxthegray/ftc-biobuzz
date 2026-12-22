@@ -23,6 +23,30 @@ are hidden behind **Show** (a run you open stays listed). Lengths come from a
 header-only scan of every log in the background when the server starts, about
 10 s for 300 MB.
 
+## Matches, practice and tests
+
+- Every run is a **match**, **practice** or a **test**; **All / Matches / Practice
+  / Tests** above the list filters by that, together with the search box (run names,
+  match names and notes) and the short-run toggle. Until labelled, a diagnostic
+  op-mode is a test and anything else is practice (`runType()` in `viewer/labels.mjs`).
+- **+ Competition** beside a day marks it as a competition. Black Box then
+  suggests its matches, dashed and named Match 1, 2, … in time order: an auto that
+  ran for at least 5 s, the teleop opened within 2 min of the auto's log ending, and
+  any teleop restart as close behind. **Confirm** saves one; **×** labels its runs
+  practice, so it isn't suggested again. Nothing is suggested until every run of the
+  day is measured. Only the time between logs counts, so a hub clock that is
+  steadily off doesn't matter.
+- A match's runs stay together under its heading (short ones too), with its note.
+  **⋯** there changes its name (any text, like "Qual 9"), alliance and note, or
+  deletes the match; its logs stay.
+- The flag on a run (hover it) labels it practice or test, moves it into one of
+  that day's matches, or starts a new match with it.
+- Labels are in `labels.json` in the logs directory, by log file name, so a run
+  moved to `archive/` keeps its label. Logs are never changed. `robot-logs/`
+  isn't in git, so neither are the labels. If the file can't be read, the sidebar
+  says so, labelling is off, and the file is left alone until it is fixed.
+  Imported files can't be labelled and show only under All.
+
 Alternate directory or port:
 
 ```sh
