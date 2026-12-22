@@ -45,6 +45,8 @@ export const CHANNEL_NOTES = {
   'Intake/power': 'Power sent to the intake',
   'Intake/velocityTps': 'Speed of the intake (0 without its encoder)',
   'Flower/collecting': 'Flower mechanism is down',
+  'Hive/RED/raised': "Which CELL of red's HIVE is up, from the tags the camera saw (worked out by Black Box)",
+  'Hive/BLUE/raised': "Which CELL of blue's HIVE is up, from the tags the camera saw (worked out by Black Box)",
 
   'Turret/measuredDeg': 'Where the turret really is, from its encoder',
   'Turret/targetDeg': 'Where we told the turret to go',

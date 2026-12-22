@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import feed_wait
+import hive
 import log_viewer
 from log_viewer import LogLibrary, ThreadingHTTPServer, handler_for, json_safe, problems, scan_run, status
 
@@ -107,6 +108,10 @@ class ViewerTest(unittest.TestCase):
         self.assertEqual(6, len(self.library.cache))
         self.assertNotIn("problems", self.library.overview(self.ident)["report"])
         self.assertEqual({"Pose jump": 1, "Log ends early": 1}, self.library.problems(self.ident)["counts"])
+
+    def test_the_page_gets_the_hive_tips(self):
+        self.assertEqual({}, self.library.overview(self.ident)["report"]["hiveTips"])
+        self.assertIn("Hive/RED/raised", self.library.overview(self.ident)["playback"])
 
     def test_arbitrary_file_paths_cannot_be_requested(self):
         with self.assertRaises(KeyError):
@@ -486,6 +491,54 @@ class FeedWaitTest(unittest.TestCase):
         spans = [(a["subsystem"], a["status"], a["startSec"], a["endSec"]) for a in status(records)["spans"]]
         self.assertEqual([("Shooter", "Ready", 0, 3), ("Feeder", "Waiting", 1, 3), ("Shooter", "Shooting", 3, 4), ("Feeder", "Firing", 3, 4)],
                          sorted(spans, key=lambda s: (s[2], s[0] != "Shooter")))
+
+
+class HiveTest(unittest.TestCase):
+    """RED's far CELL has tags 30-33 and its audience CELL 34-37; BLUE's are 38-41 (audience) and 42-45 (far)."""
+
+    def tips(self, *frames, start=0):
+        """`frames` are (seconds, {tag: its height}); returns {alliance: [(side, after, at)]} and the raised channels."""
+        out = 60.0
+        down = lambda height: (hive.LENS_HEIGHT_IN + out * math.sin(hive.PITCH_UP_RAD) - height) / math.cos(hive.PITCH_UP_RAD)
+        channels, tips = hive.analyze({
+            "events": seconds((start, "start")),
+            "Limelight/tags/id": seconds(*((t, list(tags)) for t, tags in frames)),
+            "Limelight/tags/yInches": seconds(*((t, [down(height) for height in tags.values()]) for t, tags in frames)),
+            "Limelight/tags/zInches": seconds(*((t, [out] * len(tags)) for t, tags in frames))})
+        return ({alliance: [(tip["side"], tip["afterSec"], tip["tSec"]) for tip in found] for alliance, found in tips.items()},
+                {name: [(ts / 1e6, value) for ts, value in series] for name, (_, series) in channels.items()})
+
+    @staticmethod
+    def held(first, last, tags):
+        return [(t, tags) for t in range(first, last + 1)]
+
+    def test_a_tip_is_the_other_cell_reading_high(self):
+        tips, channels = self.tips(*self.held(1, 5, {34: 48.5, 35: 49.0}), *self.held(7, 10, {30: 48.0}))
+        self.assertEqual({"RED": [("FAR", 5, 7)]}, tips)
+        self.assertEqual({"Hive/RED/raised": [(1, "AUDIENCE_RAISED"), (7, "FAR_RAISED")]}, channels)
+
+    def test_a_lowered_cell_alone_tells_the_same(self):
+        tips, _ = self.tips(*self.held(1, 5, {42: 48.0}), *self.held(6, 9, {42: 34.0}))
+        self.assertEqual({"BLUE": [("AUDIENCE", 5, 6)]}, tips)
+
+    def test_a_hive_seen_without_a_tip_is_no_tips_and_one_never_seen_is_absent(self):
+        self.assertEqual({"RED": []}, self.tips(*self.held(1, 5, {30: 34.0, 34: 48.0}))[0])
+        self.assertEqual(({}, {}), self.tips((1, {}), (2, {})))
+        self.assertEqual(({}, {}), hive.analyze({}))
+
+    def test_a_misread_frame_or_a_rocking_cell_is_not_a_tip(self):
+        steady = {34: 48.0}
+        self.assertEqual({"RED": []}, self.tips(*self.held(1, 9, steady), (10, {34: 36.0}), (11, {34: 36.0}), *self.held(12, 20, steady))[0])
+        self.assertEqual({"RED": []}, self.tips(*self.held(1, 20, steady), *self.held(21, 24, {34: 43.0}), *self.held(25, 30, steady))[0])
+        self.assertEqual({"RED": []}, self.tips(*self.held(1, 5, steady), *self.held(6, 9, {34: 48.0, 30: 48.0}))[0], "both can't be up")
+
+    def test_a_tip_before_the_op_mode_starts_is_not_counted(self):
+        tips, channels = self.tips(*self.held(1, 5, {34: 48.0}), *self.held(6, 12, {30: 48.0}), start=10)
+        self.assertEqual({"RED": []}, tips)
+        self.assertEqual("FAR_RAISED", channels["Hive/RED/raised"][-1][1])
+
+    def test_heights_that_fit_neither_a_raised_nor_a_lowered_cell_give_nothing(self):
+        self.assertEqual(({}, {}), self.tips(*self.held(1, 6, {34: 48.0}), *self.held(7, 10, {34: 58.0}), *self.held(11, 13, {34: 41.0})))
 
 
 class RunSummaryTest(unittest.TestCase):

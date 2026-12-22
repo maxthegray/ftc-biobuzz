@@ -260,6 +260,10 @@ which logs belong to which match, with notes on what happened. Read it before ju
 `robot-logs/shots.json` holds which balls went in, by log and burst, for the matches read off
 video with the `match-shots` skill; a burst it doesn't list is unknown, not a miss.
 
+For HIVE tips use what Black Box works out from `Limelight/tags/*` (`analyze` in
+`tools/blackbox/hive.py`), in teleop too, not the autos' `HIVE TIP` events and
+`Hive/<RED|BLUE>/state`, which only change at their tip checks.
+
 `make pull-logs [N]` pulls the newest N (default all 30 the hub keeps);
 `make viewer` opens Black Box; `python3 tools/logs/analyze_wpilog.py --json`
 emits the JSON bundle (default: newest log under `robot-logs/`). It reports `commandHistoryCoverage`:

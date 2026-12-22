@@ -1,4 +1,4 @@
-import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, discreteOptions, faultPattern, eventShown, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass, shotState, kingshotSaved} from './core.mjs';
+import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, discreteOptions, faultPattern, eventShown, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass, shotState, kingshotSaved, hiveTips, tipCount} from './core.mjs';
 import {$, state, fmt, fmtTime, node, api, notice, refreshColors, runLabel, runDate, setIcon} from './ui.js';
 import {createOverlays, shownOverlays} from './overlays.js';
 import {createLibrary} from './library.js';
@@ -79,7 +79,8 @@ async function openRun(id) {
     state.hoverTime = null;
     state.options = channelOptions(run.channels);
     state.discreteOptions = discreteOptions(run.channels);
-    state.events = [...(run.report.events || []), ...run.commandEvents].sort((a, b) => a.tSec - b.tSec);
+    state.tips = hiveTips(run);
+    state.events = [...(run.report.events || []), ...run.commandEvents, ...state.tips].sort((a, b) => a.tSec - b.tSec);
     state.problems = [];
     state.problemCounts = {};
     state.problemFilter = null;
@@ -110,6 +111,7 @@ async function openRun(id) {
     renderTimeline();
     renderActivity();
     renderShotMarks();
+    renderTipMarks();
     renderMetrics();
     renderProblems();
     if (state.problemsOn) loadProblems();
@@ -163,6 +165,10 @@ function renderMetrics() {
   const totals = run => shotTotals(runShots(run)), shots = totals(state.run), fraction = of => of ? `${of.made}/${of.total}` : '—';
   if (shots || shownOverlays().some(overlay => totals(overlay.run))) metrics.push(['Shots in', fraction(shots), shots?.unit ?? 'balls',
     !shots ? 'Not marked' : [shots.missed && `${shots.missed} missed`, shots.unclear && `${shots.unclear} unclear`, shots.unmarked && `${shots.unmarked} bursts not marked`].filter(Boolean).join(' · ') || 'None missed', run => fraction(totals(run))]);
+  if ([state.run, ...shownOverlays().map(overlay => overlay.run)].some(tipCount)) {
+    const tips = tipCount(state.run);
+    metrics.push(['HIVE tips', tips?.value ?? '—', tips?.unit ?? '', tips ? 'Seen by the camera' : 'HIVE not seen', run => tipCount(run)?.value ?? '—']);
+  }
   $('metrics').replaceChildren(...metrics.map(([label, value, unit, detail, of]) => {
     const item = node('div', 'metric');
     const number = node('strong', '', value);
@@ -314,6 +320,21 @@ function renderShotMarks() {
     mark.style.setProperty('--start', String(shot.tSec / length));
     mark.title = `${fmtTime(shot.tSec)} · ${shotDetail(shot)}`;
     mark.onclick = () => { stop(); seek(shot.tSec); };
+    return mark;
+  }));
+}
+
+// Each HIVE tip the camera saw, pointing to the CELL that went up: the far one is at the top of the map.
+// The line before it is how long the camera hadn't seen that HIVE.
+function renderTipMarks() {
+  const length = Math.max(state.run.endSec, 0.001);
+  document.querySelector('.scrub-wrap').classList.toggle('with-tips', state.tips.length > 0);
+  $('scrub-tips').replaceChildren(...state.tips.map(tip => {
+    const mark = node('span', `tip-mark ${tip.alliance.toLowerCase()} ${tip.side.toLowerCase()}`);
+    mark.style.setProperty('--start', String(tip.tSec / length));
+    mark.style.setProperty('--gap', String((tip.tSec - tip.afterSec) / length));
+    mark.title = `${fmtTime(tip.tSec)} · ${tip.text}`;
+    mark.onclick = () => { stop(); seek(tip.tSec); };
     return mark;
   }));
 }

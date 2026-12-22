@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass, followWindow, matchChannels, splitChannels, eventShown, waitReasons, shotState, kingshotSaved} from './core.mjs';
+import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass, followWindow, matchChannels, splitChannels, eventShown, waitReasons, shotState, kingshotSaved, hiveTips, tipCount} from './core.mjs';
+import {hiveStates} from './field-elements.js';
 import {CHANNEL_NOTES} from './channel-notes.mjs';
 import {readdirSync} from 'node:fs';
 import {EMPTY_LABELS, assignRun, libraryDays, matchName, matchTitle, runType, suggestMatches} from './labels.mjs';
@@ -618,4 +619,21 @@ test('a shared copy answers the page from its own data, as the server would', as
   assert.deepEqual(await api('/api/problems?id=a'), run.problems);
   assert.deepEqual(await api('/api/series?id=a&channel=battery&channel=pose&channel=missing'), {battery: [[0.000005, 12.4], [0.000005, 12.3]], pose, missing: []});
   assert.equal(reads, 1);
+});
+
+test('HIVE tips read in time order, and a long gap says when it could have been', () => {
+  const run = {startSec: 10, report: {hiveTips: {RED: [{side: 'FAR', afterSec: 20, tSec: 31}], BLUE: [{side: 'AUDIENCE', afterSec: 15, tSec: 15.4}]}}};
+  assert.deepEqual(hiveTips(run).map(({alliance, tSec, text}) => [alliance, tSec, text]), [
+    ['BLUE', 15.4, 'BLUE HIVE TIPPED: audience CELL up'],
+    ['RED', 31, 'RED HIVE TIPPED: far CELL up, between 10.0 and 21.0 s']]);
+  assert.deepEqual(tipCount(run), {value: '1–1', unit: 'red–blue'});
+  assert.deepEqual(tipCount({report: {hiveTips: {RED: []}}}), {value: '0', unit: 'red'}, 'the other HIVE was never seen');
+  for (const report of [{}, {hiveTips: {}}]) { assert.equal(tipCount({report}), null); assert.deepEqual(hiveTips({report}), []); }
+});
+
+test('the map shows the CELL the camera saw up, then what the robot logged, then the match setup', () => {
+  const at = playback => hiveStates(playback, 5).RED;
+  assert.deepEqual(at({'Hive/RED/raised': [[1, 'FAR_RAISED']], 'Hive/RED/state': [[2, 'AUDIENCE_RAISED']]}), {state: 'FAR_RAISED', logged: true});
+  assert.deepEqual(at({'Hive/RED/raised': [[9, 'FAR_RAISED']], 'Hive/RED/state': [[2, 'FAR_RAISED']]}), {state: 'FAR_RAISED', logged: true});
+  assert.deepEqual(at({}), {state: 'AUDIENCE_RAISED', logged: false});
 });

@@ -37,14 +37,14 @@ export function flowerPoints(length) {
   return [[2 * tile, length - FLOWER_FROM_WALL], [4 * tile, FLOWER_FROM_WALL], [FLOWER_FROM_WALL, 2 * tile], [length - FLOWER_FROM_WALL, 4 * tile]];
 }
 
-// Which CELL of each HIVE is up: from `Hive/<RED|BLUE>/state` when the log has it, otherwise the
-// match setup (Figure 10-2: red's audience CELL and blue's far CELL raised).
+// Which CELL of each HIVE is up: as the camera last saw it (`Hive/<RED|BLUE>/raised`, hive.py), else as
+// the robot logged it (`state`), else the match setup (Figure 10-2: red's audience CELL and blue's far
+// CELL raised).
 const SETUP = {RED: 'AUDIENCE_RAISED', BLUE: 'FAR_RAISED'};
-export const HIVE_STATE_CHANNELS = ['Hive/RED/state', 'Hive/BLUE/state'];
 
 export function hiveStates(playback, time) {
   return Object.fromEntries(['RED', 'BLUE'].map(alliance => {
-    const logged = sampleAt(playback[`Hive/${alliance}/state`], time);
+    const logged = sampleAt(playback[`Hive/${alliance}/raised`], time) ?? sampleAt(playback[`Hive/${alliance}/state`], time);
     return [alliance, {state: logged === 'AUDIENCE_RAISED' || logged === 'FAR_RAISED' ? logged : SETUP[alliance], logged: typeof logged === 'string'}];
   }));
 }

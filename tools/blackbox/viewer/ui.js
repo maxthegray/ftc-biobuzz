@@ -4,7 +4,7 @@ export const $ = id => document.getElementById(id);
 // `shared` answers api() in a shared copy (shared.mjs), where nothing can be changed; null here.
 export const state = {shared: null, logs: [], labels: null, run: null, time: 0, playing: false, generation: 0, charts: [], options: [],
   series: new Map(), window: [0, 1], events: [], eventNodes: [], commandCursors: [], graphGeneration: 0, frame: null,
-  follow: true, windowLength: 10, hoverTime: null, hoverChart: null, showShort: false, knownIds: null, newIds: new Set(), openedOnce: false, problems: [], problemCounts: {}, problemsOn: false, problemGeneration: 0, problemFilter: null, problemNodes: [], shots: [], shotChips: [], overlays: [], activeTab: 'field', pickerChart: null, layout: null, focusedChart: null};
+  follow: true, windowLength: 10, hoverTime: null, hoverChart: null, showShort: false, knownIds: null, newIds: new Set(), openedOnce: false, problems: [], problemCounts: {}, problemsOn: false, problemGeneration: 0, problemFilter: null, problemNodes: [], shots: [], tips: [], shotChips: [], overlays: [], activeTab: 'field', pickerChart: null, layout: null, focusedChart: null};
 export const fmt = (n, digits = 2) => finite(n) ? n.toFixed(digits) : '—';
 export const node = (tag, className, text) => {
   const element = document.createElement(tag);

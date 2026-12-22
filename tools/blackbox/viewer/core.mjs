@@ -463,3 +463,19 @@ export function kingshotSaved({shot = [], waitingOn = [], skipping = []}, time) 
   const normal = emptyFrom(skipping, fed), final = normal <= time && normal < (shot[index + 1]?.[0] ?? Infinity);
   return {sec: (final ? normal : time) - fed, final};
 }
+
+// The HIVE tips the camera saw (hive.py: report.hiveTips), in time order. It only sees a tip while it
+// looks at that HIVE, so a tip has a time only when both sides of it were seen within TIP_KNOWN_SEC.
+const TIP_KNOWN_SEC = 1;
+export function hiveTips(run) {
+  const time = sec => (sec - (run.startSec ?? 0)).toFixed(1);
+  return Object.entries(run.report.hiveTips ?? {}).flatMap(([alliance, tips]) => tips.map(tip => ({...tip, alliance,
+    text: `${alliance} HIVE TIPPED: ${tip.side.toLowerCase()} CELL up${tip.tSec - tip.afterSec > TIP_KNOWN_SEC ? `, between ${time(tip.afterSec)} and ${time(tip.tSec)} s` : ''}`,
+  }))).sort((a, b) => a.tSec - b.tSec);
+}
+
+// How often each HIVE the camera saw tipped, or null when it saw neither.
+export function tipCount(run) {
+  const seen = Object.entries(run.report.hiveTips ?? {});
+  return seen.length ? {value: seen.map(([, tips]) => tips.length).join('–'), unit: seen.map(([alliance]) => alliance.toLowerCase()).join('–')} : null;
+}

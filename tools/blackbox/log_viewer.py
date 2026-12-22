@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "logs"))
 import analyze_wpilog  # noqa: E402
 import battery  # noqa: E402
 import feed_wait  # noqa: E402
+import hive  # noqa: E402
 import traction  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,7 +38,7 @@ CACHE_BYTES = 64 * 1024 * 1024
 PLAYBACK_CHANNELS = ("pose", "driveMode", "gamepad1/axes", "gamepad1/buttons",
                      "gamepad2/axes", "gamepad2/buttons", "commands/active", "commands/running",
                      "Transfer/shot", "Transfer/waitingOn", "Transfer/skipping", "Shooter/rpm", "Shooter/smoothedRpm", "Shooter/targetRpm",
-                     "Turret/offAimDeg", "Turret/aimErrorDeg", "Hive/RED/state", "Hive/BLUE/state", "Flower/collecting",
+                     "Turret/offAimDeg", "Turret/aimErrorDeg", "Hive/RED/raised", "Hive/BLUE/raised", "Hive/RED/state", "Hive/BLUE/state", "Flower/collecting",
                      "Limelight/connected", "Localizer/faulted", "Drive/odometryFallback", "Turret/encoderFault",
                      "Turret/angleDeg", "Turret/targetDeg", "Turret/goalAngleDeg", "Turret/goalDistanceIn",
                      "Turret/servoPosition", "Turret/config/forwardPosition", "Turret/config/degPerPosition",
@@ -498,6 +499,8 @@ class LogLibrary:
         battery_channels, raw["batteryModel"] = battery.analyze(records)
         derived.update(battery_channels)
         derived.update(feed_wait.analyze(records))
+        hive_channels, raw["hiveTips"] = hive.analyze(records)
+        derived.update(hive_channels)
         for name, (kind, series) in derived.items():
             records[name] = series
             types[name] = kind
@@ -510,6 +513,7 @@ class LogLibrary:
             report["commandExecutions"], _ = analyze_wpilog.command_executions(records)
             report["traction"] = raw["traction"]
             report["batteryModel"] = raw["batteryModel"]
+            report["hiveTips"] = raw["hiveTips"]
         # A decoded run is millions of objects without cycles: kept out of the collector's scans
         # (refcounting still frees it on eviction), which otherwise cost several seconds per request.
         gc.freeze()

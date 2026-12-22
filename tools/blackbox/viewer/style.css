@@ -503,7 +503,7 @@ body:has(#workspace[hidden]) .view-tabs { visibility: hidden; }
   position: relative;
   flex: 1;
   min-width: 40px;
-  height: calc(40px + var(--rows, 0) * 4px + var(--shots, 0px));
+  height: calc(40px + var(--rows, 0) * 4px + var(--shots, 0px) + var(--tips, 0px));
   border-radius: var(--radius-control);
 }
 
@@ -542,7 +542,7 @@ body:has(#workspace[hidden]) .view-tabs { visibility: hidden; }
   clip-path: polygon(0 0, 100% 0, 100% 6px, 6.5px 11px, 6.5px 100%, 4.5px 100%, 4.5px 11px, 0 6px);
 }
 
-.ticks, .scrub-markers, .scrub-activity, .scrub-shots { position: absolute; right: 5.5px; left: 5.5px; }
+.ticks, .scrub-markers, .scrub-activity, .scrub-shots, .scrub-tips { position: absolute; right: 5.5px; left: 5.5px; }
 .ticks { top: 0; height: 36px; border-bottom: 1px solid var(--neutral); }
 .tick { position: absolute; bottom: 0; left: calc(var(--at) * 100%); width: 1px; height: 5px; background: var(--neutral); }
 .tick.major { height: 20px; background: var(--muted); }
@@ -571,13 +571,23 @@ body:has(#workspace[hidden]) .view-tabs { visibility: hidden; }
 .activity-span:hover { outline: 1px solid var(--ink); }
 .scrub-marker:hover { outline: 1px solid var(--ink); }
 
-/* Which bursts went in, in a last row of their own */
+/* Which bursts went in, in a row of their own */
 .scrub-wrap.with-shots { --shots: 9px; }
 .scrub-shots { z-index: 3; top: calc(40px + var(--rows, 0) * 4px); height: 7px; }
 .shot-mark { position: absolute; top: 0; bottom: 0; left: calc(var(--start) * 100%); box-sizing: border-box; width: 7px; border: 1px solid var(--muted); cursor: pointer; }
 .shot-mark.made { border-color: var(--success); background: var(--success); }
 .shot-mark.missed { border-color: var(--failure); background: var(--failure); }
 .shot-mark:hover { outline: 1px solid var(--ink); }
+
+/* HIVE tips, in a last row of their own */
+.scrub-wrap.with-tips { --tips: 9px; }
+.scrub-tips { z-index: 3; top: calc(40px + var(--rows, 0) * 4px + var(--shots, 0px)); height: 7px; }
+.tip-mark { position: absolute; top: 0; bottom: 0; left: calc((var(--start) - var(--gap)) * 100%); box-sizing: content-box; width: calc(var(--gap) * 100%); padding-right: 4px; color: var(--alliance-red); cursor: pointer; }
+.tip-mark.blue { color: var(--alliance-blue); }
+.tip-mark::before { content: ''; position: absolute; top: 3px; right: 4px; left: 0; height: 1px; background: currentColor; }
+.tip-mark::after { content: ''; position: absolute; top: 0; right: 0; width: 8px; height: 7px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.tip-mark.audience::after { clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.tip-mark:hover::after { background: var(--ink); }
 
 /* Tabs and panels */
 .view-panel, .view-column { display: flex; flex-direction: column; min-width: 0; }

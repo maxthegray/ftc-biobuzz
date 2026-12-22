@@ -112,8 +112,8 @@ GARDENS (A1, F6), the HIVE frame and both HIVES with their CELLS, the four
 FLOWERS, and tile names A–F / 1–6. Positions come from the 2026-27 manual
 (TU04) Section 9 and the Event Field Setup Guide, with the manual's ±1 in.
 tolerance; each number and its figure is listed in `viewer/field-elements.js`.
-The raised CELL of each HIVE is drawn solid: from `Hive/<RED|BLUE>/state` when
-the log has it, otherwise the match setup (red audience, blue far), dashed.
+The raised CELL of each HIVE is drawn solid: as the camera last saw it (see HIVE tips), else from
+`Hive/<RED|BLUE>/state` when the log has it, otherwise the match setup (red audience, blue far), dashed.
 
 Without it the grid is season-neutral. The robot is a 16 in marker (chassis outline,
 wheel pods, heading line from the centre to the front), not a measured
@@ -129,6 +129,24 @@ A yellow bar across the robot's front means the FLOWER mechanism is down
 (`Flower/collecting`). That is what the code asked for, not a measurement: in
 Playoff 3 on 2026-12-20 the arm rose 2.7 s after it was told to.
 
+### HIVE tips
+
+`hive.py` works out which CELL of each HIVE is up from the height of the tags the camera saw, in
+teleop and autos, for both alliances: a raised CELL's row reads 45 to 51 in and a lowered one's 33
+to 38, so either CELL in view is enough. In the four 2026-12-20 matches with logs it finds the 18
+tips in the official scores and no others.
+
+- The map changes CELL when the camera sees the tip, `Hive/<RED|BLUE>/raised` can be graphed, each
+  tip is a line in Events, and the **HIVE tips** tile counts them.
+- The last row under the timeline has a triangle in the alliance's colour for each, up when the far
+  CELL went up and down for the audience one. Click it to go there.
+- The camera only sees a tip while it looks at that HIVE. The line before a triangle is how long it
+  hadn't, and past 1 s the event says "between 10.0 and 21.0 s". The HIVE could also tip twice in
+  such a gap, which shows as nothing.
+- A run's tips are those since its op-mode started, so one between auto and teleop is in neither.
+- When over a fifth of the heights fit neither a raised nor a lowered CELL (the turret tests of
+  2026-12-01, cause unknown), nothing is shown.
+
 ### Which balls went in
 
 With results for a run, each ball crosses the map as the run plays. It leaves the turret at
@@ -137,7 +155,7 @@ as the CELL was. Only the launch is real: every ball takes 0.7 s, and the line i
 turret pointed, not the ball's path. Its trace turns green if it went in, red with a cross
 if it missed, grey if unclear, and fades in 1 s. A count such as **4/4** stays where the
 burst was fired; hover it for the burst's numbers and how any missed, click it to go there.
-The same results are the last row under the timeline, the **Shots in** tile and the right of
+The same results are a row under the timeline, the **Shots in** tile and the right of
 each `BURST` line in Events. **View → Shots** (on by default, saved) hides them on the map.
 
 Results come from `shots.json` in the logs directory, by log file name; `viewer/shots.mjs`
@@ -402,7 +420,7 @@ for it.
 **3D ↗** on the field card opens `/3d` in its own tab: the run on a 3D model
 of the BIOBUZZ field, for fun and for a feel of heights. The field, perimeter
 walls, alliance areas, tape, HIVE frame, tilting HIVES (from
-`Hive/<RED|BLUE>/state` or the match setup) and FLOWERS use the same numbers
+the camera, `Hive/<RED|BLUE>/state` or the match setup) and FLOWERS use the same numbers
 as the 2D drawing (`field-elements.js`), as an approximate model. The robot is
 a 16 in. box with its trail. Drag to orbit, right-drag to pan, scroll to zoom;
 Audience, Red driver, Blue driver, Top and Chase set the camera.
