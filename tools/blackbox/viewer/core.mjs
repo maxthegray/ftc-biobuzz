@@ -423,3 +423,43 @@ export function followWindow(time, length, end, lead = 2 / 3) {
   const start = Math.max(0, Math.min(runEnd - span, time - span * lead));
   return [start, start + span];
 }
+
+// ShooterConfig.atSpeedRpm and TurretConfig.onTargetDeg: inside these, a shot only waits for it to stay there.
+const AT_SPEED_RPM = 75, ON_TARGET_DEG = 2;
+
+// What a waiting shot still needs (Transfer/waitingOn or skipping), with the number behind it at the playhead.
+export function waitReasons(waitingOn, {rpm, targetRpm, offAimDeg} = {}) {
+  const spinning = finite(rpm) && targetRpm > 0, off = Math.abs(offAimDeg ?? NaN);
+  return (waitingOn || '').split(', ').filter(Boolean).map((reason, _, all) => {
+    if (reason.startsWith('flywheel')) return !spinning ? reason : Math.abs(rpm - targetRpm) <= AT_SPEED_RPM ? 'flywheel settling'
+      : `${reason} ${Math.round(rpm)}/${Math.round(targetRpm)} rpm`;
+    if (reason !== 'turret') return reason;
+    if (!finite(off)) return all.includes('no goal') ? '' : 'turret not on target';
+    return off <= ON_TARGET_DEG ? 'turret settling' : `turret ${off.toFixed(off < 10 ? 1 : 0)}° off`;
+  }).filter(Boolean);
+}
+
+// The shot at the playhead: waiting (red), feeding although a normal shot wouldn't (orange), or feeding
+// with everything ready (green). `skipping` stays empty from when a normal shot would have fed.
+export function shotState({shot, waitingOn, skipping}, numbers) {
+  if (!shot) return null;
+  const forcedThrough = {kingshot: 'KINGSHOT', forced: 'FORCED AT TIME LIMIT'}[shot];
+  if (skipping) {
+    const label = shot !== 'kingshot' ? forcedThrough : waitingOn ? 'KINGSHOT WAITING' : 'KINGSHOT TRIGGERED';
+    return {tone: 'skip', label, reasons: waitReasons(skipping, numbers)};
+  }
+  if (waitingOn) return {tone: 'wait', label: 'NOT FEEDING', reasons: waitReasons(waitingOn, numbers)};
+  return forcedThrough ? {tone: 'go', label: forcedThrough, reasons: ['ready anyway']} : {tone: 'go', label: 'SHOOTING', reasons: []};
+}
+
+// How long before a normal shot the kingshot at `time` fed: {sec, final}, or null before it feeds. Until a
+// normal shot would have fed (`skipping` empties before the shot ends) it is only the time so far.
+export function kingshotSaved({shot = [], waitingOn = [], skipping = []}, time) {
+  const index = indexAt(shot, time);
+  if (shot[index]?.[1] !== 'kingshot') return null;
+  const emptyFrom = (series, from) => sampleAt(series, from) ? series.find(([at, value]) => at > from && !value)?.[0] ?? Infinity : from;
+  const fed = emptyFrom(waitingOn, shot[index][0]);
+  if (fed > time) return null;
+  const normal = emptyFrom(skipping, fed), final = normal <= time && normal < (shot[index + 1]?.[0] ?? Infinity);
+  return {sec: (final ? normal : time) - fed, final};
+}

@@ -80,6 +80,8 @@ class Burst(
     private var feedNs: Long? = null
     private var forcing = false
     private var forced = false
+    private var normalWouldFeed = false
+    private var fedAtSpeed = false
     private var feedForMs = 0.0
     private var spinUpMs: Double? = null
     private var holding: () -> Boolean = { false }
@@ -106,6 +108,8 @@ class Burst(
                 overriding = override
                 forcing = forceAtTimeout
                 forced = false
+                normalWouldFeed = false
+                fedAtSpeed = false
                 feedForMs = feedMs
                 spinUpMs = timeoutMs
                 holding = held
@@ -127,7 +131,7 @@ class Burst(
                 shooter.forDistance(distance),
                 transfer.feed(
                     openNow = true,
-                    ready = ::feeding,
+                    ready = { feeding().also { report() } },
                     close = { endsInMs() <= TransferConfig.apertureTravelMs || (closeAfterFeed && feedEnded()) },
                     byHand = { byHand(feederByHand()) },
                 ),
@@ -191,9 +195,36 @@ class Burst(
     }
 
     /** What keeps this burst from feeding: an override waits only for the flywheel, and none feeds with the turret far off. */
-    private fun blockers(): Set<String> = buildSet {
-        if (!overriding) addAll(waitingOn()) else if (!shooter.atSpeed) add(shooter.offSpeed)
+    private fun blockers(): Set<String> = if (!overriding) normalBlockers() else buildSet {
+        if (!shooter.atSpeed) add(shooter.offSpeed)
         if (!turret.nearAim) add("turret")
+    }
+
+    private fun normalBlockers(): Set<String> = buildSet {
+        addAll(waitingOn())
+        if (!turret.nearAim) add("turret")
+    }
+
+    /**
+     * For the log: what holds this shot (once it has fed, only a turret swing pausing it), and what a
+     * kingshot or forced shot skips. Once a normal shot would have fed it skips nothing more, as that
+     * one wouldn't have stopped for the dips either. Nor does it count this shot's own balls slowing
+     * the flywheel, once that was at speed.
+     */
+    private fun report() {
+        if (feedNs != null && (overriding || shooter.atSpeed)) fedAtSpeed = true
+        val normal = if (fedAtSpeed) normalBlockers() - shooter.offSpeed else normalBlockers()
+        if (normal.isEmpty()) normalWouldFeed = true
+        val waiting = when {
+            feedNs == null -> blockers()
+            feedingNow && !turret.nearAim -> setOf("turret")
+            else -> emptySet()
+        }
+        transfer.report(
+            shot = if (overriding) "kingshot" else if (forced) "forced" else "normal",
+            waitingOn = waiting.joinToString(),
+            skipping = if ((overriding || forced) && !normalWouldFeed) normal.joinToString() else "",
+        )
     }
 
     /** Charges the time since the last call to each of [waiting]: two at once both count it. */

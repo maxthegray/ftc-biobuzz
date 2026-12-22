@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import feed_wait
 import log_viewer
 from log_viewer import LogLibrary, ThreadingHTTPServer, handler_for, json_safe, problems, scan_run, status
 
@@ -394,6 +395,97 @@ class StatusTest(unittest.TestCase):
                    "Turret/onTarget": seconds((0, False), (2, True), (3.5, True))}
         self.assertEqual([("Turret", "Seeking", 0, 1), ("Turret", "Camera aim", 1, 2), ("Turret", "Locked", 2, 3),
                           ("Turret", "Locked (odometry)", 3, 4)], self.spans(records))
+
+
+class FeedWaitTest(unittest.TestCase):
+    READY = {"velocity": seconds((0, [0.0, 0.0, 0.0])), "driveMode": seconds((0, "TELEOP")),
+             "Shooter/atSpeed": seconds((0, True)), "Shooter/smoothedRpm": seconds((0, 2100.0)), "Shooter/targetRpm": seconds((0, 2100.0)),
+             "Turret/onTarget": seconds((0, True)), "Turret/goalCentred": seconds((0, True)), "Turret/goalTxDeg": seconds((0, 1.0)),
+             "Turret/aimMode": seconds((0, "CAMERA")), "Limelight/connected": seconds((0, True)), "TagFix/snapped": seconds((0, True)),
+             "commands/events": seconds((0, "START #1 Drive teleop"), (1, "START #7 Burst"), (5, "FINISH #7 Burst")), "events": []}
+
+    def rebuilt(self, channel, **changes):
+        derived = feed_wait.analyze({**self.READY, **{name.replace("__", "/"): series for name, series in changes.items()}})
+        return [(ts / 1e6, value) for ts, value in derived.get(f"Transfer/{channel}", (None, []))[1]]
+
+    def waits(self, **changes):
+        return self.rebuilt("waitingOn", **changes)
+
+    def test_a_shot_names_what_holds_it_until_it_feeds(self):
+        self.assertEqual([(1, "robot moving, turret"), (2, "turret"), (3, "")],
+                         self.waits(velocity=seconds((0, [20.0, 0.0, 0.0]), (2, [0.0, 0.0, 0.0])),
+                                    Turret__onTarget=seconds((0, False), (3.1, True)),
+                                    events=seconds((3, "BURST 1 distance=33.0 rpm=2143"))))
+
+    def test_a_shot_that_never_feeds_waits_until_it_ends(self):
+        self.assertEqual([(1, "flywheel slow"), (2, "flywheel fast"), (5, "")],
+                         self.waits(Shooter__atSpeed=seconds((0, False)), Shooter__smoothedRpm=seconds((0, 1500.0), (2, 2400.0))))
+        self.assertEqual([(1, "no goal"), (2, "goal not centred"), (5, "")],
+                         self.waits(Turret__goalCentred=seconds((0, False)), Turret__goalTxDeg=seconds((0, math.nan), (2, 9.0))))
+
+    def test_an_override_waits_only_for_the_flywheel(self):
+        override = seconds((0, "START #1 Drive teleop"), (1, "START #7 Burst override"), (5, "FINISH #7 Burst override"))
+        off = {"velocity": seconds((0, [20.0, 0.0, 0.0])), "Turret__onTarget": seconds((0, False)), "Turret__goalCentred": seconds((0, False))}
+        self.assertEqual([], self.waits(commands__events=override, **off))
+        self.assertEqual([(1, "flywheel slow"), (5, "")],
+                         self.waits(commands__events=override, Shooter__atSpeed=seconds((0, False)), Shooter__smoothedRpm=seconds((0, 9.0)), **off))
+
+    def test_a_kingshot_names_what_would_stop_a_normal_shot_until_one_would_feed(self):
+        kingshot = {"commands__events": seconds((0, "START #1 Drive teleop"), (1, "START #7 Burst override"), (5, "FINISH #7 Burst override")),
+                    "events": seconds((1.2, "BURST 1 distance=33.0 aimError=9.00 source=camera override")),
+                    "Turret__onTarget": seconds((0, False), (3, True), (4, False))}
+        self.assertEqual([(1, "kingshot"), (5, "")], self.rebuilt("shot", **kingshot))
+        self.assertEqual([(1, "turret"), (3, "")], self.rebuilt("skipping", **kingshot))
+        self.assertEqual([], self.rebuilt("waitingOn", **kingshot))
+
+    def test_the_dip_from_a_kingshots_own_balls_is_not_held_against_a_normal_shot(self):
+        self.assertEqual([(1, "turret"), (3, "")], self.rebuilt(
+            "skipping", Shooter__atSpeed=seconds((0, True), (1.5, False)), Turret__onTarget=seconds((0, False), (3, True)),
+            commands__events=seconds((0, "START #1 Drive teleop"), (1, "START #7 Burst override"), (5, "FINISH #7 Burst override")),
+            events=seconds((1.2, "BURST 1 distance=33.0 source=camera override"))))
+
+    def test_looking_ready_before_it_feeds_is_not_feeding(self):
+        # The sample a shot starts on is from before it asked for its own flywheel speed.
+        shot = {"Shooter__atSpeed": seconds((0, True), (1.1, False), (2, True)), "Shooter__smoothedRpm": seconds((0, 1500.0)),
+                "Turret__onTarget": seconds((0, True), (1.5, False), (3, True)),
+                "commands__events": seconds((0, "START #1 Drive teleop"), (1, "START #7 Burst override"), (5, "FINISH #7 Burst override")),
+                "events": seconds((2, "BURST 1 distance=33.0 source=camera override"))}
+        self.assertEqual([(1, "flywheel slow"), (2, "")], self.rebuilt("waitingOn", **shot))
+        self.assertEqual([(1, "flywheel slow"), (1.5, "flywheel slow, turret"), (2, "turret"), (3, "")], self.rebuilt("skipping", **shot))
+
+    def test_a_normal_shot_skips_nothing(self):
+        off = {"Turret__onTarget": seconds((0, False), (3, True)), "events": seconds((3, "BURST 1 distance=33.0 source=camera"))}
+        self.assertEqual([(1, "normal"), (5, "")], self.rebuilt("shot", **off))
+        self.assertEqual([], self.rebuilt("skipping", **off))
+
+    def test_a_shot_forced_at_its_time_limit_names_what_it_skipped(self):
+        forced = {"Turret__onTarget": seconds((0, False)), "events": seconds((3, "BURST 1 distance=33.0 source=camera forced"))}
+        self.assertEqual([(1, "normal"), (3, "forced"), (5, "")], self.rebuilt("shot", **forced))
+        self.assertEqual([(1, "turret"), (3, "")], self.rebuilt("waitingOn", **forced))
+        self.assertEqual([(3, "turret"), (5, "")], self.rebuilt("skipping", **forced))
+
+    def test_auto_shoots_on_the_move(self):
+        # An auto's drive mode reads TELEOP between paths.
+        shot = seconds((1, "START #7 Burst"), (5, "FINISH #7 Burst"))
+        self.assertEqual([], self.waits(velocity=seconds((0, [20.0, 0.0, 0.0])), commands__events=shot))
+
+    def test_without_the_camera_the_turret_must_aim_from_a_known_pose(self):
+        off = {"Limelight__connected": seconds((0, False)), "Turret__goalCentred": seconds((0, False))}
+        self.assertEqual([(1, "turret"), (2, "")], self.waits(
+            Turret__aimMode=seconds((0, "HOLD"), (2, "ODOMETRY")), events=seconds((2, "BURST 1 distance=33.0 source=odometry")), **off))
+        self.assertEqual([(1, "pose unknown"), (5, "")],
+                         self.waits(Turret__aimMode=seconds((0, "ODOMETRY")), TagFix__snapped=seconds((0, False)), **off))
+
+    def test_the_robots_own_reasons_are_never_replaced(self):
+        self.assertEqual([], self.waits(Transfer__waitingOn=seconds((0, "")), Turret__onTarget=seconds((0, False))))
+
+    def test_a_waiting_shot_is_not_shooting(self):
+        records = {"Shooter/targetRpm": seconds((0, 2100.0), (4, 0.0)), "Shooter/atSpeed": seconds((0, True)),
+                   "Transfer/blockerOpen": seconds((0, False), (1, True), (4, False)), "Transfer/motorPower": seconds((0, 0.0), (3, 1.0), (4, 0.0)),
+                   "Transfer/waitingOn": seconds((1, "turret"), (3, ""))}
+        spans = [(a["subsystem"], a["status"], a["startSec"], a["endSec"]) for a in status(records)["spans"]]
+        self.assertEqual([("Shooter", "Ready", 0, 3), ("Feeder", "Waiting", 1, 3), ("Shooter", "Shooting", 3, 4), ("Feeder", "Firing", 3, 4)],
+                         sorted(spans, key=lambda s: (s[2], s[0] != "Shooter")))
 
 
 class RunSummaryTest(unittest.TestCase):

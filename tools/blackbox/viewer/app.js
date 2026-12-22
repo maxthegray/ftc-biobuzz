@@ -1,4 +1,4 @@
-import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, discreteOptions, faultPattern, eventShown, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass} from './core.mjs';
+import {finite, indexAt, sampleAt, moveStart, servoTurretAngles, activeCommandSpans, fieldView, channelOptions, discreteOptions, faultPattern, eventShown, buttonNames, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass, shotState, kingshotSaved} from './core.mjs';
 import {$, state, fmt, fmtTime, node, api, notice, refreshColors, runLabel, runDate, setIcon} from './ui.js';
 import {createOverlays, shownOverlays} from './overlays.js';
 import {createLibrary} from './library.js';
@@ -250,7 +250,7 @@ function renderProblems() {
 
 // Each subsystem's status (server-derived spans), in the field header and as a row per subsystem
 // under the timeline. No span means off; the color comes from the status.
-const STATUS_COLORS = {Pushed: 'warning', Driving: 'neutral', 'Following path': 'layer-6', 'Holding pose': 'layer-2', Intaking: 'layer-5', Ejecting: 'layer-7',
+const STATUS_COLORS = {Pushed: 'warning', Waiting: 'failure', Driving: 'neutral', 'Following path': 'layer-6', 'Holding pose': 'layer-2', Intaking: 'layer-5', Ejecting: 'layer-7',
   Feeding: 'layer-0', Reversing: 'layer-7', Firing: 'layer-4', 'Spinning up': 'layer-3', Ready: 'layer-5', Shooting: 'layer-4',
   Locked: 'layer-5', 'Locked (odometry)': 'layer-5', 'Camera aim': 'layer-0', 'Odometry aim': 'layer-6', Seeking: 'layer-3', Holding: 'neutral'};
 const statusColor = status => `var(--${STATUS_COLORS[status] || 'neutral'})`;
@@ -264,7 +264,9 @@ function renderActivity() {
     bar.style.setProperty('--span', String((span.endSec - span.startSec) / length));
     bar.style.setProperty('--row', String(subsystems.indexOf(span.subsystem)));
     bar.style.setProperty('--activity', statusColor(span.status));
-    bar.title = `${fmtTime(span.startSec)} · ${span.subsystem}: ${span.status} · ${fmt(span.endSec - span.startSec, 1)} s`;
+    const waits = span.status !== 'Waiting' ? [] : (state.run.playback['Transfer/waitingOn'] || [])
+      .filter(([tSec]) => tSec >= span.startSec && tSec < span.endSec).flatMap(([, value]) => value.split(', ').filter(Boolean));
+    bar.title = `${fmtTime(span.startSec)} · ${span.subsystem}: ${span.status}${waits.length ? ` on ${[...new Set(waits)].join(', ')}` : ''} · ${fmt(span.endSec - span.startSec, 1)} s`;
     bar.onclick = () => { stop(); seek(span.startSec); };
     return bar;
   }));
@@ -284,6 +286,22 @@ function renderStatus() {
     item.append(node('small', '', subsystem), node('span', 'activity-value', status || (subsystem !== 'Drive' ? 'Off' : teleop ? 'OK' : 'Still')));
     return item;
   }));
+}
+
+// The shot at the playhead: why it isn't feeding, or what it skipped.
+function renderShotState() {
+  const at = channel => sampleAt(state.run.playback[channel], state.time);
+  const off = [at('Turret/offAimDeg'), at('Turret/aimErrorDeg')].find(finite);
+  const shot = shotState({shot: at('Transfer/shot'), waitingOn: at('Transfer/waitingOn'), skipping: at('Transfer/skipping')},
+    {rpm: at('Shooter/smoothedRpm') ?? at('Shooter/rpm'), targetRpm: at('Shooter/targetRpm'), offAimDeg: off});
+  $('shot-state').hidden = !$('field-activity-toggle').checked || !(state.run.playback['Transfer/shot'] || []).some(([, value]) => value);
+  $('shot-state').dataset.tone = shot?.tone ?? '';
+  if (!shot) return;
+  $('shot-state-label').textContent = shot.label;
+  $('shot-state-reasons').textContent = shot.reasons.join(' · ');
+  const {playback} = state.run;
+  const saved = kingshotSaved({shot: playback['Transfer/shot'], waitingOn: playback['Transfer/waitingOn'], skipping: playback['Transfer/skipping']}, state.time);
+  $('shot-state-saved').textContent = !saved ? '' : saved.final && saved.sec < 0.05 ? 'saved no time' : `saved ${fmt(saved.sec, 1)} s${saved.final ? '' : ' so far'}`;
 }
 
 // Each burst with a known result, in its own row under the timeline.
@@ -467,6 +485,7 @@ function updateDetails() {
   const mode = sampleAt(playback.driveMode, state.time);
   $('field-activity').hidden = !$('field-activity-toggle').checked;
   renderStatus();
+  renderShotState();
   $('active').textContent = `${mode || 'No drive mode recorded'}${active ? '\n' + active : ''}`;
   const progress = state.run.endSec ? state.time / state.run.endSec * 100 : 0;
   state.commandCursors.forEach(cursor => { cursor.style.left = `${progress}%`; });

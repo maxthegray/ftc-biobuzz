@@ -23,6 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "logs"))
 import analyze_wpilog  # noqa: E402
 import battery  # noqa: E402
+import feed_wait  # noqa: E402
 import traction  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,7 +36,8 @@ CACHE_RUNS = 6
 CACHE_BYTES = 64 * 1024 * 1024
 PLAYBACK_CHANNELS = ("pose", "driveMode", "gamepad1/axes", "gamepad1/buttons",
                      "gamepad2/axes", "gamepad2/buttons", "commands/active", "commands/running",
-                     "Hive/RED/state", "Hive/BLUE/state", "Flower/collecting",
+                     "Transfer/shot", "Transfer/waitingOn", "Transfer/skipping", "Shooter/rpm", "Shooter/smoothedRpm", "Shooter/targetRpm",
+                     "Turret/offAimDeg", "Turret/aimErrorDeg", "Hive/RED/state", "Hive/BLUE/state", "Flower/collecting",
                      "Limelight/connected", "Localizer/faulted", "Drive/odometryFallback", "Turret/encoderFault",
                      "Turret/angleDeg", "Turret/targetDeg", "Turret/goalAngleDeg", "Turret/goalDistanceIn",
                      "Turret/servoPosition", "Turret/config/forwardPosition", "Turret/config/degPerPosition",
@@ -99,8 +101,8 @@ COAST_SEC = 0.75
 # The aperture was the blocker in logs before 2026-12-21.
 APERTURE = ("Transfer/apertureOpen", "Transfer/blockerOpen")
 STATUS_CHANNELS = {"Drive": ("driveMode", "velocity", "Drive/motors/power"), "Intake": ("Intake/power",),
-                   "Feeder": ("Transfer/motorPower", *APERTURE),
-                   "Shooter": ("Shooter/targetRpm", "Shooter/atSpeed", *APERTURE),
+                   "Feeder": ("Transfer/motorPower", "Transfer/waitingOn", *APERTURE),
+                   "Shooter": ("Shooter/targetRpm", "Shooter/atSpeed", "Transfer/waitingOn", *APERTURE),
                    "Turret": ("Turret/aimMode", "Turret/onTarget")}
 # MANUAL is the stick input; Red Teleop feeds it the scan that looks for the goal.
 TURRET_STATUS = {"CAMERA": "Camera aim", "ODOMETRY": "Odometry aim", "MANUAL": "Seeking", "HOLD": "Holding", "ZEROING": "Zeroing"}
@@ -110,6 +112,8 @@ def subsystem_status(now, coasted, teleop):
     number = lambda v: v if isinstance(v, (int, float)) and math.isfinite(v) else 0.0
     vx, vy, omega = (list(map(number, now.get("velocity") or [])) + [0.0] * 3)[:3]
     intake, feeder = number(now.get("Intake/power")), number(now.get("Transfer/motorPower"))
+    # A shot opens the aperture as it starts, before anything feeds.
+    waiting = bool(now.get("Transfer/waitingOn"))
     aperture_open = any(now.get(name) is True for name in APERTURE)
     mode, aim, locked = now.get("driveMode"), now.get("Turret/aimMode"), now.get("Turret/onTarget") is True
     moving = math.hypot(vx, vy) > DRIVING_IN_PER_S or abs(omega) > TURNING_RAD_PER_S
@@ -118,8 +122,9 @@ def subsystem_status(now, coasted, teleop):
     return {"Drive": "Pushed" if pushed else None if teleop else "Following path" if mode == "FOLLOWING"
             else "Holding pose" if mode == "HOLDING" else "Driving" if moving else None,
             "Intake": "Intaking" if intake > 0 else "Ejecting" if intake < 0 else None,
-            "Feeder": ("Firing" if aperture_open else "Feeding") if feeder > 0 else "Reversing" if feeder < 0 else None,
-            "Shooter": None if number(now.get("Shooter/targetRpm")) <= 0 else "Shooting" if aperture_open
+            "Feeder": ("Firing" if aperture_open else "Feeding") if feeder > 0 else "Reversing" if feeder < 0
+            else "Waiting" if waiting else None,
+            "Shooter": None if number(now.get("Shooter/targetRpm")) <= 0 else "Shooting" if aperture_open and not waiting
             else "Ready" if now.get("Shooter/atSpeed") is True else "Spinning up",
             "Turret": ("Locked (odometry)" if aim == "ODOMETRY" else "Locked") if locked and aim in ("CAMERA", "ODOMETRY")
             else TURRET_STATUS.get(aim)}
@@ -483,6 +488,7 @@ class LogLibrary:
         derived, raw["traction"] = traction.analyze(records)
         battery_channels, raw["batteryModel"] = battery.analyze(records)
         derived.update(battery_channels)
+        derived.update(feed_wait.analyze(records))
         for name, (kind, series) in derived.items():
             records[name] = series
             types[name] = kind

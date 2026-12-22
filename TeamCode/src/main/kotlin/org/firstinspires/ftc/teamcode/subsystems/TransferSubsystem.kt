@@ -56,6 +56,25 @@ class TransferSubsystem(
 
     val aperturePosition: Double get() = aperture?.position ?: Double.NaN
 
+    /** The running shot, from `Burst`: `normal`, `kingshot`, `forced` (fed at its time limit), or empty. */
+    var shot: String = ""
+        private set
+
+    /** What keeps [shot] from feeding; empty when nothing does. */
+    var waitingOn: String = ""
+        private set
+
+    /** What a normal shot would still wait on when [shot] is a kingshot or forced; empty from when one would have fed. */
+    var skipping: String = ""
+        private set
+
+    /** For the log: what the running [feed] is doing. It lasts until that feed ends. */
+    fun report(shot: String, waitingOn: String, skipping: String) {
+        this.shot = shot
+        this.waitingOn = waitingOn
+        this.skipping = skipping
+    }
+
     /** When the servo was written its latest position, null until it is. */
     private var apertureMovedAtNs: Long? = null
     private var closeInWrites = 0
@@ -153,6 +172,7 @@ class TransferSubsystem(
                 apply()
             }.requiring(this).setEnd {
                 motorPower = 0.0
+                report(shot = "", waitingOn = "", skipping = "")
                 closeInWrites = HANDOVER_WRITES
             },
         )

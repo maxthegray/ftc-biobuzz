@@ -49,7 +49,7 @@
   --accent-ink: #fff;
   --selected: #d0e2f8;
 
-  /* Made and missed */
+  /* Made and missed; a shot that has to wait */
   --success: #15722f;
   --failure: #bd2626;
   /* Faults and warnings */
@@ -663,6 +663,14 @@ summary.card-heading::before { content: ""; width: 0; border: solid transparent;
 .activity-value::before { width: 8px; height: 8px; border-radius: 2px; background: var(--activity); content: ""; }
 .activity.off .activity-value { color: var(--muted); }
 .activity.off .activity-value::before { background: var(--hover); }
+
+/* The shot at the playhead: waiting, skipping something, or ready. A run with shots keeps the line, so the page does not jump as it comes and goes. */
+.shot-state { display: flex; flex-wrap: wrap; column-gap: var(--space-2); margin: 0 var(--space-3) var(--space-2); padding: 2px var(--space-2); border-radius: var(--radius-control); min-height: calc(1lh + 4px); background: var(--tone); color: var(--bg); }
+#shot-state-saved { margin-left: auto; font-variant-numeric: tabular-nums; }
+.shot-state[data-tone=""] { visibility: hidden; }
+.shot-state[data-tone="wait"] { --tone: var(--failure); }
+.shot-state[data-tone="skip"] { --tone: var(--warning); }
+.shot-state[data-tone="go"] { --tone: var(--success); }
 
 .field-alerts { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-1) var(--space-3) var(--space-2); }
 .field-alert { padding: 2px var(--space-2); border-radius: var(--radius-control); background: var(--warning); color: var(--bg); font-weight: var(--strong); }

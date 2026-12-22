@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass, followWindow, matchChannels, splitChannels, eventShown} from './core.mjs';
+import {activeCommandSpans, moveStart, servoTurretAngles, turretAim, TURRET_AXIS_FORWARD_IN, LIMELIGHT_FORWARD_OF_AXIS_IN, LIMELIGHT_PITCH_UP_DEG, tagSightings, fieldPoint, fieldView, sampleAt, plotPoints, plotBounds, plotMargins, extremes, scalarSeries, channelOptions, channelTree, discreteOptions, discreteSeries, discreteIntervals, alignmentAnchor, shiftSeries, adjacentProblem, problemsAt, timelineTicks, posePasses, nextPass, followWindow, matchChannels, splitChannels, eventShown, waitReasons, shotState, kingshotSaved} from './core.mjs';
 import {CHANNEL_NOTES} from './channel-notes.mjs';
 import {readdirSync} from 'node:fs';
 import {EMPTY_LABELS, assignRun, libraryDays, matchName, matchTitle, runType, suggestMatches} from './labels.mjs';
@@ -554,4 +554,49 @@ test('a shot reads as one line with how each ball missed', () => {
     [{burst: 25, balls: [ball('made'), ball('missed', 'short and left')]}]));
   assert.equal(shotDetail(shot), 'Burst 25 · 1 of 2 in · 41 in. away · 2229 rpm (target 2147) · aim off 3.4° · missed: short and left');
   assert.equal(shotDetail(blind), 'Burst 26 · not marked · 35 in. away · 2100 rpm (target 2110)');
+});
+
+test('what a shot waits on shows the number behind it, and falls back to the name', () => {
+  const now = {rpm: 1929.4, targetRpm: 2100, offAimDeg: -23.2};
+  assert.deepEqual(waitReasons('robot moving, flywheel slow, turret, no goal', now),
+    ['robot moving', 'flywheel slow 1929/2100 rpm', 'turret 23° off', 'no goal']);
+  assert.deepEqual(waitReasons('turret, flywheel fast', {rpm: null, targetRpm: null, offAimDeg: NaN}), ['turret not on target', 'flywheel fast']);
+  assert.deepEqual(waitReasons('turret', {offAimDeg: 4.24}), ['turret 4.2° off']);
+  assert.deepEqual(waitReasons('flywheel fast, turret', {rpm: 2116, targetRpm: 2113, offAimDeg: 1.24}),
+    ['flywheel settling', 'turret settling']);
+  assert.deepEqual(waitReasons('flywheel fast', {rpm: 2358, targetRpm: 0}), ['flywheel fast']);
+  assert.deepEqual(waitReasons('robot moving, turret, no goal', {}), ['robot moving', 'no goal'], 'without a goal the turret has nothing to be on');
+  assert.deepEqual(waitReasons('', now), []);
+  assert.deepEqual(waitReasons(null, now), []);
+});
+
+test('a shot is red while it waits, orange while it skips something, green once a normal shot would feed', () => {
+  const state = (shot, waitingOn, skipping) => { const s = shotState({shot, waitingOn, skipping}, {}); return s && [s.tone, s.label, s.reasons.join()]; };
+  assert.deepEqual(state('normal', 'turret', ''), ['wait', 'NOT FEEDING', 'turret not on target']);
+  assert.deepEqual(state('normal', '', ''), ['go', 'SHOOTING', '']);
+  assert.deepEqual(state('kingshot', '', 'robot moving'), ['skip', 'KINGSHOT TRIGGERED', 'robot moving']);
+  assert.deepEqual(state('kingshot', 'flywheel slow', 'robot moving, flywheel slow'), ['skip', 'KINGSHOT WAITING', 'robot moving,flywheel slow']);
+  assert.deepEqual(state('kingshot', '', ''), ['go', 'KINGSHOT', 'ready anyway']);
+  assert.deepEqual(state('kingshot', 'turret', ''), ['wait', 'NOT FEEDING', 'turret not on target']);
+  assert.deepEqual(state('forced', '', 'no goal'), ['skip', 'FORCED AT TIME LIMIT', 'no goal']);
+  assert.deepEqual(state('forced', '', ''), ['go', 'FORCED AT TIME LIMIT', 'ready anyway']);
+  assert.equal(shotState({shot: '', waitingOn: '', skipping: ''}, {}), null);
+  assert.equal(shotState({shot: null, waitingOn: null, skipping: null}, {}), null);
+});
+
+test('a kingshot saves the time from when it feeds until a normal shot would have', () => {
+  const shot = [[1, 'kingshot'], [5, ''], [6, 'kingshot'], [8, ''], [9, 'kingshot'], [9.5, ''], [10, 'normal'], [11, '']];
+  const waitingOn = [[1, 'flywheel slow'], [1.5, '']];
+  const skipping = [[1, 'flywheel slow, turret'], [1.5, 'turret'], [3, ''], [6, 'robot moving'], [8, '']];
+  const saved = time => { const s = kingshotSaved({shot, waitingOn, skipping}, time); return s && [Number(s.sec.toFixed(3)), s.final]; };
+  assert.equal(saved(0.5), null);
+  assert.equal(saved(1.2), null, 'not feeding yet');
+  assert.deepEqual(saved(2), [0.5, false]);
+  assert.deepEqual(saved(3), [1.5, true]);
+  assert.deepEqual(saved(4.9), [1.5, true]);
+  assert.equal(saved(5.5), null);
+  assert.deepEqual(saved(7.9), [1.9, false], 'its end is not a normal shot feeding');
+  assert.deepEqual(saved(9.2), [0, true], 'a normal shot would have fed at once');
+  assert.equal(saved(10.5), null, 'not a kingshot');
+  assert.equal(kingshotSaved({}, 1), null);
 });

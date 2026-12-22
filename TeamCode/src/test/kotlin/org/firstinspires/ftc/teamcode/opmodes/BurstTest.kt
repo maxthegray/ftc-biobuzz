@@ -441,6 +441,78 @@ class BurstTest {
     }
 
     @Test
+    fun theFeederSaysWhatAShotWaitsOnUntilItFeeds() {
+        waitingOn = listOf("robot moving", "flywheel slow")
+        burst.press(shot)
+        run(100.0)
+        assertEquals("robot moving, flywheel slow", transfer.waitingOn)
+        ready = true
+        run(100.0) { assertEquals("", transfer.waitingOn) }
+    }
+
+    @Test
+    fun aKingshotSaysWhatWouldStopANormalShotUntilOneWouldFeed() {
+        waitingOn = listOf("robot moving")
+        val kingshot = start(burst.command(override = true, held = { true }))
+        run(1000.0)
+        assertTrue(feeder.power > 0.0)
+        assertEquals(listOf("kingshot", "", "robot moving"), listOf(transfer.shot, transfer.waitingOn, transfer.skipping))
+        ready = true
+        run(20.0)
+        assertEquals("", transfer.skipping)
+        ready = false
+        run(100.0) { assertEquals("a normal shot would be feeding by now", "", transfer.skipping) }
+        Scheduler.cancel(kingshot)
+        run(20.0)
+        assertEquals("", transfer.shot)
+    }
+
+    @Test
+    fun theDipFromAKingshotsOwnBallsIsNotHeldAgainstANormalShot() {
+        waitingOn = listOf("robot moving", "flywheel slow")
+        start(burst.command(override = true, held = { true }))
+        run(60.0)
+        assertEquals("robot moving, flywheel slow", transfer.skipping)
+        run(1000.0)
+        flywheelAt = 0.8
+        run(200.0)
+        assertFalse(shooter.atSpeed)
+        assertEquals("robot moving", transfer.skipping)
+    }
+
+    @Test
+    fun aWaitingShotTurnedIntoAKingshotSaysSo() {
+        burst.press(shot)
+        run(100.0)
+        assertEquals(listOf("normal", ""), listOf(transfer.shot, transfer.skipping))
+        burst.press(burst.command(override = true), override = true)
+        run(40.0)
+        assertEquals(listOf("kingshot", "turret"), listOf(transfer.shot, transfer.skipping))
+    }
+
+    @Test
+    fun aShotForcedAtItsTimeLimitSaysWhatItSkipped() {
+        start(burst.command(forceAtTimeout = true, timeoutMs = 400.0))
+        run(200.0)
+        assertEquals(listOf("normal", "turret", ""), listOf(transfer.shot, transfer.waitingOn, transfer.skipping))
+        run(260.0)
+        assertEquals(listOf("forced", "", "turret"), listOf(transfer.shot, transfer.waitingOn, transfer.skipping))
+    }
+
+    @Test
+    fun theFeederSaysTheTurretPausedAFeed() {
+        val kingshot = start(burst.command(override = true, held = { true }))
+        run(1000.0)
+        assertEquals("", transfer.waitingOn)
+        goalDeg = 170.0
+        run(40.0)
+        assertEquals("turret", transfer.waitingOn)
+        Scheduler.cancel(kingshot)
+        run(20.0)
+        assertEquals("", transfer.waitingOn)
+    }
+
+    @Test
     fun aShotThatWasReadyWaitedForNothing() {
         ready = true
         burst.press(shot)

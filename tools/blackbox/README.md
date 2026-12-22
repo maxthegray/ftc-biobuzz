@@ -178,6 +178,23 @@ the results.
   unplugged (`Limelight/connected` false after it first connected, or never
   connected), Odometry fault (`Localizer/faulted`), Robot-centric fallback
   (`Drive/odometryFallback`) and Turret not following (`Turret/encoderFault`).
+- Under the field, one line describes the shot at the playhead:
+  - red **NOT FEEDING**: what it is waiting on (robot moving, flywheel slow, fast or
+    settling, turret off or settling, no goal, goal not centred, pose unknown);
+  - orange **KINGSHOT TRIGGERED**: it feeds anyway, and the reasons are what a normal
+    shot would still be waiting on (**KINGSHOT WAITING** until it feeds, as it still needs
+    the flywheel; an auto's shot forced at its time limit is orange too);
+  - green **SHOOTING**, or **KINGSHOT · ready anyway** from when a normal shot would
+    have fed too. It stays green for the rest of that shot, through the rpm dips.
+
+  While a kingshot feeds, the right end says how much time it **saved**: from when it fed
+  until a normal shot would have. "So far" means a normal shot still wouldn't feed. The
+  flywheel slowing from the kingshot's own balls doesn't count against the normal shot.
+
+  The Feeder's row on the timeline is red (Waiting) wherever a shot waited; hover one
+  for its reasons. The robot logs these as `Transfer/shot`, `waitingOn` and `skipping`
+  since 2026-12-22; for older logs `feed_wait.py` rebuilds them from the turret,
+  flywheel, camera and speed channels with the rules the robot had on 2026-12-20.
 - Under the field, a column per subsystem shows its status, and the timeline has
   a row per subsystem for the whole run (click a bar to jump there).
   `status()` in `log_viewer.py` derives them from each subsystem's own channels:
@@ -186,9 +203,10 @@ the results.
   0.5 rad/s after 0.75 s with no drive power, longer than it coasts, which needs
   no wheel encoders; in teleop, where `driveMode` is TELEOP, only Pushed, else
   OK), Intake (Intaking, Ejecting from
-  `Intake/power`), Feeder (Feeding; Firing with the aperture open; Reversing),
+  `Intake/power`), Feeder (Feeding; Firing with the aperture open; Reversing;
+  Waiting while a shot isn't feeding yet),
   Shooter (Spinning up, Ready from `Shooter/atSpeed`, Shooting while the
-  aperture is open, from `Shooter/targetRpm`) and Turret (Camera aim, Odometry
+  aperture is open and the shot isn't waiting, from `Shooter/targetRpm`) and Turret (Camera aim, Odometry
   aim, Seeking, Holding from `Turret/aimMode`; Locked when `Turret/onTarget`).
   Seeking is `MANUAL`: Red Teleop's scan, another op-mode's operator stick.
   **Status** in **View** toggles the columns. Commands stay in the graph's
