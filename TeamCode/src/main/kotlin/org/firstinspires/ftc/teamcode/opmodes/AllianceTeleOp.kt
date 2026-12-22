@@ -59,6 +59,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * The two gamepads share one burst ([Burst.press]): a press while it feeds does nothing, a normal shot doesn't replace a waiting override, and it
  * feeds for as long as any shot button on either is held.
  * Gamepad2 **Square** (held) runs the intake forward; **Circle** (held) runs the intake and feeder backward with the aperture open.
+ * If a localizer fault makes driving robot-centric for the rest of the run, gamepad1 gives one long buzz and the screen says so.
  * Gamepad2 **Dpad right / R1 / L1** mark the last burst made / too high / too low,
  * as gamepad1's dpad.
  *
@@ -92,6 +93,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
     private lateinit var burst: Burst
     private lateinit var burstCommand: Command
     private lateinit var overrideCommand: Command
+    private lateinit var driverBuzz: DriverBuzz
 
     private var mark: String? = null
     private var markedBurst = 0
@@ -111,6 +113,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         flower = robot.register(FlowerSubsystem())
         tagFix = robot.register(TagFixSubsystem(limelight, turret, drive, localizer, robot.clock) { headingKnown })
         val goalLock = GoalLock(alliance, robot.clock)
+        driverBuzz = DriverBuzz(driver.raw, robot.clock)
 
         turret.defaultCommand = trackGoal(turret, limelight, { tags, yaw ->
             goalLock.goal(tags, yaw)
@@ -249,14 +252,20 @@ abstract class AllianceTeleOp : TeleOpBase() {
     private fun turretOff(): String =
         if (turret.offAimDeg.isNaN()) "TURRET ZEROING" else String.format(Locale.US, "TURRET %.0f° OFF", abs(turret.offAimDeg))
 
-    /** Big at the top while a burst runs: SHOOTING once it has fed, else what it waits on. */
-    private fun shotHeadline() {
-        when {
-            !bursting() -> return
-            burst.fed != null && !turret.nearAim -> telemetryBag.headline(listOf(turretOff()), "#ff1744")
-            burst.fed != null -> telemetryBag.headline(listOf("SHOOTING"), "#00c853")
-            else -> telemetryBag.headline(blockers(Scheduler.isScheduled(overrideCommand)), "#ff1744")
+    /**
+     * Big at the top: that driving is robot-centric after a localizer fault,
+     * and while a burst runs SHOOTING once it has fed, else what it waits on.
+     */
+    private fun headline() {
+        val shooting = bursting() && burst.fed != null && turret.nearAim
+        val shot = when {
+            !bursting() -> emptyList()
+            shooting -> listOf("SHOOTING")
+            burst.fed != null -> listOf(turretOff())
+            else -> blockers(Scheduler.isScheduled(overrideCommand))
         }
+        val lines = if (drive.odometryFallback) listOf("ODOMETRY LOST: DRIVING ROBOT-CENTRIC") + shot else shot
+        if (lines.isNotEmpty()) telemetryBag.headline(lines, if (shooting) "#00c853" else "#ff1744")
     }
 
     private fun bursting(): Boolean = Scheduler.isScheduled(burstCommand) || Scheduler.isScheduled(overrideCommand)
@@ -272,10 +281,10 @@ abstract class AllianceTeleOp : TeleOpBase() {
     override fun onLoop() {
         val bursting = bursting()
         robot.logEveryLoop = bursting
-        buzz(bursting)
+        driverBuzz.update(bursting, moving(), drive.odometryFallback)
         buzzOnGoal()
         raiseFlowerAfterIntake()
-        shotHeadline()
+        headline()
 
         val distance = shotDistance()
         telemetryBag.section("Shot") {
@@ -312,20 +321,6 @@ abstract class AllianceTeleOp : TeleOpBase() {
         forward -> 1.0
         else -> -1.0
     }
-
-    /** Buzzes gamepad1 while a burst runs with the robot still moving, then twice when the burst ends. */
-    private fun buzz(bursting: Boolean) {
-        val pad = driver.raw
-        val moving = moving()
-        when {
-            wasBursting && !bursting -> pad.rumbleBlips(2)
-            bursting && moving -> if (!pad.isRumbling) pad.rumble(1000)
-            bursting -> if (pad.isRumbling) pad.stopRumble()
-        }
-        wasBursting = bursting
-    }
-
-    private var wasBursting = false
 
     /** Faster than [STILL_IN_PER_S] or turning faster than [STILL_DEG_PER_S]; a burst won't start feeding. */
     private fun moving(): Boolean {

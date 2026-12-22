@@ -228,7 +228,9 @@ WPILOG channels, command history, viewers and post-match debugging.
   containing `TODO()` stops every motor, records `LOOP CRASHED` with the stack
   trace, and ends the run. Replace every `TODO()` before driving.
 - **If the localizer fails** in teleop, the driver keeps robot-centric sticks
-  for the rest of the run; paths, holds and turns refuse to start.
+  for the rest of the run; paths, holds and turns refuse to start. In the
+  match teleops gamepad1 gives one long buzz (`DriverBuzz`) and
+  `ODOMETRY LOST: DRIVING ROBOT-CENTRIC` stays at the top of the screen.
 
 ## What the custom code is for
 

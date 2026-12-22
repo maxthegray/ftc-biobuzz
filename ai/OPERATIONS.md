@@ -103,7 +103,8 @@ turned onto the audience wall.
 - **Localizer watchdog:** in Drive Only, unplug an odometry pod. Health
   must show `Localizer: FAULT`, the log must carry `LOCALIZER FAULT`, and sticks must drive robot-centric (`driveMode`
   `ROBOT_CENTRIC_FALLBACK`) with forward, strafe, turn, precision and release
-  all correct. Paths and field-centric stay unavailable until a new run. In
+  all correct. In Red Teleop gamepad1 must also give one long buzz and the
+  screen say `ODOMETRY LOST: DRIVING ROBOT-CENTRIC`. Paths and field-centric stay unavailable until a new run. In
   autonomous the pod fault is only logged (`LOCALIZER FAULT (pose still
   live)`) and the routine keeps driving; only a non-finite or frozen pose
   cancels it and leaves the robot parked. An exception

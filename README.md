@@ -242,7 +242,7 @@ Every op-mode records a `.wpilog` on the hub automatically (30 kept).
 | Wrong only on BLUE | a pose or heading not going through `alliance` |
 | Paths refuse to start | A localizer fault |
 | Drifted | small `follow/translationalErrorIn` = odometry, large = following |
-| Driving robot-centric unexpectedly | `LOCALIZER FAULT` event |
+| Driving robot-centric unexpectedly (long buzz, `ODOMETRY LOST` on screen) | `LOCALIZER FAULT` event |
 | Field-centric wrong | `Localizer/poseSource` ASSUMED_PARK: square up and press Triangle |
 | Slow loop | `loop/windowMax/` phase peaks |
 
