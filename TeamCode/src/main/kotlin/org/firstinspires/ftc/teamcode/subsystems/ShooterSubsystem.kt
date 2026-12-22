@@ -107,22 +107,31 @@ class ShooterSubsystem(
      * [ShooterConfig.defaultHood] if there has never been one. Ends with the
      * flywheel off and the hood where it was.
      */
-    fun spin(shot: () -> Shot?): Command = spinning("Shooter spin", shot)
+    fun spin(shot: () -> Shot?): Command = spinning("Shooter spin", shot = shot)
 
     /**
      * [spin] at the shot for [distanceIn] (inches to the goal, NaN when not
      * centred), from [shotRpm] and [shotHood]. A NaN distance keeps the last shot.
      */
     fun forDistance(distanceIn: () -> Double): Command =
-        spinning("Shooter for distance") { distanceIn().takeIf { it.isFinite() }?.let { Shot(shotRpm(it), shotHood(it)) } }
+        spinning("Shooter for distance") { shotFor(distanceIn()) }
 
-    private fun spinning(logName: String, shot: () -> Shot?): Command = logged(
+    /**
+     * [forDistance] between shots, no faster than [ShooterConfig.preSpinMaxRpm].
+     * The next shot still starts from the full speed for the last distance.
+     */
+    fun preSpin(distanceIn: () -> Double): Command =
+        spinning("Shooter pre-spin", ShooterConfig::preSpinMaxRpm) { shotFor(distanceIn()) }
+
+    private fun shotFor(distanceIn: Double): Shot? = distanceIn.takeIf { it.isFinite() }?.let { Shot(shotRpm(it), shotHood(it)) }
+
+    private fun spinning(logName: String, maxRpm: () -> Double = { Double.POSITIVE_INFINITY }, shot: () -> Shot?): Command = logged(
         logName,
         infinite {
             shot()?.takeIf { it.rpm.isFinite() && it.hood.isFinite() }?.let { lastShot = it }
             val current = lastShot ?: Shot(ShooterConfig.defaultRpm, ShooterConfig.defaultHood).also { lastShot = it }
             hood = current.hood.coerceIn(RobotConfig.Shooter.HOOD_MIN, RobotConfig.Shooter.HOOD_MAX)
-            drive(current.rpm.coerceAtLeast(0.0))
+            drive(minOf(current.rpm, maxRpm()).coerceAtLeast(0.0))
         }.requiring(this).setEnd { makeSafe() },
     )
 
@@ -207,6 +216,14 @@ object ShooterConfig {
     /** Shot used when none has ever been available (no distance yet). */
     @JvmField var defaultRpm = 2000.0
     @JvmField var defaultHood = 0.206
+
+    /**
+     * Teleop's flywheel speed limit between shots ([ShooterSubsystem.preSpin]).
+     * It gains about 570 rpm a second but coasts down 15-35, so a shot from
+     * closer than the last distance waited seconds for it. 2100: 90% of the
+     * 2026-12-20 match shots were at 2106 or more.
+     */
+    @JvmField var preSpinMaxRpm = 2100.0
 }
 
 /**

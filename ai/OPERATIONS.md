@@ -409,7 +409,8 @@ distance; only with the Limelight disconnected do they use that CELL's
 odometry distance and fire once the turret is on it (`source=odometry` in the
 `BURST` event), and only with a known pose. The flywheel spins for that
 odometry distance whenever the camera has no distance and the pose is known,
-else keeps its last speed. The shoot zones (`RobotConfig.Match.SHOOT_ZONES`)
+else keeps its last speed; between shots it goes no faster than
+`ShooterConfig.preSpinMaxRpm` (2100), and a shot's press takes it to full speed. The shoot zones (`RobotConfig.Match.SHOOT_ZONES`)
 are not enforced for now: Cross works anywhere. Compare the camera and odometry distances on the Shot telemetry
 to see how far odometry distances wander.
 

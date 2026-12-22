@@ -22,6 +22,7 @@ import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.AimMode
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.LocalizerSubsystem.PoseSource
+import org.firstinspires.ftc.teamcode.subsystems.ShooterConfig
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TagFixSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
@@ -54,7 +55,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * second or more without it.
  * Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, moving or not, aimed or not
  * unless the turret is over [TurretConfig.maxShotOffDeg] off its aim (swinging around): then the aperture stays shut for every shot. Gamepad2 **Cross** toggles keeping the flywheel spinning for the shot
- * distance between bursts (on at start), so a burst needn't spin up from rest.
+ * distance between bursts (on at start), up to [ShooterConfig.preSpinMaxRpm], so a burst needn't spin up from rest.
  * The two gamepads share one burst ([Burst.press]): a press while it feeds does nothing, a normal shot doesn't replace a waiting override, and it
  * feeds for as long as any shot button on either is held.
  * Gamepad2 **Square** (held) runs the intake forward; **Circle** (held) runs the intake and feeder backward with the aperture open.
@@ -130,7 +131,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         operator.trigger { operator.l2 > 0.5 }.onTrue(instant { burst.press(burstCommand) })
         operator.trigger { operator.r2 > 0.5 }.onTrue(instant { burst.press(overrideCommand, override = true) })
         val idle = shooter.defaultCommand
-        val spin = shooter.forDistance(::shotDistance)
+        val spin = shooter.preSpin(::shotDistance)
         shooter.defaultCommand = spin
         driver.button(Button.R1).onTrue(flower.toggle())
         operator.button(Button.CROSS).onTrue(

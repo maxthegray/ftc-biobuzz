@@ -82,6 +82,40 @@ class ShooterSubsystemTest {
     }
 
     @Test
+    fun preSpinStopsAtItsCap() {
+        Scheduler.schedule(shooter.preSpin { 60.0 })
+        tick()
+        assertTrue(shotRpm(60.0) > ShooterConfig.preSpinMaxRpm)
+        assertEquals(ShooterConfig.preSpinMaxRpm, shooter.targetRpm, 0.0)
+        assertEquals(shotHood(60.0), shooter.hood, 0.0)
+    }
+
+    @Test
+    fun preSpinBelowItsCapIsTheShotsOwnSpeed() {
+        Scheduler.schedule(shooter.preSpin { 26.0 })
+        tick()
+        assertEquals(shotRpm(26.0), shooter.targetRpm, 0.0)
+    }
+
+    /** With the goal out of view at the press (NaN), the shot uses the last distance's speed, not the cap. */
+    @Test
+    fun aShotAfterPreSpinWaitsForItsFullSpeed() {
+        setRpm(ShooterConfig.preSpinMaxRpm)
+        Scheduler.schedule(shooter.preSpin { 60.0 })
+        repeat(20) { tick() }
+        assertTrue(shooter.atSpeed)
+        Scheduler.schedule(shooter.forDistance { Double.NaN })
+        repeat(20) {
+            tick()
+            assertEquals(shotRpm(60.0), shooter.targetRpm, 0.0)
+            assertFalse(shooter.atSpeed)
+        }
+        setRpm(shotRpm(60.0))
+        repeat(20) { tick() }
+        assertTrue(shooter.atSpeed)
+    }
+
+    @Test
     fun voltageCompensated() {
         ShooterConfig.kP = 0.0005
         ShooterConfig.kS = 0.02

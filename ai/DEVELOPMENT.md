@@ -433,7 +433,10 @@ any match op-mode yet.
   in the old 0-based hood scale, so subtract 0.056 from new hood values).
   Refit when shots past 67 in are added.
 - `forDistance { distanceIn }` is `spin` at those two for the goal distance
-  (logged as "Shooter for distance"); a NaN distance keeps the last shot. `readyToFire(shooter, turret)`
+  (logged as "Shooter for distance"); a NaN distance keeps the last shot.
+  `preSpin(distanceIn)` ("Shooter pre-spin") is the same but no faster than
+  `ShooterConfig.preSpinMaxRpm`: the match teleops run it between shots, since
+  the wheel speeds up in a moment but takes seconds to coast down. `readyToFire(shooter, turret)`
   is `atSpeed && turret.onTarget && turret.goalCentred`: the gate for feeding a
   shot. Centring needs the Limelight pipeline's Full 3D and two tags of the CELL
   within the last 3 s; without it R2 never feeds.
