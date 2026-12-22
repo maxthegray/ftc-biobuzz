@@ -58,8 +58,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Gamepad2 **Triangle** or **L2** bursts, as gamepad1's Cross; gamepad2 **R2** is the override burst: it feeds as soon as the flywheel is at speed, moving or not, aimed or not
  * unless the turret is over [TurretConfig.maxShotOffDeg] off its aim (swinging around): then the aperture stays shut for every shot. Gamepad2 **Cross** toggles keeping the flywheel spinning for the shot
  * distance between bursts (on at start), up to [ShooterConfig.preSpinMaxRpm], so a burst needn't spin up from rest.
- * The two gamepads share one burst ([Burst.press]): a press while it feeds does nothing, a normal shot doesn't replace a waiting override, and it
- * feeds for as long as any shot button on either is held.
+ * The two gamepads share one burst ([Burst.press]): a press while it waits joins it, the override turning it into one; a press while it feeds,
+ * or a normal one while an override waits, does nothing; and it feeds for as long as any shot button on either is held.
  * Gamepad2 **Square** (held) runs the intake forward; **Circle** (held) runs the intake and feeder backward with the aperture open.
  * If a localizer fault makes driving robot-centric for the rest of the run, gamepad1 gives one long buzz and the screen says so.
  * Gamepad2 **Dpad right / R1 / L1** mark the last burst made / too high / too low,
@@ -266,7 +266,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
             !bursting() -> emptyList()
             shooting -> listOf("SHOOTING")
             burst.fed != null -> listOf(turretOff())
-            else -> blockers(Scheduler.isScheduled(overrideCommand)).map { it.second }
+            else -> blockers(burst.overriding).map { it.second }
         }
         val lines = if (drive.odometryFallback) listOf("ODOMETRY LOST: DRIVING ROBOT-CENTRIC") + shot else shot
         if (lines.isNotEmpty()) telemetryBag.headline(lines, if (shooting) "#00c853" else "#ff1744")

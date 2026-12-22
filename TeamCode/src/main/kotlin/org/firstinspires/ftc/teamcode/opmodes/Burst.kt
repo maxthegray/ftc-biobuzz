@@ -34,7 +34,7 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * long it waited and for what, then `BURST <n> done` with how far the aim and
  * speed drifted while it fed (`cut off` if something stopped the feed); or
  * `BURST <n> not fed: never ready to fire`, or `BURST <n> cancelled` when
- * another press replaced it first. An [override] burst feeds as
+ * another command took over first. An [override] burst feeds as
  * soon as the flywheel is at speed, aimed or not, moving or not (`override`
  * after its source). A [command] with `forceAtTimeout` (auto)
  * doesn't end unfed there: at the timeout it feeds anyway (`forced` after its
@@ -69,9 +69,15 @@ class Burst(
     var fed: String? = null
         private set
 
+    /** The latest burst is an override, from its start or since a later [press]. */
+    var overriding = false
+        private set
+
     private var startNs = 0L
+    private var pressedNs = 0L
+    private var presses = 1
+    private var overrodeNs: Long? = null
     private var feedNs: Long? = null
-    private var overriding = false
     private var forcing = false
     private var forced = false
     private var feedForMs = 0.0
@@ -105,6 +111,9 @@ class Burst(
                 holding = held
                 count++
                 startNs = robot.clock.nanos()
+                pressedNs = startNs
+                presses = 1
+                overrodeNs = null
                 feedNs = null
                 feedingNow = false
                 fed = null
@@ -138,15 +147,30 @@ class Burst(
     )
 
     /**
-     * A driver's shoot button: starts [shot]. Ignored while the last one
-     * pressed is feeding (starting over would stop the feeder), and an
-     * [override] still waiting to feed only gives way to another override.
+     * A driver's shoot button: starts [shot], or joins the one still waiting to
+     * feed: its time limit starts over, and an [override] press makes it an
+     * override. Ignored while the last one pressed is feeding (starting over
+     * would stop the feeder), and a normal press while an override waits.
      */
     fun press(shot: Command, override: Boolean = false) {
-        val running = pressed?.let { Scheduler.isScheduled(it) } ?: false
-        if (running && (feedingNow || (overriding && feedNs == null && !override))) return
+        if (pressed?.let { Scheduler.isScheduled(it) } == true) {
+            if (feedingNow) return
+            if (feedNs == null && !done()) {
+                if (override || !overriding) join(override)
+                return
+            }
+        }
         pressed = shot
         Scheduler.schedule(shot)
+    }
+
+    private fun join(override: Boolean) {
+        pressedNs = robot.clock.nanos()
+        presses++
+        if (override && !overriding) {
+            overriding = true
+            overrodeNs = pressedNs
+        }
     }
 
     private fun byHand(power: Double) = if (power > 0.0 && feedNs == null && transfer.apertureOpen) 0.0 else power
@@ -155,13 +179,13 @@ class Burst(
 
     private fun spinUpLimitMs() = spinUpMs ?: ShotTuningConfig.spinUpTimeoutMs
 
-    private fun timedOut() = msSince(startNs) >= spinUpLimitMs()
+    private fun timedOut() = msSince(pressedNs) >= spinUpLimitMs()
 
     private fun done(): Boolean = endsInMs() <= 0.0
 
     /** How long until this burst ends if nothing changes: its tail, or the wait for ready. */
     private fun endsInMs(): Double = when {
-        feedNs == null -> spinUpLimitMs() + (if (forcing) SWING_MS else 0.0) - msSince(startNs)
+        feedNs == null -> spinUpLimitMs() + (if (forcing) SWING_MS else 0.0) - msSince(pressedNs)
         feeding() -> Double.POSITIVE_INFINITY
         else -> ShotTuningConfig.tailMs - msSince(lastFeedingNs)
     }
@@ -181,10 +205,12 @@ class Burst(
 
     private fun waited() = String.format(Locale.US, "waited=%.1fs%s", (robot.clock.nanos() - startNs) / 1e9, reasons())
 
-    /** What [waitedNs] says it waited for, longest first; under 0.05 s is left out. */
+    /** What [waitedNs] says it waited for, longest first (under 0.05 s is left out), then any repeat presses. */
     private fun reasons(): String = waitedNs.entries.filter { it.value >= 50_000_000L }.sortedByDescending { it.value }
         .joinToString { String.format(Locale.US, "%s %.1fs", it.key, it.value / 1e9) }
         .let { if (it.isEmpty()) "" else " ($it)" }
+        .plus(if (presses > 1) " presses=$presses" else "")
+        .plus(overrodeNs?.let { String.format(Locale.US, ", kingshot after %.1fs", (it - startNs) / 1e9) } ?: "")
 
     /** The burst is over or something replaced it; one that timed out unfed is logged as it ends. */
     private fun recordEnd() {

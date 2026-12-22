@@ -155,6 +155,9 @@ class BurstTest {
         run(100.0)
         assertTrue(Scheduler.isScheduled(kingshot))
         assertFalse(Scheduler.isScheduled(shot))
+        assertTrue(burst.overriding)
+        run(2500.0)
+        assertTrue(events.toString(), events.first().contains(" override waited=") && !events.first().contains("presses"))
     }
 
     @Test
@@ -171,14 +174,53 @@ class BurstTest {
     }
 
     @Test
-    fun aKingshotReplacesAWaitingNormalShot() {
+    fun aKingshotPressTurnsTheWaitingShotIntoAKingshot() {
         burst.press(shot)
         run(500.0)
         assertNull(burst.fed)
+        assertFalse(burst.overriding)
         burst.press(burst.command(override = true), override = true)
-        run(500.0)
-        assertFalse(Scheduler.isScheduled(shot))
+        assertTrue(burst.overriding)
+        run(40.0)
+        assertTrue(Scheduler.isScheduled(shot))
         assertTrue(feeder.power > 0.0)
+        assertEquals(1, burst.count)
+    }
+
+    @Test
+    fun theShotAfterAKingshotIsNormalAgain() {
+        burst.press(shot)
+        run(500.0)
+        burst.press(burst.command(override = true), override = true)
+        while (Scheduler.isScheduled(shot)) run(20.0)
+        burst.press(shot)
+        run(1000.0)
+        assertFalse(burst.overriding)
+        assertNull(burst.fed)
+        ready = true
+        run(100.0)
+        assertTrue(events.toString(), events.last().startsWith("BURST 2 ") && events.last().endsWith(" waited=1.0s (turret 1.0s)"))
+    }
+
+    @Test
+    fun pressingAWaitingShotAgainDoesNotMakeTheFlywheelProveItsSpeedAgain() {
+        burst.press(shot)
+        run(600.0)
+        assertTrue(shooter.atSpeed)
+        burst.press(shot)
+        run(300.0) { assertTrue(shooter.atSpeed) }
+    }
+
+    @Test
+    fun pressingAWaitingShotAgainRestartsItsTimeLimit() {
+        burst.press(shot)
+        run(ShotTuningConfig.spinUpTimeoutMs - 500.0)
+        burst.press(shot)
+        run(1000.0)
+        assertTrue(Scheduler.isScheduled(shot))
+        assertEquals(1, burst.count)
+        run(ShotTuningConfig.spinUpTimeoutMs)
+        assertFalse(Scheduler.isScheduled(shot))
     }
 
     @Test
@@ -407,24 +449,40 @@ class BurstTest {
     }
 
     @Test
-    fun aShotReplacedBeforeItFedSaysWhatItWaitedFor() {
-        burst.press(shot)
-        run(600.0)
-        burst.press(burst.command(override = true), override = true)
-        run(500.0)
-        assertEquals("BURST 1 cancelled after 0.6s (turret 0.6s)", events.first())
-        assertTrue(events.toString(), events[1].startsWith("BURST 2 ") && events[1].contains(" override waited="))
-    }
-
-    @Test
-    fun pressingAWaitingShotAgainLogsTheOneItReplacedAndCountsAfresh() {
+    fun repeatPressesAreOneShotThatWaitedFromTheFirst() {
         burst.press(shot)
         run(600.0)
         burst.press(shot)
         run(400.0)
         burst.press(shot)
+        ready = true
         run(100.0)
-        assertEquals(listOf("BURST 1 cancelled after 0.6s (turret 0.6s)", "BURST 2 cancelled after 0.4s (turret 0.4s)"), events)
+        assertTrue(events.toString(), events.single().startsWith("BURST 1 distance=50.0 rpm="))
+        assertTrue(events.toString(), events.single().endsWith(" source=camera waited=1.0s (turret 1.0s) presses=3"))
+    }
+
+    @Test
+    fun aWaitingShotTurnedKingshotSaysWhen() {
+        burst.press(shot)
+        run(600.0)
+        burst.press(burst.command(override = true), override = true)
+        run(100.0)
+        assertTrue(events.toString(), events.single().endsWith(" source=camera override waited=0.6s (turret 0.6s) presses=2, kingshot after 0.6s"))
+    }
+
+    @Test
+    fun aCancelledShotSaysWhatItWaitedForAndTheNextCountsAfresh() {
+        burst.press(shot)
+        run(300.0)
+        burst.press(shot)
+        run(300.0)
+        Scheduler.cancel(shot)
+        burst.press(shot)
+        run(400.0)
+        ready = true
+        run(100.0)
+        assertEquals("BURST 1 cancelled after 0.6s (turret 0.6s) presses=2", events.first())
+        assertTrue(events.toString(), events[1].startsWith("BURST 2 ") && events[1].endsWith(" waited=0.4s (turret 0.4s)"))
     }
 
     @Test

@@ -184,7 +184,7 @@ these lines and the `MADE`/`HIGH`/`LOW` marks, matching `BURST <n>` and `MADE <n
 ```
 BURST 12 distance=44.2 rpm=2186 target=2170 hood=0.056 aimError=-0.73 source=camera waited=1.9s (turret 1.6s, flywheel fast 0.3s)
 BURST 12 done: fed 1.2s, aim off up to 4.1°, rpm down to 2010
-BURST 13 cancelled after 0.6s (turret 0.6s)
+BURST 13 distance=51.0 rpm=2230 target=2227 hood=0.056 aimError=5.10 source=camera override waited=2.0s (turret 1.9s) presses=4, kingshot after 1.9s
 BURST 14 not fed: never ready to fire, waited=4.0s (no goal 4.0s)
 ```
 
@@ -195,7 +195,11 @@ BURST 14 not fed: never ready to fire, waited=4.0s (no goal 4.0s)
   the flywheel and a turret far off its aim.
 - `done` covers the feed only (`cut off` if something stopped it): the furthest
   `aimErrorDeg` and the lowest `rpm`. Whether the balls went in isn't measured.
-- `cancelled`: another press or command replaced it before it fed.
+- `presses` counts the shoot buttons pressed while it waited, on either gamepad;
+  the wait is from the first. `kingshot after`: when gamepad2 R2 turned a normal
+  shot into an override (`commands/events` still calls it `Burst`). Presses that
+  do nothing (while it feeds, or a normal one while an override waits) aren't counted.
+- `BURST <n> cancelled after 0.6s (turret 0.6s)`: another command replaced it before it fed.
 - A burst still running when the op-mode stops logs no last line: Ivy's reset
   skips `end`.
 - Before 2026-12-22 only the first line (without `waited`) and `not fed` existed.

@@ -307,9 +307,11 @@ any match op-mode yet.
     the 2026-12-20 logs).
   - Teleop's shot buttons go through `Burst.press`, shared by both gamepads: a
     press while a burst feeds is ignored (starting over stopped the feeder for
-    about 0.23 s each time, 2026-12-20), a normal shot doesn't replace an
-    override still waiting, and any shot button held on either gamepad keeps
-    it feeding.
+    about 0.23 s each time, 2026-12-20). A press while one waits joins it and
+    restarts its time limit (starting over made the flywheel prove its speed
+    again, about 0.14 s each time); an override press turns it into an
+    override, and a normal press doesn't turn it back. Any shot button held on
+    either gamepad keeps it feeding.
 - The intake runs on a power (`collect`, `eject`, `manual`).
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
 - Match RED / Match BLUE and Shoot Test register them; `init` fails on a missing device.
