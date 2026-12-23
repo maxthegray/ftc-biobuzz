@@ -326,7 +326,8 @@ any match op-mode yet.
   `trimDeg` closes the loop on the encoder: with the turret still for 100 ms off a
   steady target by 0.5–20°, the whole shortfall is added in one jump, then again
   every 300 ms while it is still short (up to `maxTrimDeg`); drag and backlash
-  otherwise left it up to 11° short and never on target. A target 20° from where it was
+  otherwise left it up to 11° short and never on target. Short means short of every
+  target of the last 300 ms, so a move the servos haven't started on isn't trimmed. A target 20° from where it was
   learned resets it; it freezes through an encoder fault. `trimEnabled` off in
   Panels trusts the servos. Calibrate `forwardPosition` and `degPerPosition`
   in Turret Servo Test.
@@ -364,14 +365,16 @@ any match op-mode yet.
   `manualDeadband`) moves the target at up to `manualDegPerS`, only with no
   goal in view or while `override` (R3 in Match) is held. `CAMERA`: every
   new frame (~90 a second) puts the goal at the turret's angle (`angleDeg`) when its
-  image was taken (`LimelightSubsystem.captureNanos`, about 50 ms back, from a
-  1 s history of target, angle and robot heading) minus the goal's turn
+  image was taken (`LimelightSubsystem.captureNanos`, about 125 ms back when used, from a
+  1 s history of target, angle, robot heading and distance driven) minus the goal's turn
   (`GoalSighting.yawDeg`, not `tx`; see Vision), less the
-  robot's turn since (`goalAngleDeg`). The target jumps
+  robot's turn and driving since (`goalAngleDeg`). The driving is `robotVelocity` added
+  up, not the pose, so a tag fix can't jerk the aim; it needs the goal's `distanceIn`
+  (12 in or more). The target jumps
   straight there. While the goal is still (its field
   direction moving under `goalStillDegPerS`, `goalRateDegPerS`), errors under
   `cameraDeadbandDeg` are left alone, so it doesn't twitch; while it moves,
-  every frame corrects. Between frames the target follows the robot's turn. Comparing
+  every frame corrects. Between frames the target follows the robot's turn and driving. Comparing
   frames with where the turret really was (measured; the model without an
   encoder), not the command, is what keeps the servos' delay from making it
   overshoot. For the model: an under-estimated `servoLagMs` oscillates, an

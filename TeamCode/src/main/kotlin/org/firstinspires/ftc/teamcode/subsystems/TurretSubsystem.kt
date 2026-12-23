@@ -11,6 +11,7 @@ import com.qualcomm.robotcore.hardware.Servo
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
@@ -85,8 +86,8 @@ class TurretSubsystem(
     private var skippedReads = 0
     private var trimJumpedNs: Long? = null
     private var trimAtDeg = 0.0
-    private var trimSteadyDeg = Double.NaN
-    private var trimSteadySinceNs = 0L
+    /** When each [targetDeg] of the last [COMMAND_HOLD_NS] was read, oldest first. */
+    private val recentTargets = ArrayDeque<Pair<Long, Double>>()
 
     /** Where the aim is, without the lead: the camera and the robot's turn move this, never [targetDeg]. */
     private var aimDeg = 0.0
@@ -97,6 +98,13 @@ class TurretSubsystem(
     private var frameCaptureNs = 0L
     private var frameGoalDeg = Double.NaN
     private var frameHeadingDeg = 0.0
+    private var frameDistanceIn = Double.NaN
+    private var frameAxisX = 0.0
+    private var frameAxisY = 0.0
+
+    /** How far the turret's axis has driven, inches, in the frame [headingDeg] is measured in: from the velocity, so a pose correction doesn't move it. */
+    private var axisX = 0.0
+    private var axisY = 0.0
     private var lastFieldGoalDeg = Double.NaN
     private var onTargetSinceNs: Long? = null
 
@@ -316,9 +324,10 @@ class TurretSubsystem(
 
     /**
      * Closes the loop on the encoder: with the turret still for [TRIM_STILL_NS]
-     * and the target within [TRIM_STEADY_DEG] for [COMMAND_HOLD_NS], a shortfall
+     * and the targets of the last [COMMAND_HOLD_NS] within [TRIM_STEADY_DEG], a shortfall
      * over [TRIM_DEADBAND_DEG] and under [TRIM_WINDOW_DEG] is added to [trimDeg]
-     * whole, up to [TurretConfig.maxTrimDeg]. The next jump waits
+     * whole, up to [TurretConfig.maxTrimDeg]. The shortfall is measured from the
+     * nearest of those targets: the servos may still be on an older one. The next jump waits
      * [COMMAND_HOLD_NS] for the servos to start; a turret still short then gets
      * the rest added too, so a stuck one is pushed harder each time.
      * Drag differs along the travel, so a target [TRIM_RESET_DEG] from where
@@ -330,13 +339,14 @@ class TurretSubsystem(
             trimDeg = 0.0
             return
         }
-        if (trimSteadyDeg.isNaN() || abs(targetDeg - trimSteadyDeg) > TRIM_STEADY_DEG) {
-            trimSteadyDeg = targetDeg
-            trimSteadySinceNs = now
-        }
-        if (encoderFault || measuredDeg.isNaN() || stillNs < TRIM_STILL_NS || now - trimSteadySinceNs < COMMAND_HOLD_NS) return
+        recentTargets.addLast(now to targetDeg)
+        while (recentTargets.size > 1 && now - recentTargets[1].first >= COMMAND_HOLD_NS) recentTargets.removeFirst()
+        if (encoderFault || measuredDeg.isNaN() || stillNs < TRIM_STILL_NS || now - recentTargets.first().first < COMMAND_HOLD_NS) return
         if (trimJumpedNs?.let { now - it < COMMAND_HOLD_NS } == true) return
-        val errorDeg = targetDeg - measuredDeg
+        val low = recentTargets.minOf { it.second }
+        val high = recentTargets.maxOf { it.second }
+        if (high - low > TRIM_STEADY_DEG) return
+        val errorDeg = measuredDeg.coerceIn(low, high) - measuredDeg
         if (abs(errorDeg) <= TRIM_DEADBAND_DEG || abs(errorDeg) >= TRIM_WINDOW_DEG) return
         trimDeg = (trimDeg + errorDeg).coerceIn(-TurretConfig.maxTrimDeg, TurretConfig.maxTrimDeg)
         trimJumpedNs = now
@@ -391,14 +401,16 @@ class TurretSubsystem(
      * + robot heading, degrees CCW), for `GoalLock`. [captureNanos] is when the camera took the current frame's image
      * (`LimelightSubsystem.captureNanos`, `System.nanoTime`); [robotHeading]
      * is the robot's heading, radians CCW (`drive.pose.heading`). The image is
-     * about 50 ms old when it arrives, so its turn (`GoalSighting.yawDeg`,
+     * about 125 ms old when it is used, so its turn (`GoalSighting.yawDeg`,
      * not `tx`) is applied to where the
      * turret ([angleDeg]) and robot were then, not now, so the servos' delay
-     * can't make it overshoot. The target jumps straight to
+     * can't make it overshoot, and the robot's turn and driving since are taken
+     * off. The target jumps straight to
      * the goal and ignores errors under [TurretConfig.cameraDeadbandDeg].
      *
      * [robotVelocity] is the robot's field velocity, inches/s and radians/s
-     * (`drive.liveVelocity`; null means no lead), for [leadDeg]: the whole goal
+     * (`drive.liveVelocity`; null means no lead and no driving), for the driving
+     * since the image and [leadDeg]: the whole goal
      * motion in `CAMERA`, the robot's turn only in `HOLD`, none in `MANUAL`.
      */
     fun track(
@@ -418,10 +430,13 @@ class TurretSubsystem(
             val dt = lastLoopNs?.let { (now - it) / 1e9 } ?: 0.0
             if (lastLoopNs == null) modelDeg = targetDeg
             lastLoopNs = now
+            val sweptBeforeDeg = sweptDeg()
             val turnedDeg = updateHeading(robotHeading())
+            val velocity = robotVelocity()
+            addDriving(velocity, dt)
             modelServos(now, dt)
             angleDeg = realAngleDeg()
-            history.add(now, headingDeg, targetDeg, angleDeg)
+            history.add(AimHistory.Sample(now, headingDeg, targetDeg, angleDeg, axisX, axisY))
             if (zeroing(now)) {
                 aimMode = AimMode.ZEROING
                 aimDeg = 0.0
@@ -461,7 +476,7 @@ class TurretSubsystem(
                     aimAround(aimDeg + stick.coerceIn(-1.0, 1.0).curve(TurretConfig.manualExponent) * TurretConfig.manualDegPerS * dt)
                 }
                 AimMode.CAMERA -> {
-                    aimAround(aimDeg - turnedDeg)
+                    aimAround(aimDeg - turnedDeg + sweptDeg() - sweptBeforeDeg)
                     correctFromCamera(sighting!!, captureNs)
                 }
                 AimMode.ODOMETRY -> aimAround(odometryDeg + 360.0 * Math.round((aimDeg - odometryDeg) / 360.0))
@@ -472,9 +487,9 @@ class TurretSubsystem(
                 lastFieldGoalDeg = Double.NaN
                 goalRateDegPerS = 0.0
             }
-            goalAngleDeg = frameGoalDeg - (headingDeg - frameHeadingDeg)
-            leadDeg = leadFor(robotVelocity())
-            if (swingAround(aimDeg + leadDeg)) goalAngleDeg = frameGoalDeg - (headingDeg - frameHeadingDeg)
+            goalAngleDeg = goalNowDeg()
+            leadDeg = leadFor(velocity)
+            if (swingAround(aimDeg + leadDeg)) goalAngleDeg = goalNowDeg()
             if (aimMode == AimMode.ODOMETRY) goalAngleDeg = aimDeg
             aimErrorDeg = goalAngleDeg - angleDeg
             offAimDeg = if (aimErrorDeg.isNaN()) aimDeg - angleDeg else aimErrorDeg
@@ -526,8 +541,8 @@ class TurretSubsystem(
 
     /**
      * A new frame ([captureNs]) places the goal where the turret ([angleDeg]) and
-     * the robot pointed when its image was taken, less the robot's turn since.
-     * The aim jumps there.
+     * the robot pointed when its image was taken, less the robot's turn and
+     * driving since. The aim jumps there.
      */
     private fun correctFromCamera(sighting: GoalSighting, captureNs: Long) {
         if (captureNs == frameCaptureNs) return
@@ -536,13 +551,38 @@ class TurretSubsystem(
         val then = history.at(captureNs)
         frameGoalDeg = (then?.angleDeg ?: angleDeg) - sighting.yawDeg
         frameHeadingDeg = then?.headingDeg ?: headingDeg
+        frameDistanceIn = sighting.distanceIn ?: Double.NaN
+        frameAxisX = then?.axisX ?: axisX
+        frameAxisY = then?.axisY ?: axisY
         updateGoalRate(frameGoalDeg + frameHeadingDeg, sinceLastS)
         // Early in a swing the turret still sees the goal a whole turn from the aim.
-        val errorDeg = wrap180(frameGoalDeg - (headingDeg - frameHeadingDeg) - aimDeg)
-        frameGoalDeg = aimDeg + errorDeg + (headingDeg - frameHeadingDeg)
+        val errorDeg = wrap180(goalNowDeg() - aimDeg)
+        frameGoalDeg += aimDeg + errorDeg - goalNowDeg()
         val goalStill = abs(goalRateDegPerS) < TurretConfig.goalStillDegPerS
         if (goalStill && abs(errorDeg) < TurretConfig.cameraDeadbandDeg) return
         aimAround(aimDeg + errorDeg)
+    }
+
+    /** The last frame's goal, degrees CCW from the robot's front as it is now. */
+    private fun goalNowDeg(): Double = frameGoalDeg - (headingDeg - frameHeadingDeg) + sweptDeg()
+
+    /** How far the driving since the last frame's image has swept the goal, degrees CCW; 0 without a distance. */
+    private fun sweptDeg(): Double {
+        if (!frameGoalDeg.isFinite() || !(frameDistanceIn >= MIN_LEAD_DISTANCE_IN)) return 0.0
+        val thenRad = Math.toRadians(frameGoalDeg + frameHeadingDeg)
+        val x = frameDistanceIn * cos(thenRad) - (axisX - frameAxisX)
+        val y = frameDistanceIn * sin(thenRad) - (axisY - frameAxisY)
+        return wrap180(Math.toDegrees(atan2(y, x) - thenRad))
+    }
+
+    /** Adds [dt] seconds of driving at [field] to [axisX] and [axisY]. */
+    private fun addDriving(field: Velocity?, dt: Double) {
+        if (field == null || !field.vx.isFinite() || !field.vy.isFinite() || !field.omega.isFinite() || !lastRawHeadingRad.isFinite()) return
+        val robot = field.toTwist(lastRawHeadingRad)
+        val axisLeft = robot.vy + field.omega * RobotConfig.Turret.AXIS_FORWARD_IN
+        val headingRad = Math.toRadians(headingDeg)
+        axisX += (robot.vx * cos(headingRad) - axisLeft * sin(headingRad)) * dt
+        axisY += (robot.vx * sin(headingRad) + axisLeft * cos(headingRad)) * dt
     }
 
     /** Smooths the goal's field-direction change per frame into [goalRateDegPerS]. */
@@ -752,7 +792,7 @@ class TurretSubsystem(
         /** [updateTrim]: errors this big are a move still to come or a jam, not a shortfall. */
         const val TRIM_WINDOW_DEG = 20.0
 
-        /** [updateTrim]: the target counts as steady within this, wider than camera jitter (about ±0.3°). */
+        /** [updateTrim]: targets this close together count as steady, wider than camera jitter (about ±0.3°). */
         const val TRIM_STEADY_DEG = 2.0
 
         /** [updateTrim]: a target this far from where the trim was learned starts it over. */
@@ -772,18 +812,18 @@ class TurretSubsystem(
 }
 
 /**
- * The robot heading, turret target and turret angle of the last
- * [SPAN_NANOS], so a camera frame can be read against where things pointed
+ * The robot heading, turret target, turret angle and turret axis position of the last
+ * [SPAN_NANOS], so a camera frame can be read against where things were
  * when its image was taken, and the servo model can look up old targets.
  */
 private class AimHistory {
-    data class Sample(val nanos: Long, val headingDeg: Double, val targetDeg: Double, val angleDeg: Double)
+    data class Sample(val nanos: Long, val headingDeg: Double, val targetDeg: Double, val angleDeg: Double, val axisX: Double, val axisY: Double)
 
     private val samples = ArrayDeque<Sample>()
 
-    fun add(nanos: Long, headingDeg: Double, targetDeg: Double, angleDeg: Double) {
-        samples.addLast(Sample(nanos, headingDeg, targetDeg, angleDeg))
-        while (samples.size > 2 && nanos - samples[1].nanos > SPAN_NANOS) samples.removeFirst()
+    fun add(sample: Sample) {
+        samples.addLast(sample)
+        while (samples.size > 2 && sample.nanos - samples[1].nanos > SPAN_NANOS) samples.removeFirst()
     }
 
     /** The sample at [nanos], interpolated; the oldest or newest outside the history; null when empty. */
@@ -795,7 +835,14 @@ private class AimHistory {
         val b = samples[after]
         val t = (nanos - a.nanos).toDouble() / (b.nanos - a.nanos)
         fun lerp(x: Double, y: Double) = x + t * (y - x)
-        return Sample(nanos, lerp(a.headingDeg, b.headingDeg), lerp(a.targetDeg, b.targetDeg), lerp(a.angleDeg, b.angleDeg))
+        return Sample(
+            nanos,
+            lerp(a.headingDeg, b.headingDeg),
+            lerp(a.targetDeg, b.targetDeg),
+            lerp(a.angleDeg, b.angleDeg),
+            lerp(a.axisX, b.axisX),
+            lerp(a.axisY, b.axisY),
+        )
     }
 
     fun clear() = samples.clear()

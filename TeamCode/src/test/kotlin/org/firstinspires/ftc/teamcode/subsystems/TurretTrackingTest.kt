@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.subsystems
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.math.Velocity
+import kotlin.math.atan2
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
 import org.firstinspires.ftc.teamcode.core.sim.FakeClock
@@ -70,6 +71,9 @@ class TurretTrackingTest {
         tx = txDeg
         captureNs = clock.nanos() - (ageMs * 1e6).toLong()
     }
+
+    /** A frame whose image is taken in the next tick, so the robot hasn't moved since. */
+    private fun freshFrame(txDeg: Double) = frame(txDeg, ageMs = -20.0)
 
     private fun track() = Scheduler.schedule(
         turret.track(
@@ -174,6 +178,102 @@ class TurretTrackingTest {
             tick()
         }
         assertEquals(-30.0, turret.targetDeg, 1e-6)
+    }
+
+    /** Strafes left at 40 in/s past a goal [ahead] inches in front, seen once from the start, for [loops] of 20 ms. */
+    private fun strafePastAGoalAhead(loops: Int, ahead: Double? = 60.0) {
+        TurretConfig.leadEnabled = false
+        distanceIn = ahead
+        velocity = Velocity(0.0, 40.0, 0.0)
+        track()
+        tick()
+        captureNs = clock.nanos()
+        repeat(loops - 1) { tick() }
+        tx = 0.0
+        tick()
+    }
+
+    @Test
+    fun theDrivingSinceTheImageIsTakenOff() {
+        strafePastAGoalAhead(loops = 6)
+        val driven = 40.0 * 0.120
+        assertEquals(-Math.toDegrees(atan2(driven, 60.0)), turret.goalAngleDeg, 1e-6)
+        assertEquals(turret.goalAngleDeg, turret.targetDeg, 1e-6)
+    }
+
+    @Test
+    fun theAimKeepsUpWithTheDrivingBetweenFrames() {
+        strafePastAGoalAhead(loops = 1)
+        repeat(5) { tick() }
+        assertEquals(-Math.toDegrees(atan2(40.0 * 0.120, 60.0)), turret.goalAngleDeg, 1e-6)
+        assertEquals(turret.goalAngleDeg, turret.targetDeg, 1e-6)
+    }
+
+    @Test
+    fun drivingStraightAtTheGoalDoesNotMoveTheAim() {
+        velocity = Velocity(40.0, 0.0, 0.0)
+        TurretConfig.leadEnabled = false
+        distanceIn = 60.0
+        track()
+        tick()
+        frame(0.0)
+        repeat(6) { tick() }
+        assertEquals(0.0, turret.goalAngleDeg, 1e-9)
+    }
+
+    @Test
+    fun drivingWhileFacingSidewaysIsTakenOffInTheRobotsFrame() {
+        // Facing field +Y with the goal ahead of it; driving field +X is to the robot's right, so the goal goes left.
+        TurretConfig.leadEnabled = false
+        headingDeg = 90.0
+        distanceIn = 60.0
+        velocity = Velocity(40.0, 0.0, 0.0)
+        track()
+        tick()
+        frame(0.0)
+        repeat(6) { tick() }
+        assertEquals(Math.toDegrees(atan2(40.0 * 0.120, 60.0)), turret.goalAngleDeg, 1e-6)
+    }
+
+    @Test
+    fun aHeadingResetWhileDrivingDoesNotSwingTheAim() {
+        TurretConfig.leadEnabled = false
+        distanceIn = 60.0
+        velocity = Velocity(0.0, 40.0, 0.0)
+        track()
+        tick()
+        frame(0.0)
+        repeat(3) { tick() }
+        // The driver squares up to a heading 90° higher: the same driving now reads as field -X.
+        headingDeg = 90.0
+        turret.headingReset(Math.toRadians(90.0))
+        velocity = Velocity(-40.0, 0.0, 0.0)
+        repeat(3) { tick() }
+        assertEquals(-Math.toDegrees(atan2(40.0 * 0.120, 60.0)), turret.goalAngleDeg, 1e-6)
+    }
+
+    @Test
+    fun withoutADistanceTheDrivingIsNotTakenOff() {
+        strafePastAGoalAhead(loops = 6, ahead = null)
+        assertEquals(0.0, turret.goalAngleDeg, 1e-9)
+        assertEquals(0.0, turret.targetDeg, 1e-9)
+    }
+
+    @Test
+    fun aBadVelocityIsNotTakenForDriving() {
+        TurretConfig.leadEnabled = false
+        distanceIn = 60.0
+        track()
+        tick()
+        frame(0.0)
+        for (bad in listOf(null, Velocity(Double.NaN, 40.0, 0.0), Velocity(0.0, Double.POSITIVE_INFINITY, 0.0), Velocity(0.0, 40.0, Double.NaN))) {
+            velocity = bad
+            tick()
+            assertEquals(0.0, turret.goalAngleDeg, 1e-9)
+        }
+        velocity = Velocity(0.0, 40.0, 0.0)
+        tick()
+        assertEquals(-Math.toDegrees(atan2(40.0 * 0.020, 60.0)), turret.goalAngleDeg, 1e-6)
     }
 
     @Test
@@ -367,7 +467,7 @@ class TurretTrackingTest {
 
         // Facing +Y with the goal ahead, field -X is the robot's left: the goal sweeps right.
         velocity = Velocity(-30.0, 0.0, 0.0)
-        frame(0.0)
+        freshFrame(0.0)
         tick()
         assertEquals(-Math.toDegrees(30.0 / 60.0) * 0.1, turret.leadDeg, 1e-6)
 
@@ -383,7 +483,7 @@ class TurretTrackingTest {
         track()
         tick()
         velocity = Velocity(30.0, 0.0, 0.0)
-        frame(-90.0)
+        freshFrame(-90.0)
         tick()
         assertEquals(90.0, turret.goalAngleDeg, 1e-9)
         assertEquals(Math.toDegrees(30.0 / 60.0) * 0.1, turret.leadDeg, 1e-6)
@@ -433,7 +533,7 @@ class TurretTrackingTest {
         velocity = Velocity(30.0, 30.0, 2.0)
         track()
         tick()
-        frame(10.0)
+        freshFrame(10.0)
         tick()
         assertEquals(0.0, turret.leadDeg, 1e-9)
         assertEquals(-10.0, turret.targetDeg, 1e-9)
@@ -468,7 +568,7 @@ class TurretTrackingTest {
         velocity = Velocity(0.0, 30.0, Math.toRadians(50.0))
         track()
         tick()
-        frame(0.0)
+        freshFrame(0.0)
         tick()
         assertTrue(turret.leadDeg < -7.0)
         tx = null
@@ -605,7 +705,7 @@ class TurretTrackingTest {
         tick()
         // Facing the new +X with the goal ahead, field +Y is the robot's left: the goal sweeps right.
         velocity = Velocity(0.0, 30.0, 0.0)
-        frame(0.0)
+        freshFrame(0.0)
         tick()
         assertEquals(-Math.toDegrees(30.0 / 60.0) * 0.1, turret.leadDeg, 1e-6)
     }

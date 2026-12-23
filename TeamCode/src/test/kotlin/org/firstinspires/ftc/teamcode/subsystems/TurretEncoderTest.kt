@@ -623,6 +623,27 @@ class TurretEncoderTest {
         assertEquals(200.0, turret.measuredDeg, 1e-6)
     }
 
+    @Test
+    fun aSmallMoveTheServosHaveNotStartedYetIsNotTrimmed() {
+        startAt(0.0)
+        var target = 0.0
+        Scheduler.schedule(turret.aim { target })
+        follow = false
+        physicalDeg = 0.0
+        repeat(40) { tick() }
+        assertEquals(0.0, turret.trimDeg, 1e-9)
+
+        // The servos start 200 ms after the target moves.
+        target = 1.8
+        repeat(10) {
+            tick()
+            assertEquals(0.0, turret.trimDeg, 1e-9)
+        }
+        physicalDeg = 1.8
+        repeat(40) { tick() }
+        assertEquals(0.0, turret.trimDeg, 1e-9)
+    }
+
     /** True goal angle minus true turret angle, degrees: at the end of the steady motion, then from 0.5 s after it stops. */
     private class Trail(val steadyDeg: Double, val stopped: List<Double>) {
         val worstStoppedDeg get() = stopped.maxOf { abs(it) }
