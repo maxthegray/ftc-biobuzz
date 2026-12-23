@@ -346,6 +346,10 @@ class GoalLock(private val alliance: Alliance, private val clock: Clock = Clock.
     /** The CELL being aimed at, null when none of ours has been in view for [SWITCH_NANOS]. */
     val locked: Cell? get() = cell
 
+    /** The CELL last aimed at, kept after it is lost; null before the first. */
+    var lastCell: Cell? = null
+        private set
+
     /**
      * Our goal in [tags]. [cameraYawDeg] is where the camera pointed when
      * the image was taken, degrees CCW (turret angle + robot heading); NaN when
@@ -366,6 +370,7 @@ class GoalLock(private val alliance: Alliance, private val clock: Clock = Clock.
         val current = visible.maxBy { (_, seen) -> seen.map { it.tyDeg }.average() }.key
         if (current != cell) {
             cell = current
+            lastCell = current
             rowInField = null
             lockedSeenNs = now
         }

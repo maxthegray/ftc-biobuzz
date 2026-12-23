@@ -402,25 +402,29 @@ when it swings around: the aperture shuts and the screen shows
 `TURRET <n>° OFF`; hold the button and it feeds once the turret is back. A
 dead encoder or a jam keeps it shut too: raise `maxShotOffDeg` in Panels.
 
-The HIVE tags correct the odometry's x/y (`TagFixSubsystem`, channels
-`TagFix/*`) while the robot is under 10 in/s, turning under 15°/s and the
-turret is still and zeroed (`turret zeroing` in the first second or so). On the park guess (no auto handoff) square up and press
-**Triangle** first: Pose shows `press Triangle first` until then. The first
-fix waits for 5 agreeing frames in a row and snaps (a rejected, blocked or
-stale frame starts the count again); later ones pull 10% of the way.
+The HIVE tags place the robot (`TagFixSubsystem`, channels `TagFix/*`) the
+first time it is parked in view of them: robot and turret still for 0.3 s, the
+turret zeroed, 5 agreeing frames in a row (a rejected, blocked or stale frame
+starts the count again). After that Pose shows `trusting odometry`, and the pose
+jumps again only when the robot is parked and 5 in or more off
+(`TagFixConfig.offByIn`), as after a hit. On the park guess (no auto handoff) square up and press
+**Triangle** first: Pose shows `press Triangle first` until then.
 Only raised CELLs correct (`TagFixConfig.useLowered` off); the lowered fix is
 logged as `loweredResidualIn`. To check it: park on a tape-measured spot
 facing the HIVE and compare Pose's tag fix with the tape; then drive around,
-and `residualIn` should stay within an inch or two. A raised row too far from
+and `residualIn` should stay under 5 in. A raised row too far from
 or too close to the pivot (`raisedRowFromPivotIn`, 12.5 in, not measured)
 shows as a y error that flips sign between the two HIVE sides. `heading off
 by °` is the camera's view of the heading + turret error, not corrected.
 
 The pose is known after a tag fix snap or the auto handoff, as long as the
-Pinpoint hasn't faulted since and the pose is on the field. Once known, with the goal out of
-view for 300 ms the turret aims by odometry (`ODOMETRY` aim mode) at our
+Pinpoint hasn't faulted since and the pose is on the field. With the goal
+out of view the turret keeps following where it last saw it, driving and turning
+taken off (`REMEMBERED` aim mode), for 8 s (`TurretConfig.rememberMs`), until the
+operator turns the turret or the robot crosses to the other CELL's half. After
+that, once the pose is known, it aims by odometry (`ODOMETRY` aim mode) at our
 CELL on the robot's half, assumed raised, as the autos do; before that it
-holds. Nothing is remembered from the camera. Bursts use the camera's
+holds. A burst never fires at a remembered goal: it waits to see it. Bursts use the camera's
 distance; only with the Limelight disconnected do they use that CELL's
 odometry distance and fire once the turret is on it (`source=odometry` in the
 `BURST` event), and only with a known pose. The flywheel spins for that

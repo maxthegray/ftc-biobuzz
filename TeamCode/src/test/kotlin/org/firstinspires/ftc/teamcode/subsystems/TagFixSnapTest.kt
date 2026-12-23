@@ -18,7 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The first tag fix snaps only after five fresh frames in a row agree. */
+/** A tag fix snaps only while parked, after five fresh frames in a row agree: the first one, then only when it is far off the odometry. */
 class TagFixSnapTest {
 
     private val robotX = 40.0
@@ -45,13 +45,13 @@ class TagFixSnapTest {
         }
         assertTrue(localizer.ready)
         robot.start()
-        tick()
+        repeat(20) { tick() }
     }
 
     /** What the camera reports for raised tag [id] seen from the robot (turret at 0°). */
-    private fun sighting(id: Int): TagSighting {
+    private fun sighting(id: Int, x: Double = robotX): TagSighting {
         val tag = TagFix.tagField(id, raised = true)!!
-        val dx = tag.x - robotX
+        val dx = tag.x - x
         val dy = tag.y - robotY
         val forward = dx * cos(headingRad) + dy * sin(headingRad) - RobotConfig.Turret.AXIS_FORWARD_IN
         val left = -dx * sin(headingRad) + dy * cos(headingRad)
@@ -61,10 +61,14 @@ class TagFixSnapTest {
 
     private val good = (34..37).map { sighting(it) }
 
+    /** What the camera reports with the robot really [inches] further along x than the odometry says. */
+    private fun off(inches: Double) = (34..37).map { sighting(it, robotX + inches) }
+
     private fun tick() {
         hardware.clock.advanceMs(20.0)
         robot.loop()
         tagFix.periodic()
+        tagFix.writeHardware()
     }
 
     private fun frame(tags: List<TagSighting> = good) {
@@ -129,6 +133,59 @@ class TagFixSnapTest {
         assertFalse(tagFix.snapped)
         frame()
         assertTrue(tagFix.snapped)
+    }
+
+    private fun snap() {
+        repeat(5) { frame() }
+        assertTrue(tagFix.snapped)
+        assertEquals(1, tagFix.writes)
+        repeat(3) { frame() }
+    }
+
+    @Test
+    fun afterTheFirstFixASmallErrorIsLeftToTheOdometry() {
+        snap()
+        repeat(50) { frame(off(4.0)) }
+        assertEquals(1, tagFix.writes)
+        assertEquals(robotX, drive.pose.x(), 0.01)
+        assertEquals("trusting odometry", tagFix.status)
+        assertEquals(4.0, tagFix.residualIn, 0.01)
+    }
+
+    @Test
+    fun parkedAndFarOffTheOdometryIsFixedInOneJump() {
+        snap()
+        repeat(4) { frame(off(7.0)) }
+        assertEquals(1, tagFix.writes)
+        frame(off(7.0))
+        assertEquals(2, tagFix.writes)
+        repeat(50) { frame(off(7.0)) }
+        assertEquals(2, tagFix.writes)
+        assertEquals(robotX + 7.0, drive.pose.x(), 0.01)
+        assertEquals(robotY, drive.pose.y(), 0.01)
+    }
+
+    @Test
+    fun aRollingRobotIsNotFixed() {
+        snap()
+        hardware.localizer.measuredVelocity = Velocity(4.0, 0.0, 0.0)
+        repeat(50) { frame(off(7.0)) }
+        assertEquals(1, tagFix.writes)
+        assertEquals("not parked", tagFix.status)
+    }
+
+    /** The picture is about 125 ms old: one taken while still rolling must not count. */
+    @Test
+    fun aRobotThatJustStoppedIsNotFixedYet() {
+        snap()
+        hardware.localizer.measuredVelocity = Velocity(30.0, 0.0, 0.0)
+        frame()
+        hardware.localizer.measuredVelocity = Velocity.zero()
+        repeat(12) { frame(off(7.0)) }
+        assertEquals("not parked", tagFix.status)
+        assertEquals(1, tagFix.writes)
+        repeat(10) { frame(off(7.0)) }
+        assertEquals(2, tagFix.writes)
     }
 
     /** Log 20261219-224007: while the turret still turned to the front, taken as 0°, 50 frames agreed on a spot 37 in off. */

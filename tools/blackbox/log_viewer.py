@@ -106,7 +106,9 @@ STATUS_CHANNELS = {"Drive": ("driveMode", "velocity", "Drive/motors/power"), "In
                    "Shooter": ("Shooter/targetRpm", "Shooter/atSpeed", "Transfer/waitingOn", *APERTURE),
                    "Turret": ("Turret/aimMode", "Turret/onTarget")}
 # MANUAL is the stick input; Red Teleop feeds it the scan that looks for the goal.
-TURRET_STATUS = {"CAMERA": "Camera aim", "ODOMETRY": "Odometry aim", "MANUAL": "Seeking", "HOLD": "Holding", "ZEROING": "Zeroing"}
+TURRET_STATUS = {"CAMERA": "Camera aim", "REMEMBERED": "Remembered aim", "ODOMETRY": "Odometry aim", "MANUAL": "Seeking", "HOLD": "Holding", "ZEROING": "Zeroing"}
+
+TURRET_LOCKED = {"CAMERA": "Locked", "REMEMBERED": "Locked (remembered)", "ODOMETRY": "Locked (odometry)"}
 
 
 def subsystem_status(now, coasted, teleop):
@@ -127,7 +129,7 @@ def subsystem_status(now, coasted, teleop):
             else "Waiting" if waiting else None,
             "Shooter": None if number(now.get("Shooter/targetRpm")) <= 0 else "Shooting" if aperture_open and not waiting
             else "Ready" if now.get("Shooter/atSpeed") is True else "Spinning up",
-            "Turret": ("Locked (odometry)" if aim == "ODOMETRY" else "Locked") if locked and aim in ("CAMERA", "ODOMETRY")
+            "Turret": TURRET_LOCKED[aim] if locked and aim in TURRET_LOCKED
             else TURRET_STATUS.get(aim)}
 
 

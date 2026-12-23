@@ -31,6 +31,7 @@ class TurretTrackingTest {
     private var stick = 0.0
     private var overrideHeld = false
     private var odometryDeg = Double.NaN
+    private var remembering = false
 
     @Before
     fun setUp() {
@@ -48,6 +49,7 @@ class TurretTrackingTest {
         TurretConfig.manualDegPerS = 200.0
         TurretConfig.manualExponent = 1.0
         TurretConfig.manualDeadband = 0.1
+        TurretConfig.rememberMs = 2000.0
         val hardwareMap = FakeHardwareMap()
         RobotConfig.Turret.SERVOS.forEachIndexed { i, name -> hardwareMap.put(name, servos[i].device) }
         turret.init(hardwareMap)
@@ -84,6 +86,7 @@ class TurretTrackingTest {
             manual = { stick },
             override = { overrideHeld },
             odometryGoal = { odometryDeg },
+            remember = { remembering },
         ),
     )
 
@@ -318,6 +321,169 @@ class TurretTrackingTest {
         frame(5.0)
         tick()
         assertEquals(AimMode.CAMERA, turret.aimMode)
+    }
+
+    /** Tracks a goal [ahead] inches in front, then loses it; the turret remembers it. */
+    private fun loseAGoalAhead(ahead: Double? = 60.0) {
+        remembering = true
+        distanceIn = ahead
+        track()
+        tick()
+        freshFrame(0.0)
+        tick()
+        tick()
+        assertEquals(AimMode.CAMERA, turret.aimMode)
+        tx = null
+    }
+
+    @Test
+    fun aLostGoalIsFollowedAsTheRobotDrivesAndTurns() {
+        loseAGoalAhead()
+        velocity = Velocity(0.0, 40.0, 0.0)
+        repeat(50) { tick() }
+
+        assertEquals(AimMode.REMEMBERED, turret.aimMode)
+        assertEquals(Math.toDegrees(atan2(-40.0, 60.0)), turret.goalAngleDeg, 0.1)
+        assertEquals(Math.hypot(40.0, 60.0), turret.goalDistanceIn, 0.1)
+
+        velocity = Velocity.zero()
+        headingDeg = 20.0
+        repeat(40) { tick() }
+        assertEquals(AimMode.REMEMBERED, turret.aimMode)
+        assertEquals(Math.toDegrees(atan2(-40.0, 60.0)) - 20.0, turret.targetDeg, 0.1)
+        assertTrue(turret.onTarget)
+    }
+
+    @Test
+    fun aRememberedGoalIsNotOneInView() {
+        loseAGoalAhead()
+        repeat(20) { tick() }
+        assertEquals(AimMode.REMEMBERED, turret.aimMode)
+        assertTrue(turret.goalTxDeg.isNaN())
+        assertFalse(turret.goalCentred)
+    }
+
+    @Test
+    fun aGoalSeenAgainDoesNotCountAsMoving() {
+        loseAGoalAhead()
+        repeat(20) { tick() }
+        freshFrame(6.0)
+        tick()
+        assertEquals(AimMode.CAMERA, turret.aimMode)
+        assertEquals(0.0, turret.goalRateDegPerS, 1e-9)
+    }
+
+    @Test
+    fun theDistanceFollowsTheDrivingBetweenFrames() {
+        distanceIn = 60.0
+        velocity = Velocity(50.0, 0.0, 0.0)
+        track()
+        tick()
+        freshFrame(0.0)
+        tick()
+        assertEquals(60.0, turret.goalDistanceIn, 1e-6)
+        repeat(5) { tick() }
+        assertEquals(AimMode.CAMERA, turret.aimMode)
+        assertEquals(55.0, turret.goalDistanceIn, 1e-6)
+    }
+
+    @Test
+    fun drivingPastARememberedGoalIsLed() {
+        loseAGoalAhead()
+        velocity = Velocity(0.0, 40.0, 0.0)
+        tick()
+        assertEquals(AimMode.REMEMBERED, turret.aimMode)
+        assertEquals(-Math.toDegrees(40.0 / 60.0) * 0.1, turret.leadDeg, 0.05)
+    }
+
+    @Test
+    fun aRememberedGoalComesBeforeOdometryUntilItIsTooOld() {
+        loseAGoalAhead()
+        odometryDeg = 30.0
+        repeat(95) { tick() }
+        assertEquals(AimMode.REMEMBERED, turret.aimMode)
+        assertEquals(0.0, turret.targetDeg, 0.1)
+
+        repeat(10) { tick() }
+        assertEquals(AimMode.ODOMETRY, turret.aimMode)
+        assertEquals(30.0, turret.targetDeg, 1e-6)
+        assertTrue(turret.goalDistanceIn.isNaN())
+    }
+
+    @Test
+    fun theStickDropsARememberedGoal() {
+        loseAGoalAhead()
+        tick()
+        stick = 1.0
+        repeat(5) { tick() }
+        assertEquals(AimMode.MANUAL, turret.aimMode)
+        assertTrue(turret.goalDistanceIn.isNaN())
+        stick = 0.0
+        tick()
+        assertEquals(AimMode.HOLD, turret.aimMode)
+    }
+
+    @Test
+    fun losingOdometryDropsARememberedGoal() {
+        loseAGoalAhead()
+        tick()
+        velocity = null
+        tick()
+        assertEquals(AimMode.HOLD, turret.aimMode)
+        velocity = Velocity.zero()
+        tick()
+        assertEquals(AimMode.HOLD, turret.aimMode)
+    }
+
+    @Test
+    fun aGoalWithoutADistanceIsNotRemembered() {
+        loseAGoalAhead(ahead = null)
+        tick()
+        assertEquals(AimMode.HOLD, turret.aimMode)
+    }
+
+    @Test
+    fun aGoalIsRememberedOnlyWhenAsked() {
+        loseAGoalAhead()
+        remembering = false
+        odometryDeg = 30.0
+        tick()
+        assertEquals(AimMode.ODOMETRY, turret.aimMode)
+    }
+
+    @Test
+    fun aRememberedGoalSwingsTheTurretAroundAtTheEndOfItsReach() {
+        val turret = TurretSubsystem(clock, travel = { -200.0..200.0 }, servoPositions = 0.0..1.0)
+        val hardwareMap = FakeHardwareMap()
+        RobotConfig.Turret.SERVOS.forEachIndexed { i, name -> hardwareMap.put(name, servos[i].device) }
+        turret.init(hardwareMap)
+        Scheduler.schedule(
+            turret.track(
+                goal = { tx?.let { GoalSighting(listOf(34), it, 10.0, yawDeg = it, distanceIn = 60.0) } },
+                captureNanos = { captureNs },
+                robotHeading = { Math.toRadians(headingDeg) },
+                robotVelocity = { velocity },
+                remember = { true },
+            ),
+        )
+        fun step() {
+            clock.advanceMs(20.0)
+            turret.periodic()
+            Scheduler.execute()
+            turret.writeHardware()
+        }
+        step()
+        freshFrame(0.0)
+        step()
+        tx = null
+        repeat(70) {
+            headingDeg += 3.0
+            step()
+        }
+        repeat(5) { step() }
+        assertEquals(AimMode.REMEMBERED, turret.aimMode)
+        assertEquals(150.0, turret.targetDeg, 0.1)
+        assertEquals(150.0, turret.goalAngleDeg, 0.1)
     }
 
     @Test

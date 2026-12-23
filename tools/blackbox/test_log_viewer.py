@@ -404,10 +404,11 @@ class StatusTest(unittest.TestCase):
                          self.spans(records))
 
     def test_the_turret_locks_on_target_and_seeks_on_the_stick(self):
-        records = {"Turret/aimMode": seconds((0, "MANUAL"), (1, "CAMERA"), (3, "ODOMETRY"), (4, "NONE")),
-                   "Turret/onTarget": seconds((0, False), (2, True), (3.5, True))}
+        records = {"Turret/aimMode": seconds((0, "MANUAL"), (1, "CAMERA"), (3, "ODOMETRY"), (4, "REMEMBERED"), (6, "NONE")),
+                   "Turret/onTarget": seconds((0, False), (2, True), (3.5, True), (5, False))}
         self.assertEqual([("Turret", "Seeking", 0, 1), ("Turret", "Camera aim", 1, 2), ("Turret", "Locked", 2, 3),
-                          ("Turret", "Locked (odometry)", 3, 4)], self.spans(records))
+                          ("Turret", "Locked (odometry)", 3, 4), ("Turret", "Locked (remembered)", 4, 5), ("Turret", "Remembered aim", 5, 6)],
+                         self.spans(records))
 
 
 class FeedWaitTest(unittest.TestCase):

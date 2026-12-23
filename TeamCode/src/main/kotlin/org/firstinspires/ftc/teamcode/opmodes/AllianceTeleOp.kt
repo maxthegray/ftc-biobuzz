@@ -68,13 +68,16 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Each fed burst logs `BURST <n> distance rpm target hood aimError` at feed
  * start, with `rpm` measured; every loop of a burst is logged.
  *
- * The HIVE tags correct the odometry's x/y ([TagFixSubsystem]) whenever the
- * robot and turret are nearly still. On the park guess (no auto handoff),
- * square up and press Triangle first.
+ * The HIVE tags place the robot ([TagFixSubsystem]) the first time it is
+ * parked in view of them, then again only when it is parked and well off. On
+ * the park guess (no auto handoff), square up and press Triangle first.
  *
- * Once the pose is known (a tag fix snap or the auto handoff), with the goal
- * out of view for [ODOMETRY_DELAY_MS] the turret aims by odometry at our CELL on
- * the robot's half, assumed raised, as in auto; before that it holds. Only
+ * A goal that leaves the view is remembered for [TurretConfig.rememberMs]: the
+ * turret and flywheel follow where it must be now, but a burst still waits to
+ * see it. The operator turning the turret, or the robot crossing to the other
+ * CELL's half, drops it. With no goal seen for [ODOMETRY_DELAY_MS] or remembered,
+ * the turret aims by odometry at our CELL on the robot's half, assumed raised, as
+ * in auto, once the pose is known (a tag fix snap or the auto handoff); before that it holds. Only
  * with the Limelight disconnected does a burst shoot by odometry: that CELL's
  * distance, and ready once the turret is on it. A Pinpoint fault or a pose
  * off the field makes the pose unknown again. With the camera's distance
@@ -92,6 +95,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
     private lateinit var intake: IntakeSubsystem
     private lateinit var flower: FlowerSubsystem
     private lateinit var tagFix: TagFixSubsystem
+    private lateinit var goalLock: GoalLock
     private lateinit var burst: Burst
     private lateinit var burstCommand: Command
     private lateinit var overrideCommand: Command
@@ -114,12 +118,12 @@ abstract class AllianceTeleOp : TeleOpBase() {
         intake = robot.register(IntakeSubsystem())
         flower = robot.register(FlowerSubsystem())
         tagFix = robot.register(TagFixSubsystem(limelight, turret, drive, localizer, robot.clock) { headingKnown })
-        val goalLock = GoalLock(alliance, robot.clock)
+        goalLock = GoalLock(alliance, robot.clock)
         driverBuzz = DriverBuzz(driver.raw, robot.clock)
 
         turret.defaultCommand = trackGoal(turret, limelight, { tags, yaw ->
             goalLock.goal(tags, yaw)
-        }, manual = ::operatorTurn, override = { abs(operatorTurn()) > TurretConfig.manualDeadband }, odometryGoal = ::odometryAim)
+        }, manual = ::operatorTurn, override = { abs(operatorTurn()) > TurretConfig.manualDeadband }, odometryGoal = ::odometryAim, remember = ::rememberGoal)
         intake.defaultCommand = intake.manual(::intakeByHand)
         transfer.defaultCommand = transfer.manual(power = ::feederByHand, open = { operator.held(Button.CIRCLE) })
 
@@ -157,7 +161,6 @@ abstract class AllianceTeleOp : TeleOpBase() {
         operator.button(Button.L1).onTrue(instant { mark("LOW") })
     }
 
-    /** Where odometry puts the remembered goal, once the camera has lost it for [ODOMETRY_DELAY_MS]; else NaN. */
     /** Gamepad2 right stick X, CCW positive: turns the turret, over the camera too. */
     private fun operatorTurn(): Double = -operator.rightStickX
 
@@ -170,10 +173,15 @@ abstract class AllianceTeleOp : TeleOpBase() {
         goalBuzzNs = robot.clock.nanos()
     }
 
+    /** Where odometry puts our CELL, once the camera has lost the goal for [ODOMETRY_DELAY_MS]; else NaN. */
     private fun odometryAim(): Double {
         if (turret.goalTxDeg.isFinite()) goalSeenNs = robot.clock.nanos()
         return if (msSince(goalSeenNs) < ODOMETRY_DELAY_MS) Double.NaN else odometryBearingDeg()
     }
+
+    /** Until the robot crosses to the other CELL's half (from a known pose): that one comes into view next, about 30° away. */
+    private fun rememberGoal(): Boolean =
+        !cameraOff && (!poseKnown || goalLock.lastCell == GoalAim.cellOnHalf(drive.pose, alliance))
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
 

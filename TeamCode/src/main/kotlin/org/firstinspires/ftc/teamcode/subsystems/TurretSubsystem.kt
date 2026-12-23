@@ -14,6 +14,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.hypot
 import kotlin.math.sin
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Clock
@@ -30,6 +31,9 @@ enum class AimMode {
 
     /** The camera sees the goal and the turret points at it. */
     CAMERA,
+
+    /** No stick, no goal in view: the turret points at the last goal the camera saw, moved along with the robot's driving and turning since. */
+    REMEMBERED,
 
     /** No stick, no goal in view: the turret points where odometry puts the goal. */
     ODOMETRY,
@@ -184,7 +188,7 @@ class TurretSubsystem(
 
     /**
      * Where the goal is now, degrees CCW from the robot's front: the camera's
-     * last frame, corrected for how far the turret and robot turned since its
+     * last frame, corrected for how far the turret and robot turned and drove since its
      * image was taken, or in `ODOMETRY` where odometry puts it. NaN without a goal.
      */
     var goalAngleDeg: Double = Double.NaN
@@ -214,7 +218,10 @@ class TurretSubsystem(
     /** [offAimDeg] is within [TurretConfig.maxShotOffDeg]: past it nothing may shoot, not even an override. */
     val nearAim: Boolean get() = abs(offAimDeg) <= TurretConfig.maxShotOffDeg
 
-    /** Horizontal distance from the turret axis to the CELL opening's centre while tracking a centred goal, else NaN. */
+    /**
+     * Horizontal distance from the turret axis to the CELL opening's centre: the camera's
+     * last frame less the driving since, in `CAMERA` and `REMEMBERED`. NaN without one.
+     */
     var goalDistanceIn: Double = Double.NaN
         private set
 
@@ -391,7 +398,11 @@ class TurretSubsystem(
      * stick (-1..1, CCW positive) past [TurretConfig.manualDeadband] turns it
      * at up to [TurretConfig.manualDegPerS]; with neither it holds its field
      * direction, unless [odometryGoal] (degrees CCW from the robot's front;
-     * NaN for none) says where the goal is: then it points there. At the end
+     * NaN for none) says where the goal is: then it points there. While
+     * [remember] holds, a goal that leaves the view comes first for
+     * [TurretConfig.rememberMs]: its last frame, moved along with the robot's
+     * driving and turning (`REMEMBERED`), until the stick turns the turret or
+     * [robotVelocity] is lost. At the end
      * of its reach (with [leadDeg]) it swings 360° back and carries on.
      * Given [preferredDeg] (an auto's next shot angle; NaN for none), of the
      * angles that point the same way it takes the one nearest it, so the
@@ -411,7 +422,7 @@ class TurretSubsystem(
      * [robotVelocity] is the robot's field velocity, inches/s and radians/s
      * (`drive.liveVelocity`; null means no lead and no driving), for the driving
      * since the image and [leadDeg]: the whole goal
-     * motion in `CAMERA`, the robot's turn only in `HOLD`, none in `MANUAL`.
+     * motion in `CAMERA` and `REMEMBERED`, the robot's turn only in `HOLD`, none in `MANUAL`.
      */
     fun track(
         goal: (cameraYawDeg: Double) -> GoalSighting?,
@@ -422,6 +433,7 @@ class TurretSubsystem(
         override: () -> Boolean = { false },
         odometryGoal: () -> Double = { Double.NaN },
         preferredDeg: () -> Double = { Double.NaN },
+        remember: () -> Boolean = { false },
     ): Command = logged(
         "Turret track",
         infinite {
@@ -459,7 +471,6 @@ class TurretSubsystem(
             val sighting = goal(cameraYawDeg)?.takeIf { it.yawDeg.isFinite() }
             goalTxDeg = sighting?.txDeg ?: Double.NaN
             goalCentred = sighting?.centred ?: false
-            goalDistanceIn = sighting?.distanceIn ?: Double.NaN
             goalHeightIn = sighting?.heightIn ?: Double.NaN
             val stick = manual().takeIf { it.isFinite() } ?: 0.0
             val steering = abs(stick) > TurretConfig.manualDeadband && (sighting == null || override())
@@ -468,6 +479,7 @@ class TurretSubsystem(
             aimMode = when {
                 steering -> AimMode.MANUAL
                 sighting != null -> AimMode.CAMERA
+                remember() && velocity != null && remembered(now) -> AimMode.REMEMBERED
                 odometryDeg.isFinite() -> AimMode.ODOMETRY
                 else -> AimMode.HOLD
             }
@@ -479,15 +491,17 @@ class TurretSubsystem(
                     aimAround(aimDeg - turnedDeg + sweptDeg() - sweptBeforeDeg)
                     correctFromCamera(sighting!!, captureNs)
                 }
+                AimMode.REMEMBERED -> aimAround(goalNowDeg())
                 AimMode.ODOMETRY -> aimAround(odometryDeg + 360.0 * Math.round((aimDeg - odometryDeg) / 360.0))
                 else -> aimAround(aimDeg - turnedDeg)
             }
             if (aimMode != AimMode.CAMERA) {
-                frameGoalDeg = Double.NaN
+                if (aimMode != AimMode.REMEMBERED) frameGoalDeg = Double.NaN
                 lastFieldGoalDeg = Double.NaN
                 goalRateDegPerS = 0.0
             }
             goalAngleDeg = goalNowDeg()
+            goalDistanceIn = distanceNowIn().takeIf { it.isFinite() } ?: sighting?.distanceIn ?: Double.NaN
             leadDeg = leadFor(velocity)
             if (swingAround(aimDeg + leadDeg)) goalAngleDeg = goalNowDeg()
             if (aimMode == AimMode.ODOMETRY) goalAngleDeg = aimDeg
@@ -566,13 +580,27 @@ class TurretSubsystem(
     /** The last frame's goal, degrees CCW from the robot's front as it is now. */
     private fun goalNowDeg(): Double = frameGoalDeg - (headingDeg - frameHeadingDeg) + sweptDeg()
 
+    /** The last frame's goal is recent enough, with a distance to move it by, to aim at without seeing it. */
+    private fun remembered(now: Long): Boolean =
+        frameGoalDeg.isFinite() && frameDistanceIn >= MIN_LEAD_DISTANCE_IN && now - frameCaptureNs <= TurretConfig.rememberMs * 1e6
+
     /** How far the driving since the last frame's image has swept the goal, degrees CCW; 0 without a distance. */
     private fun sweptDeg(): Double {
         if (!frameGoalDeg.isFinite() || !(frameDistanceIn >= MIN_LEAD_DISTANCE_IN)) return 0.0
+        val (x, y) = goalFromAxis()
+        return wrap180(Math.toDegrees(atan2(y, x)) - frameGoalDeg - frameHeadingDeg)
+    }
+
+    /** How far the last frame's goal is from the turret axis now, inches; NaN without one. */
+    private fun distanceNowIn(): Double {
+        val (x, y) = goalFromAxis()
+        return hypot(x, y)
+    }
+
+    /** The last frame's goal from the turret axis as it is now, inches, in the [headingDeg] frame. */
+    private fun goalFromAxis(): Pair<Double, Double> {
         val thenRad = Math.toRadians(frameGoalDeg + frameHeadingDeg)
-        val x = frameDistanceIn * cos(thenRad) - (axisX - frameAxisX)
-        val y = frameDistanceIn * sin(thenRad) - (axisY - frameAxisY)
-        return wrap180(Math.toDegrees(atan2(y, x) - thenRad))
+        return frameDistanceIn * cos(thenRad) - (axisX - frameAxisX) to frameDistanceIn * sin(thenRad) - (axisY - frameAxisY)
     }
 
     /** Adds [dt] seconds of driving at [field] to [axisX] and [axisY]. */
@@ -606,7 +634,7 @@ class TurretSubsystem(
         if (field == null || !TurretConfig.leadEnabled || aimMode == AimMode.MANUAL) return 0.0
         if (!field.vx.isFinite() || !field.vy.isFinite() || !field.omega.isFinite()) return 0.0
         var radPerS = -field.omega
-        if (aimMode == AimMode.CAMERA && lastRawHeadingRad.isFinite() && goalAngleDeg.isFinite() && goalDistanceIn.isFinite() && goalDistanceIn >= MIN_LEAD_DISTANCE_IN) {
+        if ((aimMode == AimMode.CAMERA || aimMode == AimMode.REMEMBERED) && lastRawHeadingRad.isFinite() && goalAngleDeg.isFinite() && goalDistanceIn.isFinite() && goalDistanceIn >= MIN_LEAD_DISTANCE_IN) {
             val robot = field.toTwist(lastRawHeadingRad)
             val axisLeft = robot.vy + field.omega * RobotConfig.Turret.AXIS_FORWARD_IN
             val goalRad = Math.toRadians(goalAngleDeg)
@@ -918,6 +946,9 @@ object TurretConfig {
 
     /** Further than this off its aim, degrees, the aperture stays shut, even for an override ([TurretSubsystem.nearAim]). */
     @JvmField var maxShotOffDeg = 15.0
+
+    /** How long a goal out of view is remembered, ms: the longest the tags were out of view on Dec 20 was 6.6 s. */
+    @JvmField var rememberMs = 8000.0
 
     /** Turret speed at full operator stick, degrees/second. */
     @JvmField var manualDegPerS = 230.0

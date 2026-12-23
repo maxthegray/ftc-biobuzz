@@ -11,14 +11,18 @@ import org.firstinspires.ftc.teamcode.vision.TagFixConfig
 
 /**
  * Corrects the odometry's x/y from the HIVE tags ([TagFix]), so the turret can
- * aim by odometry when the camera can't see the goal. A new Limelight frame
- * corrects only while the localizer is ready, the heading is known
- * ([headingKnown]: not the park guess), the turret encoder is healthy and zeroed and the
- * robot and turret are nearly still (frame latency isn't compensated). The
- * first fix snaps the pose once [SNAP_FRAMES] new frames in a row agree (a
- * rejected, blocked or stale frame starts the count again); after
- * that each pulls it [TagFixConfig.gain] of the way. Writes x/y only, at most
- * every [WRITE_MS], and skips frames until the odometry reads the write back
+ * aim by odometry when the camera can't see the goal. The first fix places the
+ * robot; after that the odometry is trusted, and a fix is only taken where it is
+ * [TagFixConfig.offByIn] or more off (a hit, wheel slip, a bad first fix).
+ * Taking every frame's fix kept the pose hopping: each spot on the field gives
+ * a slightly different answer.
+ *
+ * A fix is taken only while the localizer is ready, the heading is known
+ * ([headingKnown]: not the park guess), the turret encoder is healthy and zeroed
+ * and the robot and turret have been still for [PARKED_NS], longer than the
+ * image is old. It takes [SNAP_FRAMES] new frames in a row that agree (a
+ * rejected, blocked or stale frame starts the count again) and writes x/y
+ * only, in one jump. Frames are skipped until the odometry reads the write back
  * (or [READBACK_MS] passes), so a stale read isn't corrected twice. Logs
  * the raised and lowered fixes and how far each is from
  * the odometry whether or not it corrects.
@@ -69,23 +73,21 @@ class TagFixSubsystem(
         private set
 
     private var lastFrameNanos = 0L
-    private var lastTurretDeg = Double.NaN
-    private var lastTickNs = 0L
-    private var turretDegPerS = Double.NaN
+    private var parkedTurretDeg = Double.NaN
+    private var parkedSinceNs = 0L
     private var candidate: TagFix.FieldPoint? = null
     private var agreeing = 0
-    private var pendingX = 0.0
-    private var pendingY = 0.0
     private var lastWriteNs = 0L
-    private var writeNow = false
+    private var toWrite: TagFix.FieldPoint? = null
     private var written: TagFix.FieldPoint? = null
 
     override fun periodic() {
         val now = clock.nanos()
         val turretDeg = turret.angleDeg
-        if (lastTickNs != 0L && now > lastTickNs) turretDegPerS = abs(turretDeg - lastTurretDeg) / ((now - lastTickNs) / 1e9)
-        lastTurretDeg = turretDeg
-        lastTickNs = now
+        if (moving() || !(abs(turretDeg - parkedTurretDeg) <= TURRET_STILL_DEG)) {
+            parkedTurretDeg = turretDeg
+            parkedSinceNs = now
+        }
 
         val frame = limelight.frameNanos
         if (frame == 0L) {
@@ -112,7 +114,7 @@ class TagFixSubsystem(
         spreadIn = fix?.spreadIn ?: Double.NaN
         headingErrorDeg = fix?.headingErrorDeg ?: Double.NaN
         residualIn = fix?.let { hypot(it.x - pose.x(), it.y - pose.y()) } ?: Double.NaN
-        val stopped = if (fix == null) (raised as TagFix.Result.Rejected).reason else blocked(fix)
+        val stopped = if (fix == null) (raised as TagFix.Result.Rejected).reason else blocked(fix, now)
         if (stopped != null) restartAgreement()
         status = stopped ?: correct(fix!!, pose.x(), pose.y())
     }
@@ -122,8 +124,13 @@ class TagFixSubsystem(
         agreeing = 0
     }
 
-    private fun blocked(fix: TagFix.Result.Fix): String? {
-        val velocity = drive.liveVelocity
+    /** Driving or turning, or without a velocity to tell. */
+    private fun moving(): Boolean {
+        val v = drive.liveVelocity ?: return true
+        return !(hypot(v.vx, v.vy) <= MAX_SPEED_IN_PER_S && abs(Math.toDegrees(v.omega)) <= MAX_TURN_DEG_PER_S)
+    }
+
+    private fun blocked(fix: TagFix.Result.Fix, now: Long): String? {
         val field = 0.0..RobotConfig.Field.LENGTH_INCHES
         return when {
             !TagFixConfig.enabled -> "off"
@@ -131,61 +138,46 @@ class TagFixSubsystem(
             !headingKnown() -> "press Triangle first"
             turret.encoderFault -> "turret encoder fault"
             turret.aimMode == AimMode.ZEROING -> "turret zeroing"
-            velocity == null -> "no odometry velocity"
-            !(hypot(velocity.vx, velocity.vy) <= MAX_SPEED_IN_PER_S) -> "robot moving"
-            !(abs(Math.toDegrees(velocity.omega)) <= MAX_TURN_DEG_PER_S) -> "robot turning"
-            !(turretDegPerS <= MAX_TURRET_DEG_PER_S) -> "turret moving"
+            now - parkedSinceNs < PARKED_NS -> "not parked"
             fix.x !in field || fix.y !in field -> "off the field"
             else -> null
         }
     }
 
     private fun correct(fix: TagFix.Result.Fix, poseX: Double, poseY: Double): String {
-        if (!snapped) {
-            val c = candidate
-            if (c == null || hypot(fix.x - c.x, fix.y - c.y) > SNAP_AGREE_IN) {
-                candidate = TagFix.FieldPoint(fix.x, fix.y)
-                agreeing = 0
-            }
-            agreeing++
-            if (agreeing < SNAP_FRAMES) return "agreeing $agreeing/$SNAP_FRAMES"
-            snapped = true
-            pendingX = fix.x - poseX
-            pendingY = fix.y - poseY
-            writeNow = true
-            Events.record("TAG FIX: snapped (%.1f, %.1f) to (%.1f, %.1f)".format(poseX, poseY, fix.x, fix.y))
-            return "snapped"
+        val c = candidate
+        if (c == null || hypot(fix.x - c.x, fix.y - c.y) > SNAP_AGREE_IN) {
+            candidate = TagFix.FieldPoint(fix.x, fix.y)
+            agreeing = 0
         }
-        pendingX += TagFixConfig.gain * (fix.x - (poseX + pendingX))
-        pendingY += TagFixConfig.gain * (fix.y - (poseY + pendingY))
-        return "correcting"
+        agreeing++
+        if (snapped && residualIn < TagFixConfig.offByIn) return "trusting odometry"
+        if (agreeing < SNAP_FRAMES) return "agreeing $agreeing/$SNAP_FRAMES"
+        snapped = true
+        toWrite = TagFix.FieldPoint(fix.x, fix.y)
+        restartAgreement()
+        Events.record("TAG FIX: snapped (%.1f, %.1f) to (%.1f, %.1f)".format(poseX, poseY, fix.x, fix.y))
+        return "snapped"
     }
 
     override fun writeHardware() {
-        val now = clock.nanos()
-        if (!writeNow && (now - lastWriteNs < WRITE_MS * 1e6 || hypot(pendingX, pendingY) < MIN_WRITE_IN)) return
-        if (!localizer.ready) return
-        val pose = drive.pose
-        val target = TagFix.FieldPoint(pose.x() + pendingX, pose.y() + pendingY)
+        val target = toWrite ?: return
+        toWrite = null
         localizer.setXY(target.x, target.y)
         written = target
-        pendingX = 0.0
-        pendingY = 0.0
-        writeNow = false
-        lastWriteNs = now
+        lastWriteNs = clock.nanos()
         writes++
     }
 
     override fun health(): String = status
 
     private companion object {
-        const val MAX_SPEED_IN_PER_S = 10.0
-        const val MAX_TURN_DEG_PER_S = 15.0
-        const val MAX_TURRET_DEG_PER_S = 15.0
+        const val MAX_SPEED_IN_PER_S = 2.0
+        const val MAX_TURN_DEG_PER_S = 10.0
+        const val TURRET_STILL_DEG = 1.5
+        const val PARKED_NS = 300_000_000L
         const val SNAP_FRAMES = 5
         const val SNAP_AGREE_IN = 3.0
-        const val WRITE_MS = 100.0
-        const val MIN_WRITE_IN = 0.5
         const val READBACK_IN = 1.0
         const val READBACK_MS = 200.0
     }

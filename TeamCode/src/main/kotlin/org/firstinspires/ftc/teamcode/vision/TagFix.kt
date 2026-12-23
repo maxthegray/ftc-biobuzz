@@ -162,6 +162,9 @@ object TagFixConfig {
      */
     @JvmField var raisedRowFromPivotIn = 12.5
 
-    /** Share of each new fix's difference taken in, once the first fix has snapped the pose. */
-    @JvmField var gain = 0.1
+    /**
+     * After the first fix, how far off the tags must put a parked robot before it
+     * is fixed again, inches. Replaying the Dec 20 matches, 3 to 6 came out about the same.
+     */
+    @JvmField var offByIn = 5.0
 }

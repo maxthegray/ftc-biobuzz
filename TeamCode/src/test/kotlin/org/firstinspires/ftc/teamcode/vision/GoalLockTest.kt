@@ -145,6 +145,17 @@ class GoalLockTest {
     }
 
     @Test
+    fun theLastCellIsKeptAfterItIsLost() {
+        val seen = Scene(yawDeg = 0.0, forward = 70.0, left = 10.0, up = 38.0)
+        assertNull(lock.lastCell)
+        lock.goal(listOf(42, 43).map { seen.tag(it) }, 0.0)
+        clock.advanceMs(300.0)
+        assertNull(lock.goal(emptyList(), 0.0))
+        assertNull(lock.locked)
+        assertEquals(Cell.BLUE_FAR, lock.lastCell)
+    }
+
+    @Test
     fun anUpsideDownCellCannotTakeTheAimEvenWhenHigher() {
         GoalAimConfig.dropUpsideDown = true
         val raised = Scene(yawDeg = 0.0, forward = 70.0, left = -15.0, up = 23.0)

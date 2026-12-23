@@ -108,7 +108,7 @@ const turretAngles = playback => !encoderLogged(playback) && playback['Turret/se
 // The turret at [time] on the field: the logged angles are degrees CCW from the robot's front, so
 // each becomes a field bearing by adding the pose heading. angleDeg is where the camera points, by
 // the encoder, else servoTurretAngles (or the robot's own Turret/angleDeg in logs without servo positions); goalAngleDeg is where the goal is (NaN with no goal in view), and
-// goalDistanceIn places it while the camera sees the CELL opening's centre.
+// goalDistanceIn places it while the camera sees, or the turret remembers, the CELL opening's centre.
 export function turretAim(pose, playback, time) {
   const angleDeg = sampleAt(turretAngles(playback), time);
   if (!Array.isArray(pose) || !pose.slice(0, 3).every(finite) || !finite(angleDeg)) return null;

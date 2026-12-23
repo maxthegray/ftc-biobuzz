@@ -416,9 +416,11 @@ implements the fault policy in lifecycle rule 5.
   `GoalSighting.yawDeg` (tx/ty un-pitched, about the turret's axis), never
   by `tx`, which reads about a quarter short off the crosshair. In teleop the operator aims roughly
   with the right stick until the camera sees the goal, which then takes over
-  (R3 + stick overrides). Only Red Teleop touches x/y: the HIVE tags correct
-  it (`TagFix`), and once the pose is known it aims by odometry at our CELL
-  on the robot's half, assumed raised, when the goal is out of view. Never
+  (R3 + stick overrides). A goal that
+  leaves the view is remembered for up to 8 s in Red Teleop (`REMEMBERED`), never shot at.
+  Only Red Teleop touches x/y: the HIVE tags place it once while parked, then only
+  when 5 in or more off (`TagFix`), and once the pose is known it aims by odometry at our CELL
+  on the robot's half, assumed raised, when no goal is seen or remembered. Never
   shoot without a goal, except Red Teleop with the Limelight disconnected.
   The full HIVE estimator is at git tag `vision-full`.
 - **The turret is positional servos measured by an encoder.** Its servos (goBILDA

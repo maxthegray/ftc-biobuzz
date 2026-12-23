@@ -378,7 +378,14 @@ any match op-mode yet.
   frames with where the turret really was (measured; the model without an
   encoder), not the command, is what keeps the servos' delay from making it
   overshoot. For the model: an under-estimated `servoLagMs` oscillates, an
-  over-estimated one is only slower. `HOLD`: no stick, no goal, the target counter-rotates the robot's
+  over-estimated one is only slower. `REMEMBERED` (only with `remember`; Red
+  Teleop, not the autos): the goal left the view under `rememberMs` (8 s) ago, so
+  the turret points at its last frame moved along with the robot's driving and
+  turning, and `goalDistanceIn` follows too. `goalCentred` stays false, so nothing
+  shoots by it. The stick, a lost localizer or a frame without a distance drops
+  it, and so does crossing to the other CELL's half (`GoalLock.lastCell`): that
+  CELL comes into view next, about 30° away. Replaying the Dec 20 matches, the goal
+  came back 6.3° from the new aim, 7.1° from odometry alone. `HOLD`: no stick, no goal, the target counter-rotates the robot's
   turn, so the turret keeps its field direction. Heading only, never x/y
   (the lead uses velocity, not position). The driver's Triangle heading reset
   calls `headingReset` with the jump, so it isn't taken for a turn.
@@ -396,7 +403,7 @@ any match op-mode yet.
   most `maxLeadDeg` each way (60° at 210 ms: faster than 286°/s still trails).
   Tuned 2026-12-16: 210 ms keeps it on a goal up to about 200°/s of turn.
   The speed comes from `drive.liveVelocity`: minus the robot's turn, plus, in
-  `CAMERA` with a `goalDistanceIn`, the turret axis's speed across the line to
+  `CAMERA` and `REMEMBERED` with a `goalDistanceIn`, the turret axis's speed across the line to
   the goal over that distance. `HOLD` leads the turn only; `MANUAL` and `aim`
   have none, nor does a faulted localizer (`liveVelocity` is null in
   `odometryFallback`; `velocity` freezes there). The camera and the robot's turn move a separate un-led
@@ -527,10 +534,14 @@ decides where to aim:
   field x is fixed (the HIVE pivots about an axis along x); its y and height
   depend on whether its CELL is raised, told by the measured height (48.9 /
   33.8 in, log 20280613-213809). The fix is the median of the tags that
-  agree within 3 in, two at least. `TagFixSubsystem` corrects only when still,
-  snaps first (after 5 new frames in a row agree; a rejected, blocked or
-  stale frame restarts the count), then blends, and writes x/y alone (`LocalizerSubsystem.setXY`:
-  `setPose` would write back a stale heading).
+  agree within 3 in, two at least. `TagFixSubsystem` places the
+  robot once, after 5 new frames in a row agree while parked (a rejected, blocked or
+  stale frame restarts the count), then trusts the odometry: another fix is taken
+  only parked and `TagFixConfig.offByIn` (5 in) or more off. Parked means still for 0.3 s,
+  longer than the image is old. It writes x/y alone (`LocalizerSubsystem.setXY`:
+  `setPose` would write back a stale heading). Until 2026-12-22 it blended in
+  10% of every frame, rolling at up to 10 in/s too, and the pose never settled:
+  replaying the Dec 20 matches, about 160 jumps became 9 for about the same accuracy.
 
 The earlier HIVE estimator (3D goal from tag rotations, raised/lowered
 voting, held goals) and the USB
