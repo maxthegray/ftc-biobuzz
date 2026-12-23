@@ -265,6 +265,8 @@ For HIVE tips use what Black Box works out from `Limelight/tags/*` (`analyze` in
 `Hive/<RED|BLUE>/state`, which only change at their tip checks.
 
 `make pull-logs [N]` pulls the newest N (default all 30 the hub keeps);
+`make watch` (`tools/logs/watch_logs.py`) stays connected and, when a log stops growing,
+pulls it and prints a few lines with Black Box's problems (logs already on the hub are left alone);
 `make viewer` opens Black Box; `python3 tools/logs/analyze_wpilog.py --json`
 emits the JSON bundle (default: newest log under `robot-logs/`). It reports `commandHistoryCoverage`:
 `"all scheduled"` (pre-Ivy logs, `commands/running`), `"none"` (Ivy logs before
@@ -297,6 +299,10 @@ python3 tools/logs/analyze_wpilog.py --channel 'pose[0],driveMode' --from 20 --t
 - `name[i]` picks one element of an array channel.
 
 ### Assistant workflow
+
+While the user is testing with the hub connected, keep `make watch` running in the
+background: it prints each run as it ends, with the path of the pulled log. The user
+starts and stops op-modes; deploy only when they say the robot is stopped.
 
 When the user is plugged into the hub and reports a match problem, run
 **`make pull-logs 2`**, then

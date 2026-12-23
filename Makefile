@@ -30,7 +30,7 @@ build: ## Compile + type-check, no install
 
 test: ## Run all host tests (TeamCode, log tools, Black Box)
 	$(GRADLE) :TeamCode:testDebugUnitTest
-	python3 -m unittest tools/logs/test_analyze_wpilog.py tools/blackbox/test_log_viewer.py \
+	python3 -m unittest tools/logs/test_analyze_wpilog.py tools/logs/test_watch_logs.py tools/blackbox/test_log_viewer.py \
 		tools/blackbox/test_traction.py tools/blackbox/test_battery.py \
 		tools/blackbox/test_match_video.py tools/blackbox/test_export_matches.py
 	@if command -v node >/dev/null 2>&1; then node --test tools/blackbox/viewer/core.test.mjs; \
@@ -65,10 +65,13 @@ limelight: ## Show the Limelight's live video at http://127.0.0.1:5800 (through 
 pull-logs: ## Pull the newest N logs into ./robot-logs (`make pull-logs 5`; default all 30)
 	@tools/logs/pull-logs.sh "$(N)" $(HUB_IP) $(HUB_PORT)
 
+watch: ## Pull and sum up each run as it ends, until Ctrl-C
+	@python3 tools/logs/watch_logs.py $(HUB_IP) $(HUB_PORT)
+
 viewer: ## Open Black Box at http://127.0.0.1:8008 to browse and summarize logs
 	python3 tools/blackbox/log_viewer.py
 
 export: ## Matches as one HTML file to send (`make export MATCH="Playoff 3"`; without MATCH, the newest day's)
 	@python3 tools/blackbox/export_matches.py $(if $(MATCH),--match "$(MATCH)") $(if $(DAY),--day $(DAY))
 
-.PHONY: help build test deploy install hot connect scrcpy limelight pull-logs viewer export
+.PHONY: help build test deploy install hot connect scrcpy limelight pull-logs watch viewer export

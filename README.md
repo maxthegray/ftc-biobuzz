@@ -21,6 +21,7 @@ make connect      # wait for the control hub to connect
 make scrcpy       # show the control hub's screen
 make pull-logs    # download the robot logs to robot-logs/
 make pull-logs 2  # download just the newest 2 logs
+make watch        # download and sum up each run as it ends
 make viewer       # open Black Box to look at logs (http://127.0.0.1:8008)
 make export MATCH="Playoff 3"  # one html file of a match to send to a teammate
 ```
@@ -241,6 +242,8 @@ Every op-mode records a `.wpilog` on the hub automatically (30 kept).
 
 - `make pull-logs 2` downloads the newest two (usually auto + teleop) into
   `robot-logs/`.
+- `make watch` does that by itself while you test: after each run it downloads
+  the log and prints its length, battery, loop speed and problems.
 - `make viewer` opens Black Box at `http://127.0.0.1:8008`: field playback,
   graphs, commands and events on one timeline.
 - `make export MATCH="Playoff 3"` puts a labelled match in one file in
