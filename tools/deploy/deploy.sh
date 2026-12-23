@@ -28,6 +28,10 @@ if [[ "$MODE" == auto ]]; then
   if [[ $needs_full -eq 1 ]]; then MODE=full; else MODE=hot; fi
 fi
 
+status=/tmp/ftc_deploy
+echo building > "$status"
+trap 'if grep -qx building "$status"; then echo failed > "$status"; fi' EXIT
+
 tools/hub-connect.sh "$HUB_IP" "$HUB_PORT"
 
 # Taken before the build, so an edit made while it runs counts as not deployed.
@@ -45,3 +49,4 @@ if [[ "$MODE" == hot && $needs_full -eq 1 ]]; then
 else
   echo "$deployed" > .last-deploy-sha
 fi
+echo ok > "$status"
