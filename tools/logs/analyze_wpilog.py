@@ -328,13 +328,10 @@ def build_report(records, channel_types, path, truncated=False):
     events = records.get("events", [])
     faults = [(ts, text) for ts, text in events
               if "FAULT" in text or "CRASH" in text]
-    corrections = [(ts, text) for ts, text in events if "pose correction" in text]
     report["events"] = [{"tSec": ts / 1e6, "text": text} for ts, text in events]
     report["faults"] = [{"tSec": ts / 1e6, "text": text} for ts, text in faults]
-    if corrections:
-        applied = sum(1 for _, t in corrections if "applied" in t)
-        report["poseCorrections"] = {"applied": applied,
-                                     "rejected": len(corrections) - applied}
+    writes = records.get("TagFix/writes")
+    report["poseCorrections"] = writes[-1][1] if writes else 0
 
     # --- channel manifest --------------------------------------------------
     manifest = []
@@ -437,10 +434,8 @@ def print_text_report(report):
         print(f"\n!! {len(report['faults'])} fault/crash event(s):")
         for fault in report["faults"]:
             print(f"  [{fault['tSec'] - zero:8.2f}s] {fault['text'].splitlines()[0]}")
-    corrections = report.get("poseCorrections")
-    if corrections:
-        print(f"\npose corrections: {corrections['applied']} applied, "
-              f"{corrections['rejected']} rejected")
+    if report["poseCorrections"]:
+        print(f"\npose corrections from the tags: {report['poseCorrections']}")
     if report["events"]:
         print(f"\nevent timeline ({len(report['events'])}):")
         for event in report["events"]:
@@ -519,7 +514,7 @@ def to_json_dict(report, from_start=True):
                      for e in report["events"]]
     out["faults"] = [{"tSec": t(f["tSec"]), "text": f["text"]}
                      for f in report["faults"]]
-    out["poseCorrections"] = report.get("poseCorrections", {"applied": 0, "rejected": 0})
+    out["poseCorrections"] = report["poseCorrections"]
 
     out["channels"] = []
     for ch in report["channels"]:

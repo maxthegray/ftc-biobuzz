@@ -105,6 +105,14 @@ class AnalyzeWpiLogTest(unittest.TestCase):
             [fault["text"] for fault in report["faults"]],
         )
 
+    def test_pose_corrections_are_the_tag_fix_writes(self):
+        fixed = {"events": [(1, "start")], "TagFix/writes": [(1, 0), (2, 1), (3, 2)]}
+        never = {"events": [(1, "start")]}
+        counts = [analyze_wpilog.to_json_dict(analyze_wpilog.build_report(records, {}, "test.wpilog"))["poseCorrections"]
+                  for records in (fixed, never)]
+
+        self.assertEqual([2, 0], counts)
+
     def test_loop_maxima_prefer_recorder_window_peaks(self):
         records = {
             "loop/totalNanos": [(1, 10), (2, 20)],

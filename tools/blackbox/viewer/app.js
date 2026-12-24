@@ -259,7 +259,8 @@ function renderProblems() {
 // under the timeline. No span means off; the color comes from the status.
 const STATUS_COLORS = {Pushed: 'warning', Waiting: 'failure', Driving: 'neutral', 'Following path': 'layer-6', 'Holding pose': 'layer-2', Intaking: 'layer-5', Ejecting: 'layer-7',
   Feeding: 'layer-0', Reversing: 'layer-7', Firing: 'layer-4', 'Spinning up': 'layer-3', Ready: 'layer-5', Shooting: 'layer-4',
-  Locked: 'layer-5', 'Locked (odometry)': 'layer-5', 'Camera aim': 'layer-0', 'Odometry aim': 'layer-6', Seeking: 'layer-3', Holding: 'neutral'};
+  Locked: 'layer-5', 'Locked (remembered)': 'layer-5', 'Locked (odometry)': 'layer-5', 'Camera aim': 'layer-0', 'Remembered aim': 'layer-2', 'Odometry aim': 'layer-6',
+  Seeking: 'layer-3', Zeroing: 'layer-7', Holding: 'neutral'};
 const statusColor = status => `var(--${STATUS_COLORS[status] || 'neutral'})`;
 
 function renderActivity() {

@@ -410,6 +410,12 @@ class StatusTest(unittest.TestCase):
                           ("Turret", "Locked (odometry)", 3, 4), ("Turret", "Locked (remembered)", 4, 5), ("Turret", "Remembered aim", 5, 6)],
                          self.spans(records))
 
+    def test_every_turret_status_has_a_color_on_the_page(self):
+        page = (log_viewer.ASSETS / "app.js").read_text()
+        colors = page[page.index("const STATUS_COLORS"):page.index("const statusColor")]
+        for status in [*log_viewer.TURRET_STATUS.values(), *log_viewer.TURRET_LOCKED.values()]:
+            self.assertRegex(colors, rf"\b{re.escape(status)}'?:")
+
 
 class FeedWaitTest(unittest.TestCase):
     READY = {"velocity": seconds((0, [0.0, 0.0, 0.0])), "driveMode": seconds((0, "TELEOP")),
