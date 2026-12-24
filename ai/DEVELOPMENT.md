@@ -164,7 +164,8 @@ open class ScoreAuto : MatchAuto() {
 `MatchAuto` (`opmodes/MatchAuto.kt`) is every match auto's base: it registers
 the whole robot, tracks the goal, keeps the flywheel spinning, runs the start
 delay and then `steps()`. Its steps: `drive(path, name)` to a shot,
-`collecting(path, name)` for a pickup, `checkHiveTip(at)`, and
+`collecting(path, name)` for a pickup, `gardenOpening()` (No Flower's preload,
+GARDEN and tip check, for every auto that sweeps the GARDEN), and
 `shootAt(at, name)`, which settles first. Fix something they share there, not in
 one auto. The 3Tips add waiting for the tip and a park deadline in `ThreeTipAuto`.
 Tuning is `AutoConfig`, and `BurstConfig` for the bursts. Drive commands

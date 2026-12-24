@@ -1,7 +1,10 @@
 package org.firstinspires.ftc.teamcode.opmodes
 
 import com.bylazar.configurables.annotations.Configurable
+import com.pedropathing.api.Paths.curve
+import com.pedropathing.api.Paths.line
 import com.pedropathing.ivy.Command
+import com.pedropathing.ivy.commands.Commands.conditional
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitMs
 import com.pedropathing.ivy.commands.Commands.waitUntil
@@ -167,8 +170,8 @@ abstract class MatchAuto : OpModeBase() {
     /** Our CELL on [at]'s half shows its tags the right way up: it is the raised one. */
     protected fun cellSeen(at: Pose): Boolean = GoalAim.cellTags(GoalAim.cellOnHalf(at, alliance), limelight.tags).isNotEmpty()
 
-    /** Holds at [at] until our CELL on its half (raised at setup) shows or [AutoConfig.tipCheckMs] passes; none means [hiveTipped]. */
-    protected fun checkHiveTip(at: Pose): Command = spun(
+    /** Holds at [at] until our CELL on its half (raised at setup) shows or [AutoConfig.tipCheckMs] passes; none means [hiveTipped], logged with [tippedNote]. */
+    protected fun checkHiveTip(at: Pose, tippedNote: String): Command = spun(
         logged(
             "Check HIVE tip",
             sequential(
@@ -177,7 +180,7 @@ abstract class MatchAuto : OpModeBase() {
                 instant {
                     hiveTipped = !cellSeen(at)
                     hive.seen(alliance, far = GoalAim.cellOnHalf(at, alliance).far != hiveTipped)
-                    robot.recordEvent(if (hiveTipped) "HIVE TIP: tipped, GARDEN shot on the far side" else "HIVE TIP: not tipped, GARDEN shot here")
+                    robot.recordEvent(if (hiveTipped) "HIVE TIP: tipped, $tippedNote" else "HIVE TIP: not tipped, GARDEN shot here")
                 },
             ),
         ),
@@ -200,6 +203,55 @@ abstract class MatchAuto : OpModeBase() {
             spun(logged("Settle wait", sequential(waitUntil { turret.aimMode != AimMode.ZEROING }, waitMs(settleMs)))),
             shot,
         ),
+    )
+
+    /** Where [gardenOpening] starts, shoots from and ends. */
+    protected val gardenStart get() = poses.of(48.0, 9.0, 180.0)
+    private val gardenSweep get() = poses.of(46.2, 8.74, 180.0)
+    private val gardenTurn get() = poses.of(6.7, 18.2, 270.0)
+    private val gardenWall get() = poses.of(6.74, 11.3, 270.0)
+
+    private fun gardenSweepPath(): Path = line(gardenStart, gardenSweep).linear(gardenStart, gardenSweep)
+
+    /** Swings back out and turns to face the wall (Path 2), at full speed. */
+    private fun gardenTurnPath(): Path =
+        curve(gardenSweep, poses.of(32.59, 42.2, 0.0), gardenTurn).linear(gardenSweep, gardenTurn)
+
+    /** Into the wall facing it (Path 3). */
+    private fun gardenWallPath(): Path = line(gardenTurn, gardenWall).linear(gardenTurn, gardenWall).with(slow)
+
+    /** Back to where the preload was shot, the spot that sees our CELL raised at setup, to check the tip. */
+    private fun toTipCheckPath(): Path =
+        curve(gardenWall, poses.of(27.0, 26.0, 0.0), gardenStart).linear(gardenWall, gardenStart)
+
+    private fun preloadBurst(): Command = burst.command(
+        feedMs = (BurstConfig.feedMs - AutoConfig.preloadFeedCutMs).coerceAtLeast(0.0),
+        closeAfterFeed = true,
+        forceAtTimeout = { true },
+    )
+
+    /**
+     * The opening tested in No Flower, for every auto that sweeps the GARDEN: shoot the
+     * preload from [gardenStart], sweep the GARDEN, swing out and back in facing the wall
+     * (Path 2, Path 3; ending with a slow push into the wall), drive back and check whether
+     * the HIVE tipped. Not tipped: shoot the GARDEN balls there to tip it. Tipped: [ifTipped],
+     * which [tippedNote] says in the log.
+     */
+    protected fun gardenOpening(
+        tippedNote: String = "GARDEN shot on the far side",
+        ifTipped: Command = instant {},
+    ): List<Command> = listOf(
+        shootAt(gardenStart, "preload", AutoConfig.preloadSettleMs, preloadBurst()),
+        collecting(
+            "Sweep GARDEN",
+            drive.followCommand(gardenSweepPath(), name = "Sweep GARDEN"),
+            logged("GARDEN wait", waitMs(GARDEN_WAIT_MS)),
+            drive.followCommand(gardenTurnPath(), name = "GARDEN turn"),
+            drive.followCommand(gardenWallPath(), name = "GARDEN wall"),
+        ),
+        drive(toTipCheckPath(), "To tip check"),
+        checkHiveTip(gardenStart, tippedNote),
+        conditional({ !hiveTipped }, shootAt(gardenStart, "GARDEN", shot = burst.command(forceAtTimeout = { true })), ifTipped),
     )
 
     override fun onInitLoop() {
@@ -235,7 +287,7 @@ object AutoConfig {
     /** Extra wait at the preload shot before the burst once the turret has zeroed, ms: the flywheel and turret had just started, and 3 of 4 missed. */
     @JvmField var preloadSettleMs = 1000.0
 
-    /** No Flower's preload burst feeds this much shorter and closes the aperture when it stops, ms, to keep the last ball. */
+    /** [MatchAuto.gardenOpening]'s preload burst feeds this much shorter and closes the aperture when it stops, ms, to keep the last ball. */
     @JvmField var preloadFeedCutMs = 500.0
 
     /** Forward power of the slow push into the wall or FLOWER at the end of each pickup. */
@@ -244,3 +296,6 @@ object AutoConfig {
     /** How long that push lasts, ms. */
     @JvmField var pushMs = 1500.0
 }
+
+/** Pause after the first GARDEN sweep, as the .pp's 400 ms wait, before swinging out. */
+private const val GARDEN_WAIT_MS = 400.0

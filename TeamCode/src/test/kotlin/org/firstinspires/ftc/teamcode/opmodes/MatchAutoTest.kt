@@ -131,6 +131,9 @@ class MatchAutoTest {
     @Test
     fun blueNoFlowerShootsAPreloadThatIsNeverReady() = assertShootsAnywayAfterSettling(BlueAutoNoFlower(), Alliance.BLUE)
 
+    @Test
+    fun audience3TipOpensAsNoFlower() = assertShootsAnywayAfterSettling(AudienceRed3TipAuto(), Alliance.RED)
+
     /** No tags means the HIVE has tipped the other way, so there is nothing to shoot at. */
     @Test
     fun aDefaultShotKeepsItsBallsWhenItSeesNoTags() {

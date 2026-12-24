@@ -95,12 +95,12 @@ abstract class ThreeTipAuto : MatchAuto() {
         ),
     )
 
-    /** Settles at [at], waits for the tip unless [waitForTip] is false, and bursts. */
-    protected fun shootOnTip(at: Pose, name: String, waitForTip: Boolean = true): Command = logged(
+    /** Settles at [at], waits for the tip and bursts. */
+    protected fun shootOnTip(at: Pose, name: String): Command = logged(
         "Shoot $name",
         sequential(
             spun(drive.holdCommand(at, name = "Settle to shoot $name")),
-            if (waitForTip) spun(waitForTip(name)) else instant {},
+            spun(waitForTip(name)),
             burst.command(forceAtTimeout = { true }, timeoutMs = ThreeTipConfig.forceFeedMs),
             instant { blind = false },
         ),
