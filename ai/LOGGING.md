@@ -447,7 +447,7 @@ Hardware checks remain unverified.
       reports `instrumented commands only`.
 - [ ] Log size stays bounded (a host test run wrote ~24 kB/s at 50 Hz) and the file is intact
       after stopping normally and after a battery pull.
-- [ ] Pose handoff drill ([Operations](OPERATIONS.md), step 4): teleop after Red Auto starts
+- [ ] Pose handoff drill ([Operations](OPERATIONS.md), step 4): teleop after Red Auto No Flower starts
       at the parked pose (`TELEOP POSE: … from auto`); a second teleop assumes the park pose.
 - [ ] The last `Field/Robot` sample of a stopped log is where the robot
       actually stopped, not the field origin.

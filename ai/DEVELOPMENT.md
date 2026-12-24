@@ -519,7 +519,7 @@ decides where to aim:
   half of the field (`GoalAim.odometryBearingRad`, from the turret's axis),
   taking it to be raised. Teleop never shoots without a goal while the camera
   works; an auto's burst feeds anyway at its time limit
-  (Red and Blue Auto after the preload: only with our CELL's tags in view).
+  (`shootAt`'s default shot: only with our CELL's tags in view).
 - **Tag fix (Red Teleop):** `TagFix` turns each HIVE tag's Full 3D centre
   into a robot x/y through the turret angle and odometry heading. A tag's
   field x is fixed (the HIVE pivots about an axis along x); its y and height

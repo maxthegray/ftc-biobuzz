@@ -50,15 +50,15 @@ driver, reset heading (Triangle) and confirm stick forward is +x.
 
 **Pose handoff drill.** Teleop starts where this alliance's auto ended, or
 assumes the park pose (16, 106, 90°) and says so.
-1. Run Red Auto to the end, then init Red Teleop within a minute.
+1. Run Red Auto No Flower to the end, then init Red Teleop within a minute.
    Health shows `Localizer: ok` (no ASSUMED AT PARK), `poseSource` is AUTO and
    the pose matches where the robot parked. Stick forward drives away from the
    driver.
 2. Stop and init Red Teleop again: the handoff is used once, so Health
    shows `POSE ASSUMED AT PARK` and the events show
    `TELEOP POSE: assumed park (no healthy auto pose saved)`.
-3. Run Red Auto, then init Blue Teleop: falls back (`auto was RED`).
-4. Stop Red Auto while it drives, then init Red Teleop: falls back, and the
+3. Run Red Auto No Flower, then init Blue Teleop: falls back (`auto was RED`).
+4. Stop Red Auto No Flower while it drives, then init Red Teleop: falls back, and the
    auto's log has `NO POSE HANDOFF: auto stopped at <n> in/s, …`. Square up and
    press Triangle.
 
@@ -81,25 +81,30 @@ chassis in a comment next to pasted values. Foresight and Tests drive through
 `NOMINAL_VOLTS` / battery volts, so the tuning holds on any battery; keep
 `NOMINAL_VOLTS` at 12.0 when tuning and don't change it afterwards.
 
-## 6. Red Auto
+## 6. Red Auto No Flower
 
-After AutoTune's Tests (Hold, Line, Curve) look right, run **Red Auto** on
-a field: place the robot at its start pose (48, 9, facing the audience-left
-wall, 180°) with four preloads before INIT, and keep a hand on stop. It
-shoots the preload, sweeps the GARDEN (intake on), shoots, crosses into the
-far FLOWER (intake on), shoots, then parks in the LOADING ZONE. Each shot
-settles where its pickup (or the start) ends and fires a `Burst`, the same command as
+After AutoTune's Tests (Hold, Line, Curve) look right, run **Red Auto No
+Flower** on a field: place the robot at its start pose (48, 9, facing the
+audience-left wall, 180°) with four preloads before INIT, and keep a hand on
+stop. It shoots the preload, sweeps the GARDEN (intake on), swings out and
+back in facing the wall with a slow push into it, then returns to the start
+spot and looks for our CELL's tags for up to `tipCheckMs`. In view, the HIVE
+hasn't tipped (`HIVE TIP: not tipped`) and it shoots the GARDEN balls there;
+none in view, it has tipped and it keeps them. Either way it crosses, pushes
+up the RED wall, backs out and drives to the far-side shoot pose, shoots there
+only if the HIVE had tipped, then parks at (11.1, 121.6, 0°).
+
+Each shot settles at its pose and fires a `Burst`, the same command as
 teleop's Cross, so the log shows the same `BURST <n> …` events. It waits for
 the camera's goal, and after `spinUpTimeoutMs` it fires anyway (`forced`), unless
-the turret is far off its aim. A shot after the preload with none of that CELL's
-tags in view is not forced: the HIVE has tipped away, so it ends unfed
-(`BURST <n> not fed`) and the balls are kept. The preload first waits
-`preloadSettleMs` for the flywheel and turret. Each line says how long the shot waited and for what
-(`ai/LOGGING.md`, Shots).
+the turret is far off its aim: still so 2 s later, it ends unfed
+(`BURST <n> not fed`). The preload first waits `preloadSettleMs` for the
+flywheel and turret, and feeds `preloadFeedCutMs` shorter. Each line says how
+long the shot waited and for what (`ai/LOGGING.md`, Shots).
 Endpoint drift with low `follow/translationalErrorIn` is localization; high
 error is following or battery.
 
-**Blue Auto** is the same routine turned 180° about the field centre: start
+**Blue Auto No Flower** is the same routine turned 180° about the field centre: start
 at (93.5, 132.5, 0°). Every Blue auto starts at its Red start turned the same
 way. The Blue 3Tips are named for where they start: Far Blue 3Tip is
 Audience Red 3Tip turned onto the far wall, Audience Blue 3Tip is Far Red 3Tip

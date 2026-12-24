@@ -13,7 +13,7 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.vision.GoalAim
 
 /**
- * Red Auto (and Blue Auto No Flower, turned onto BLUE) without the FLOWER pickup (finalnoflowerpushpathnamed.pp): shoot the
+ * Audience side, no FLOWER pickup (finalnoflowerpushpathnamed.pp; Blue Auto No Flower is it turned onto BLUE): shoot the
  * preload, sweep the GARDEN, swing out and back in facing the wall (Path 2,
  * Path 3; ending with a slow push into the wall), drive back to the preload
  * spot and check whether the HIVE tipped. Not tipped: shoot the GARDEN balls

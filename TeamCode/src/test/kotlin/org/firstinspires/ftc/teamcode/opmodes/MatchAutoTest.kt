@@ -126,28 +126,23 @@ class MatchAutoTest {
     }
 
     @Test
-    fun redAutoShootsAPreloadThatIsNeverReady() = assertShootsAnywayAfterSettling(RedAuto(), Alliance.RED)
+    fun redNoFlowerShootsAPreloadThatIsNeverReady() = assertShootsAnywayAfterSettling(RedAutoNoFlower(), Alliance.RED)
 
     @Test
-    fun blueAutoShootsAPreloadThatIsNeverReady() = assertShootsAnywayAfterSettling(BlueAuto(), Alliance.BLUE)
-
-    @Test
-    fun noFlowerShootsAPreloadThatIsNeverReady() = assertShootsAnywayAfterSettling(RedAutoNoFlower(), Alliance.RED)
+    fun blueNoFlowerShootsAPreloadThatIsNeverReady() = assertShootsAnywayAfterSettling(BlueAutoNoFlower(), Alliance.BLUE)
 
     /** No tags means the HIVE has tipped the other way, so there is nothing to shoot at. */
     @Test
-    fun redAutoKeepsItsBallsWhenALaterShotSeesNoTags() {
-        val auto = RedAuto()
+    fun aDefaultShotKeepsItsBallsWhenItSeesNoTags() {
+        val auto = RedAutoNoFlower()
         val shot = firstShot(auto, Alliance.RED) { Scheduler.schedule(auto.shootAt(Pose(48.0, 9.0, Math.PI), "FLOWER")) }
         assertTrue(shot.event, shot.event.startsWith("BURST 1 not fed") && "no goal" in shot.event)
     }
 
     /** From (48, 9) facing 180° the turret's axis is at (46.98, 9), and the CELL at (58, 57.38). */
     @Test
-    fun withoutTheCameraTheMatchAutosMeasureFromTheTurret() {
-        listOf(RedAuto(), RedAutoNoFlower()).forEach { auto ->
-            assertEquals("distance=49.6", Regex("distance=\\S+").find(firstShot(auto, Alliance.RED).event)?.value)
-        }
+    fun withoutTheCameraNoFlowerMeasuresFromTheTurret() {
+        assertEquals("distance=49.6", Regex("distance=\\S+").find(firstShot(RedAutoNoFlower(), Alliance.RED).event)?.value)
     }
 
     /** From (22.71, 133.31) facing 90° the turret's axis is at (22.71, 134.33), and the CELL at (58, 84.12). */
