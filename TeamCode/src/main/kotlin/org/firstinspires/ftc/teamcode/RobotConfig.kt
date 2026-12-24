@@ -137,16 +137,14 @@ object RobotConfig {
         val PARK_RED = Pose(16.0, 106.0, Math.PI / 2)
 
         /**
-         * The only places the shoot button works, for both alliances: the
-         * 36 in strips along the audience and far walls. Which one can score
-         * depends on which CELL is raised; from the other the camera doesn't
-         * see the goal, so it doesn't fire. Checked against the robot's
-         * centre, only with a pose that can be trusted (`outsideShootZones`);
-         * gamepad2's override shoots anywhere.
+         * The only place the shoot button doesn't work (`underHive`): the
+         * robot's centre under the HIVE. Its frame is 49.46 x 38.95 in around
+         * the field's centre (Figure 9-8); this is 7 in smaller on every side,
+         * as the pose is often a few inches off.
          */
-        val SHOOT_ZONES: List<Box> = listOf(
-            Box(0.0, 0.0, Field.LENGTH_INCHES, 36.0),
-            Box(0.0, Field.LENGTH_INCHES - 36.0, Field.LENGTH_INCHES, Field.LENGTH_INCHES),
+        val UNDER_HIVE = Box(
+            Field.LENGTH_INCHES / 2 - 17.7, Field.LENGTH_INCHES / 2 - 12.5,
+            Field.LENGTH_INCHES / 2 + 17.7, Field.LENGTH_INCHES / 2 + 12.5,
         )
     }
 

@@ -86,8 +86,8 @@ import org.firstinspires.ftc.teamcode.vision.TagFixConfig
  * missing, the flywheel spins for that CELL's distance from a known pose,
  * else keeps its last speed.
  *
- * Outside [RobotConfig.Match.SHOOT_ZONES] the shot buttons do nothing but
- * say so, except the override ([outsideShootZones]).
+ * Under the HIVE the shot buttons do nothing but say so, except the
+ * override ([underHive]).
  */
 abstract class AllianceTeleOp : TeleOpBase() {
 
@@ -170,10 +170,10 @@ abstract class AllianceTeleOp : TeleOpBase() {
     private fun shotHeld() = driver.held(Button.CROSS) || operator.held(Button.TRIANGLE) || operator.l2 > 0.5
 
     private fun shoot() {
-        if (outsideShootZones()) robot.recordEvent("BURST refused: outside the shoot zones") else burst.press(burstCommand)
+        if (underHive()) robot.recordEvent("BURST refused: under the HIVE") else burst.press(burstCommand)
     }
 
-    private fun outsideShootZones(): Boolean = outsideShootZones(drive.pose, poseKnown, tagFix.residualIn)
+    private fun underHive(): Boolean = underHive(drive.pose, poseKnown, tagFix.residualIn)
 
     /** Gamepad2 right stick X, CCW positive: turns the turret, over the camera too. */
     private fun operatorTurn(): Double = -operator.rightStickX
@@ -263,7 +263,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
 
     /** What keeps a burst from feeding, as its events name it and as the headline shows it; an [override] burst waits only for the flywheel. */
     private fun blockers(override: Boolean): List<Pair<String, String>> = buildList {
-        if (!override && outsideShootZones()) add("outside shoot zones" to OUTSIDE)
+        if (!override && underHive()) add("under the HIVE" to UNDER_HIVE)
         if (!override && moving()) add("robot moving" to "MOVING")
         if (!override && cameraOff && !poseKnown) add("pose unknown" to "POSE NOT KNOWN (camera off)")
         if (!shooter.atSpeed) add(shooter.offSpeed to String.format(Locale.US, "FLYWHEEL %.0f / %.0f RPM", shooter.rpm, shooter.targetRpm))
@@ -282,12 +282,12 @@ abstract class AllianceTeleOp : TeleOpBase() {
     /**
      * Big at the top: that driving is robot-centric after a localizer fault,
      * and while a burst runs SHOOTING once it has fed, else what it waits on;
-     * or that the shot being pressed for is refused outside the shoot zones.
+     * or that the shot being pressed for is refused under the HIVE.
      */
     private fun headline() {
         val shooting = bursting() && burst.fed != null && turret.nearAim
         val shot = when {
-            !bursting() -> if (shotHeld() && outsideShootZones()) listOf(OUTSIDE) else emptyList()
+            !bursting() -> if (shotHeld() && underHive()) listOf(UNDER_HIVE) else emptyList()
             shooting -> listOf("SHOOTING")
             burst.fed != null -> listOf(turretOff())
             else -> blockers(burst.overriding).map { it.second }
@@ -325,7 +325,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
             put("actual rpm", shooter.rpm, decimals = 0)
             put("flywheel kept spinning (gamepad2 Cross)", shooter.targetRpm > 0.0)
             put("ready to fire", ready())
-            put("outside the shoot zones", outsideShootZones())
+            put("under the HIVE", underHive())
             put("moving (won't feed)", moving())
             put("turret", turret.aimMode.name)
             put("flower (gamepad1 R1)", if (flower.collecting) "down" else "up")
@@ -358,7 +358,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
     }
 
     private companion object {
-        const val OUTSIDE = "OUTSIDE SHOOT ZONE"
+        const val UNDER_HIVE = "UNDER THE HIVE"
         const val GOAL_BUZZ_GAP_MS = 1000.0
         const val STILL_IN_PER_S = 2.0
         const val STILL_DEG_PER_S = 10.0
@@ -368,13 +368,13 @@ abstract class AllianceTeleOp : TeleOpBase() {
 }
 
 /**
- * [pose] is outside [RobotConfig.Match.SHOOT_ZONES] and can be trusted: it is
+ * [pose] is in [RobotConfig.Match.UNDER_HIVE] and can be trusted: it is
  * known, and the tags in view don't put the robot [TagFixConfig.offByIn] or
  * more away ([tagsOffByIn]; NaN with none). In log 20261220-121431 auto's
  * handoff was 53 in off until the first tag fix, right as the driver shot.
  */
-internal fun outsideShootZones(pose: Pose, poseKnown: Boolean, tagsOffByIn: Double): Boolean =
-    poseKnown && !(tagsOffByIn >= TagFixConfig.offByIn) && RobotConfig.Match.SHOOT_ZONES.none { pose in it }
+internal fun underHive(pose: Pose, poseKnown: Boolean, tagsOffByIn: Double): Boolean =
+    poseKnown && !(tagsOffByIn >= TagFixConfig.offByIn) && pose in RobotConfig.Match.UNDER_HIVE
 
 @TeleOp(name = "Red Teleop", group = "Match")
 class RedTeleOp : AllianceTeleOp()

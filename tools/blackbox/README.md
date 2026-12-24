@@ -221,8 +221,8 @@ the results.
   (`Drive/odometryFallback`) and Turret not following (`Turret/encoderFault`).
 - Under the field, one line describes the shot at the playhead:
   - red **NOT FEEDING**: what it is waiting on (robot moving, flywheel slow, fast or
-    settling, turret off or settling, no goal, goal not centred, pose unknown, outside
-    shoot zones);
+    settling, turret off or settling, no goal, goal not centred, pose unknown, under
+    the HIVE);
   - orange **KINGSHOT TRIGGERED**: it feeds anyway, and the reasons are what a normal
     shot would still be waiting on (**KINGSHOT WAITING** until it feeds, as it still needs
     the flywheel; an auto's shot forced at its time limit is orange too);
