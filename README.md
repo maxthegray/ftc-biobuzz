@@ -161,13 +161,13 @@ once the pose is known (from auto or the HIVE tags), else it holds its direction
 | R2 (hold) | intake and feeder forward (R2 does nothing while a shot waits to fire) |
 | L2 (hold) | intake and feeder backward |
 | R1 | FLOWER mechanism down/up; it goes up by itself 1 s after you stop intaking |
-| Cross | shoot; keep holding to keep feeding |
+| Cross | shoot; keep holding to keep feeding. Only in the shoot zones, the 36 in along the audience and far walls: elsewhere the screen says `OUTSIDE SHOOT ZONE` |
 | Dpad right / up / down | mark the last shot made / too high / too low, for the log |
 
 | Operator (gamepad2) | Action |
 |---|---|
 | Triangle or L2 | shoot, same as the driver's Cross |
-| R2 | override shot: only waits for the flywheel, not for aim or the robot to stop |
+| R2 | override shot: only waits for the flywheel, not for aim or the robot to stop, and works outside the shoot zones |
 | Right stick X | turn the turret by hand, over the camera |
 | Cross | keep the flywheel spinning between shots on/off (starts on) |
 | Square (hold) | intake forward |

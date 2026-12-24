@@ -195,7 +195,8 @@ BURST 14 not fed: never ready to fire, waited=4.0s (no goal 4.0s)
 
 - The first line is written as the feed starts. The reasons are how long each
   condition was unmet, longest first: `turret`, `flywheel slow`, `flywheel fast`,
-  `robot moving`, `no goal`, `goal not centred`, `pose unknown`. Two at once both
+  `robot moving`, `no goal`, `goal not centred`, `pose unknown`, `outside shoot zones`
+  (a press out there logs `BURST refused: outside the shoot zones` instead). Two at once both
   count, so they can add up to more than the wait. An override waits only for
   the flywheel and a turret far off its aim.
 - `done` covers the feed only (`cut off` if something stopped it): the furthest

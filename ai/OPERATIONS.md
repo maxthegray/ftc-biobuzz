@@ -433,8 +433,12 @@ odometry distance and fire once the turret is on it (`source=odometry` in the
 `BURST` event), and only with a known pose. The flywheel spins for that
 odometry distance whenever the camera has no distance and the pose is known,
 else keeps its last speed; between shots it goes no faster than
-`ShooterConfig.preSpinMaxRpm` (2100), and a shot's press takes it to full speed. The shoot zones (`RobotConfig.Match.SHOOT_ZONES`)
-are not enforced for now: Cross works anywhere. Compare the camera and odometry distances on the Shot telemetry
+`ShooterConfig.preSpinMaxRpm` (2100), and a shot's press takes it to full speed. Outside the shoot zones
+(`RobotConfig.Match.SHOOT_ZONES`: the 36 in strips along the audience and far
+walls, robot centre inside) the shot buttons are refused (`BURST refused:
+outside the shoot zones`, `OUTSIDE SHOOT ZONE` on the screen), and a waiting
+burst doesn't feed. Only with a known pose that the tags in view agree with
+within `TagFixConfig.offByIn`; gamepad2's override shoots anywhere. Compare the camera and odometry distances on the Shot telemetry
 to see how far odometry distances wander.
 
 ## Logging

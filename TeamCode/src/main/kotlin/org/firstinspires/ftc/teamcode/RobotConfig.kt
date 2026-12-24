@@ -141,7 +141,8 @@ object RobotConfig {
          * 36 in strips along the audience and far walls. Which one can score
          * depends on which CELL is raised; from the other the camera doesn't
          * see the goal, so it doesn't fire. Checked against the robot's
-         * centre, only once the pose is known (a tag fix or auto's handoff).
+         * centre, only with a pose that can be trusted (`outsideShootZones`);
+         * gamepad2's override shoots anywhere.
          */
         val SHOOT_ZONES: List<Box> = listOf(
             Box(0.0, 0.0, Field.LENGTH_INCHES, 36.0),
