@@ -2,6 +2,9 @@ package org.firstinspires.ftc.teamcode.vision
 
 import com.pedropathing.math.Pose
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan
+import kotlin.math.hypot
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -63,10 +66,22 @@ class GoalAimTest {
         assertEquals(Cell.BLUE_FAR, GoalAim.cellOnHalf(blueCheck, Alliance.BLUE))
     }
 
+    /** The CELL is at (58, 57.38), and the axis 26 mm ahead of the robot's centre. */
     @Test
-    fun odometryBearingIsRelativeToTheRobotHeading() {
+    fun odometryAimsFromTheTurretsAxis() {
+        val ahead = 26.0 / 25.4
         assertEquals(0.0, GoalAim.odometryBearingRad(Pose(58.0, 20.0, PI / 2), Alliance.RED), eps)
-        assertEquals(PI / 2, GoalAim.odometryBearingRad(Pose(58.0, 20.0, 0.0), Alliance.RED), eps)
-        assertEquals(-PI / 2, GoalAim.odometryBearingRad(Pose(83.5, 120.0, 0.0), Alliance.BLUE), eps)
+        assertEquals(37.38 - ahead, GoalAim.odometryDistanceIn(Pose(58.0, 20.0, PI / 2), Alliance.RED), eps)
+        assertEquals(PI / 2 + atan(ahead / 37.38), GoalAim.odometryBearingRad(Pose(58.0, 20.0, 0.0), Alliance.RED), eps)
+        assertEquals(hypot(ahead, 37.38), GoalAim.odometryDistanceIn(Pose(58.0, 20.0, 0.0), Alliance.RED), eps)
+        assertEquals(PI, abs(GoalAim.odometryBearingRad(Pose(58.0, 20.0, -PI / 2), Alliance.RED)), eps)
+        assertEquals(37.38 + ahead, GoalAim.odometryDistanceIn(Pose(58.0, 20.0, -PI / 2), Alliance.RED), eps)
+    }
+
+    @Test
+    fun odometryAimsAtBluesCellFromTheFarSide() {
+        val ahead = 26.0 / 25.4
+        assertEquals(-PI / 2 - atan(ahead / 35.88), GoalAim.odometryBearingRad(Pose(83.5, 120.0, 0.0), Alliance.BLUE), eps)
+        assertEquals(hypot(ahead, 35.88), GoalAim.odometryDistanceIn(Pose(83.5, 120.0, 0.0), Alliance.BLUE), eps)
     }
 }

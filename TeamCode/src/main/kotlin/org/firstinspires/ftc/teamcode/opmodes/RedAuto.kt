@@ -16,7 +16,6 @@ import com.pedropathing.math.Pose
 import com.pedropathing.paths.Path
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous
 import com.qualcomm.robotcore.hardware.AnalogInput
-import kotlin.math.hypot
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
@@ -24,6 +23,7 @@ import org.firstinspires.ftc.teamcode.core.OpModeBase
 import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.pedro.Constants
+import org.firstinspires.ftc.teamcode.subsystems.AimMode
 import org.firstinspires.ftc.teamcode.subsystems.FlowerSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.HiveSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
@@ -48,8 +48,8 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * Then drive slowly into the far FLOWER with the FLOWER mechanism collecting,
  * shoot, park in the LOADING ZONE. Pickups run the intake and stage the
  * balls; each ends with a [slowPush] into the wall or FLOWER. Each shot settles where it is and fires a [Burst], the same command as teleop's Cross: it feeds once
- * `readyToFire` (camera on a centred goal, at speed), or ends unfed after
- * `spinUpTimeoutMs` when the raised CELL can't be seen from there.
+ * `readyToFire` (camera on a centred goal, at speed), or after `spinUpTimeoutMs` anyway, except
+ * that a shot after the preload with no tags in view is skipped: the HIVE has tipped away.
  *
  * The turret tracks our goal all match, pointing from the pose at our CELL
  * on the robot's half of the field until the camera sees it; the flywheel
@@ -123,11 +123,8 @@ open class RedAuto : OpModeBase() {
         auto = AutoRoutine(robot, localizer, ::requestOpModeStop, ::buildRoutine)
     }
 
-    /** The camera's goal distance, or [GoalAim.odometryGoal]'s from the pose without one. */
-    private fun goalDistance(): Double = turret.goalDistanceIn.takeIf { it.isFinite() } ?: run {
-        val goal = GoalAim.odometryGoal(drive.pose, alliance)
-        hypot(goal.x() - drive.pose.x(), goal.y() - drive.pose.y())
-    }
+    /** The camera's goal distance, or [GoalAim.odometryDistanceIn] without one. */
+    private fun goalDistance(): Double = turret.goalDistanceIn.takeIf { it.isFinite() } ?: GoalAim.odometryDistanceIn(drive.pose, alliance)
 
     /** Slowed to [RedAutoConfig.gardenSweepSpeed] so the intake picks up all four. */
     private fun gardenSweepPath(): Path = line(start, gardenSweep).linear(start, gardenSweep)
@@ -176,7 +173,7 @@ open class RedAuto : OpModeBase() {
     /** Holds at [gardenShot] until our CELL on its half (raised at setup) shows or [RedAutoConfig.tipCheckMs] passes; none means tipped. */
     private fun checkHiveTip(): Command {
         val cell = GoalAim.cellOnHalf(gardenShot, alliance)
-        val seen = { GoalAim.cellTags(cell, limelight.tags).isNotEmpty() }
+        val seen = { cellSeen(gardenShot) }
         return logged(
             "Check HIVE tip",
             sequential(
@@ -191,17 +188,29 @@ open class RedAuto : OpModeBase() {
         )
     }
 
-    /** Settles at [at] and fires a burst. */
-    private fun shootAt(at: Pose, name: String): Command = logged(
+    /** Our CELL on [at]'s half shows its tags the right way up: it is the raised one. */
+    private fun cellSeen(at: Pose): Boolean = GoalAim.cellTags(GoalAim.cellOnHalf(at, alliance), limelight.tags).isNotEmpty()
+
+    /**
+     * Settles at [at], waits [settleMs] once the turret has zeroed (its first
+     * swing starts then), and bursts. Unready at the timeout, it feeds anyway if [force]
+     * (see [Burst]); with no tags in view the HIVE has tipped away, so it keeps the balls.
+     */
+    internal fun shootAt(at: Pose, name: String, settleMs: Double = 0.0, force: () -> Boolean = { cellSeen(at) }): Command = logged(
         "Shoot $name",
-        sequential(spun(drive.holdCommand(at, name = "Settle to shoot $name")), burst.command()),
+        sequential(
+            spun(drive.holdCommand(at, name = "Settle to shoot $name")),
+            spun(logged("Settle wait", sequential(waitUntil { turret.aimMode != AimMode.ZEROING }, waitMs(settleMs)))),
+            burst.command(forceAtTimeout = force),
+        ),
     )
 
     private fun buildRoutine(): Command = logged(
         "${alliance.name} Auto routine",
         sequential(
             logged("Start delay", waitMs(startDelaySec * 1000.0)),
-            shootAt(start, "preload"),
+            // Our CELL here is raised at setup, seen or not.
+            shootAt(start, "preload", RedAutoConfig.preloadSettleMs, force = { true }),
             collecting(gardenSweepPath(), "Sweep GARDEN"),
             preSpun(drive.followCommand(toGardenShotPath(), name = "To GARDEN shot")),
             spun(checkHiveTip()),

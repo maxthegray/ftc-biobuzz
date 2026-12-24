@@ -527,8 +527,10 @@ decides where to aim:
   (log 20261220-134706). A sighting without a range turns about the lens.
 - **No goal in view:** in teleop the operator turns the turret toward the
   HIVE by hand. Auto knows its pose, so it aims at our CELL on the robot's
-  half of the field (`GoalAim.odometryBearingRad`), taking it to be raised.
-  Never shoot without a goal.
+  half of the field (`GoalAim.odometryBearingRad`, from the turret's axis),
+  taking it to be raised. Teleop never shoots without a goal while the camera
+  works; an auto's burst feeds anyway at its time limit
+  (Red and Blue Auto after the preload: only with our CELL's tags in view).
 - **Tag fix (Red Teleop):** `TagFix` turns each HIVE tag's Full 3D centre
   into a robot x/y through the turret angle and odometry heading. A tag's
   field x is fixed (the HIVE pivots about an axis along x); its y and height

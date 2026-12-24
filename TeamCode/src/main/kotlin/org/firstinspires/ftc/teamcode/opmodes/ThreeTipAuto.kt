@@ -13,7 +13,6 @@ import com.pedropathing.ivy.groups.Groups.sequential
 import com.pedropathing.math.Pose
 import com.pedropathing.paths.Path
 import com.qualcomm.robotcore.hardware.AnalogInput
-import kotlin.math.hypot
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
@@ -124,10 +123,7 @@ abstract class ThreeTipAuto : OpModeBase() {
         if (turret.aimMode != AimMode.ODOMETRY || !turret.onTarget) add("turret")
     }
 
-    private fun goalDistance(): Double = turret.goalDistanceIn.takeIf { it.isFinite() } ?: run {
-        val goal = GoalAim.odometryGoal(drive.pose, alliance)
-        hypot(goal.x() - drive.pose.x(), goal.y() - drive.pose.y())
-    }
+    private fun goalDistance(): Double = turret.goalDistanceIn.takeIf { it.isFinite() } ?: GoalAim.odometryDistanceIn(drive.pose, alliance)
 
     protected val slow get() = Constants.foresightConfig.maxPathSpeed.at(RedAutoConfig.gardenSweepSpeed)
 
@@ -199,7 +195,7 @@ abstract class ThreeTipAuto : OpModeBase() {
         sequential(
             spun(drive.holdCommand(at, name = "Settle to shoot $name")),
             if (waitForTip) spun(waitForTip(name)) else instant {},
-            burst.command(forceAtTimeout = true, timeoutMs = ThreeTipConfig.forceFeedMs),
+            burst.command(forceAtTimeout = { true }, timeoutMs = ThreeTipConfig.forceFeedMs),
             instant { blind = false },
         ),
     )

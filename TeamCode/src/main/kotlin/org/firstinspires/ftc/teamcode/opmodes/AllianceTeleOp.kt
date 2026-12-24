@@ -8,10 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import com.qualcomm.robotcore.hardware.AnalogInput
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.sin
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
@@ -236,28 +233,11 @@ abstract class AllianceTeleOp : TeleOpBase() {
 
     /** The camera's distance, else our CELL's from a known pose, else NaN (the flywheel keeps its last speed). */
     private fun shotDistance(): Double =
-        turret.goalDistanceIn.takeIf { it.isFinite() && !cameraOff } ?: if (poseKnown) odometryDistanceIn() else Double.NaN
+        turret.goalDistanceIn.takeIf { it.isFinite() && !cameraOff } ?: if (poseKnown) GoalAim.odometryDistanceIn(drive.pose, alliance) else Double.NaN
 
-    /** From the turret axis to our CELL on the robot's half, assumed raised (as in auto). */
-    private fun odometryDistanceIn(): Double {
-        val (x, y) = axis()
-        val goal = GoalAim.odometryGoal(drive.pose, alliance)
-        return hypot(goal.x() - x, goal.y() - y)
-    }
-
-    /** Bearing from the robot's heading to that CELL from the turret axis, degrees; NaN until the pose is known. */
-    private fun odometryBearingDeg(): Double {
-        if (!poseKnown) return Double.NaN
-        val (x, y) = axis()
-        val goal = GoalAim.odometryGoal(drive.pose, alliance)
-        return (Math.toDegrees(atan2(goal.y() - y, goal.x() - x) - drive.pose.heading()) + 180.0).mod(360.0) - 180.0
-    }
-
-    private fun axis(): Pair<Double, Double> {
-        val pose = drive.pose
-        val h = pose.heading()
-        return pose.x() + RobotConfig.Turret.AXIS_FORWARD_IN * cos(h) to pose.y() + RobotConfig.Turret.AXIS_FORWARD_IN * sin(h)
-    }
+    /** Bearing to our CELL on the robot's half, assumed raised (as in auto), degrees; NaN until the pose is known. */
+    private fun odometryBearingDeg(): Double =
+        if (poseKnown) Math.toDegrees(GoalAim.odometryBearingRad(drive.pose, alliance)) else Double.NaN
 
     private fun ready(): Boolean = blockers(override = false).isEmpty()
 
@@ -318,7 +298,7 @@ abstract class AllianceTeleOp : TeleOpBase() {
         telemetryBag.section("Shot") {
             put("distance in", distance, decimals = 1)
             put("from", if (cameraOff) "odometry (camera off)" else "camera")
-            put("camera / odometry in", String.format(Locale.US, "%.1f / %.1f", turret.goalDistanceIn, odometryDistanceIn()))
+            put("camera / odometry in", String.format(Locale.US, "%.1f / %.1f", turret.goalDistanceIn, GoalAim.odometryDistanceIn(drive.pose, alliance)))
             put("odometry aim", if (poseKnown) "our ${if (alliance.mirror(drive.pose).y() > RobotConfig.Field.LENGTH_INCHES / 2.0) "far" else "audience"} CELL" else "pose not known: holding")
             put("fitted rpm", if (distance.isFinite()) shotRpm(distance) else Double.NaN, decimals = 0)
             put("fitted hood", if (distance.isFinite()) shotHood(distance) else Double.NaN, decimals = 3)

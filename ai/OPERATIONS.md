@@ -89,10 +89,13 @@ wall, 180°) with four preloads before INIT, and keep a hand on stop. It
 shoots the preload, sweeps the GARDEN (intake on), shoots, crosses into the
 far FLOWER (intake on), shoots, then parks in the LOADING ZONE. Each shot
 settles where its pickup (or the start) ends and fires a `Burst`, the same command as
-teleop's Cross, so the log shows the same `BURST <n> …` events. It fires
-only on the camera's goal; with the raised CELL out of sight it ends unfed
-after `spinUpTimeoutMs` (`BURST <n> not fed`) and the balls are kept. Each line
-says how long the shot waited and for what (`ai/LOGGING.md`, Shots).
+teleop's Cross, so the log shows the same `BURST <n> …` events. It waits for
+the camera's goal, and after `spinUpTimeoutMs` it fires anyway (`forced`), unless
+the turret is far off its aim. A shot after the preload with none of that CELL's
+tags in view is not forced: the HIVE has tipped away, so it ends unfed
+(`BURST <n> not fed`) and the balls are kept. The preload first waits
+`preloadSettleMs` for the flywheel and turret. Each line says how long the shot waited and for what
+(`ai/LOGGING.md`, Shots).
 Endpoint drift with low `follow/translationalErrorIn` is localization; high
 error is following or battery.
 
@@ -139,7 +142,7 @@ Device** → rename `limelight`. Save and activate the configuration.
 
 | What | Value |
 |---|---|
-| Turret rotation axis | 26 mm forward of the robot's centre, on the centreline |
+| Turret rotation axis | 26 mm forward of the robot's centre, on the centreline (the logs to 2026-12-20 put it 11 to 26 mm ahead of the point the Pinpoint tracks, and centred) |
 | Limelight lens | 120 mm forward of the turret axis (along the turret's front), no sideways offset |
 | Lens height | 92.614 + 246.2 = 338.8 mm (13.34 in) above the tiles |
 | Tilt | back face 50° from horizontal, so the line of sight is **40° up** |
@@ -187,7 +190,7 @@ Download the pipeline file from the web interface after tuning and commit it.
    distance from two spots, and the height should be the opening's centre,
    about 59.5 in. A height that drifts with distance means the
    tilt or lens height in `RobotConfig.Turret` is off.
-4. **Odometry aim.** From several spots on each half, turn the robot to
+4. **Odometry aim.** From several spots on each half, turn the turret to
    `GoalAim.odometryBearingRad`: that half's CELL, when raised, should be centred.
 
 ## 9. Turret (Turret Test)

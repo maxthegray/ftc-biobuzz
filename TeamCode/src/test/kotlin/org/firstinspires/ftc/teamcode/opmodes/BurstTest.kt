@@ -408,7 +408,7 @@ class BurstTest {
         TurretConfig.maxTurretDegPerS = 0.0
         goalDeg = 100.0
         run(40.0)
-        val shot = start(burst.command(forceAtTimeout = true))
+        val shot = start(burst.command(forceAtTimeout = { true }))
         run(ShotTuningConfig.spinUpTimeoutMs + 1000.0) { assertTrue(shut()) }
         assertTrue(Scheduler.isScheduled(shot))
         run(1500.0) { assertTrue(shut()) }
@@ -421,10 +421,27 @@ class BurstTest {
         TurretConfig.maxTurretDegPerS = 0.0
         goalDeg = 10.0
         run(40.0)
-        start(burst.command(forceAtTimeout = true))
+        start(burst.command(forceAtTimeout = { true }))
         run(ShotTuningConfig.spinUpTimeoutMs + 500.0)
         assertTrue(burst.fed!!.endsWith("forced"))
         assertTrue(feeder.power > 0.0)
+    }
+
+    @Test
+    fun aShotIsOnlyForcedIfItStillShouldBeAtItsTimeLimit() {
+        var goalSeen = true
+        val lost = start(burst.command(forceAtTimeout = { goalSeen }))
+        run(200.0)
+        goalSeen = false
+        run(ShotTuningConfig.spinUpTimeoutMs) { assertEquals(0.0, feeder.power, 0.0) }
+        assertFalse(Scheduler.isScheduled(lost))
+        assertNull(burst.fed)
+
+        start(burst.command(forceAtTimeout = { goalSeen }))
+        run(200.0)
+        goalSeen = true
+        run(ShotTuningConfig.spinUpTimeoutMs)
+        assertTrue(burst.fed!!.endsWith("forced"))
     }
 
     @Test
@@ -492,7 +509,7 @@ class BurstTest {
 
     @Test
     fun aShotForcedAtItsTimeLimitSaysWhatItSkipped() {
-        start(burst.command(forceAtTimeout = true, timeoutMs = 400.0))
+        start(burst.command(forceAtTimeout = { true }, timeoutMs = 400.0))
         run(200.0)
         assertEquals(listOf("normal", "turret", ""), listOf(transfer.shot, transfer.waitingOn, transfer.skipping))
         run(260.0)

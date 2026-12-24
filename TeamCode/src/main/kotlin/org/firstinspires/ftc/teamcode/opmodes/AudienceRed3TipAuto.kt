@@ -52,7 +52,7 @@ open class AudienceRed3TipAuto : ThreeTipAuto() {
 
 /** Audience Red 3Tip turned onto BLUE, so it starts at the far wall: named for where it starts. */
 @Autonomous(name = "Far Blue 3Tip Assumption", group = "Match")
-class AudienceBlue3TipAuto : AudienceRed3TipAuto() {
+class FarBlue3TipAuto : AudienceRed3TipAuto() {
     override val initialAlliance: Alliance get() = Alliance.BLUE
     override val routineName get() = "Far Blue 3Tip"
 }

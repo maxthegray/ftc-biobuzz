@@ -421,7 +421,7 @@ implements the fault policy in lifecycle rule 5.
   Only Red Teleop touches x/y: the HIVE tags place it once while parked, then only
   when 5 in or more off (`TagFix`), and once the pose is known it aims by odometry at our CELL
   on the robot's half, assumed raised, when no goal is seen or remembered. Never
-  shoot without a goal, except Red Teleop with the Limelight disconnected.
+  shoot without a goal, except teleop with the Limelight disconnected and an auto's burst at its time limit.
   The full HIVE estimator is at git tag `vision-full`.
 - **The turret is positional servos measured by an encoder.** Its servos (goBILDA
   5-turn) run at 500–2500 µs (`RobotConfig.Turret.SERVO_PWM`), and every turret

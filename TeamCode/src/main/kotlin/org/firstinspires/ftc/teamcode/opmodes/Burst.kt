@@ -36,7 +36,7 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * `BURST <n> not fed: never ready to fire`, or `BURST <n> cancelled` when
  * another command took over first. An [override] burst feeds as
  * soon as the flywheel is at speed, aimed or not, moving or not (`override`
- * after its source). A [command] with `forceAtTimeout` (auto)
+ * after its source). A [command] whose `forceAtTimeout` says so (auto)
  * doesn't end unfed there: at the timeout it feeds anyway (`forced` after its
  * source). None of them feeds while the turret is over
  * [TurretConfig.maxShotOffDeg] off its aim (swinging around): a burst waits
@@ -78,7 +78,7 @@ class Burst(
     private var presses = 1
     private var overrodeNs: Long? = null
     private var feedNs: Long? = null
-    private var forcing = false
+    private var forcing: () -> Boolean = { false }
     private var forced = false
     private var normalWouldFeed = false
     private var fedAtSpeed = false
@@ -98,7 +98,7 @@ class Burst(
         override: Boolean = false,
         feedMs: Double = ShotTuningConfig.feedMs,
         closeAfterFeed: Boolean = false,
-        forceAtTimeout: Boolean = false,
+        forceAtTimeout: () -> Boolean = { false },
         timeoutMs: Double? = null,
         held: () -> Boolean = { false },
     ): Command = logged(
@@ -189,7 +189,7 @@ class Burst(
 
     /** How long until this burst ends if nothing changes: its tail, or the wait for ready. */
     private fun endsInMs(): Double = when {
-        feedNs == null -> spinUpLimitMs() + (if (forcing) SWING_MS else 0.0) - msSince(pressedNs)
+        feedNs == null -> spinUpLimitMs() + (if (forcing()) SWING_MS else 0.0) - msSince(pressedNs)
         feeding() -> Double.POSITIVE_INFINITY
         else -> ShotTuningConfig.tailMs - msSince(lastFeedingNs)
     }
@@ -264,7 +264,7 @@ class Burst(
     private fun feeding(): Boolean {
         val waiting = if (feedNs == null) blockers() else emptySet()
         tally(waiting)
-        if (feedNs == null && (waiting.isEmpty() || (turret.nearAim && forcing && timedOut()))) {
+        if (feedNs == null && (waiting.isEmpty() || (turret.nearAim && timedOut() && forcing()))) {
             forced = waiting.isNotEmpty()
             feedNs = robot.clock.nanos()
             val d = distance()

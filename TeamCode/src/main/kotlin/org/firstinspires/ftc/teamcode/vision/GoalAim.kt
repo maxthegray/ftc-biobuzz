@@ -180,10 +180,22 @@ object GoalAim {
         return Pose(p.x(), p.y() + if (cellOnHalf(robot, alliance).far) CELL_FROM_PIVOT_IN else -CELL_FROM_PIVOT_IN, 0.0)
     }
 
-    /** Bearing from the robot's heading to [odometryGoal]: radians, CCW positive, in (-π, π]. */
+    /** Bearing from the robot's heading to [odometryGoal], seen from the turret's axis: radians, CCW positive, in (-π, π]. */
     fun odometryBearingRad(robot: Pose, alliance: Alliance): Double {
-        val g = odometryGoal(robot, alliance)
-        return shortestAngleDelta(robot.heading(), atan2(g.y() - robot.y(), g.x() - robot.x()))
+        val (dx, dy) = axisToGoal(robot, alliance)
+        return shortestAngleDelta(robot.heading(), atan2(dy, dx))
+    }
+
+    /** From the turret's axis to [odometryGoal], inches, as the camera's goal distance is. */
+    fun odometryDistanceIn(robot: Pose, alliance: Alliance): Double {
+        val (dx, dy) = axisToGoal(robot, alliance)
+        return hypot(dx, dy)
+    }
+
+    private fun axisToGoal(robot: Pose, alliance: Alliance): Pair<Double, Double> {
+        val goal = odometryGoal(robot, alliance)
+        val forward = RobotConfig.Turret.AXIS_FORWARD_IN
+        return goal.x() - robot.x() - forward * cos(robot.heading()) to goal.y() - robot.y() - forward * sin(robot.heading())
     }
 
     /**

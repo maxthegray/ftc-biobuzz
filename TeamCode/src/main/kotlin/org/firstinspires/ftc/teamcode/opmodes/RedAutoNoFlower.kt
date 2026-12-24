@@ -15,7 +15,6 @@ import com.pedropathing.math.Pose
 import com.pedropathing.paths.Path
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous
 import com.qualcomm.robotcore.hardware.AnalogInput
-import kotlin.math.hypot
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
@@ -116,10 +115,7 @@ open class RedAutoNoFlower : OpModeBase() {
         auto = AutoRoutine(robot, localizer, ::requestOpModeStop, ::buildRoutine)
     }
 
-    private fun goalDistance(): Double = turret.goalDistanceIn.takeIf { it.isFinite() } ?: run {
-        val goal = GoalAim.odometryGoal(drive.pose, alliance)
-        hypot(goal.x() - drive.pose.x(), goal.y() - drive.pose.y())
-    }
+    private fun goalDistance(): Double = turret.goalDistanceIn.takeIf { it.isFinite() } ?: GoalAim.odometryDistanceIn(drive.pose, alliance)
 
     private fun gardenSweepPath(): Path = line(start, gardenSweep).linear(start, gardenSweep)
 
@@ -189,7 +185,7 @@ open class RedAutoNoFlower : OpModeBase() {
      * swing starts then), and bursts; unready at the timeout, it feeds anyway
      * unless the turret is far off its aim (see [Burst]).
      */
-    private fun shootAt(at: Pose, name: String, settleMs: Double = 0.0, burst: Command = this.burst.command(forceAtTimeout = true)): Command = logged(
+    private fun shootAt(at: Pose, name: String, settleMs: Double = 0.0, burst: Command = this.burst.command(forceAtTimeout = { true })): Command = logged(
         "Shoot $name",
         sequential(
             spun(drive.holdCommand(at, name = "Settle to shoot $name")),
@@ -210,7 +206,7 @@ open class RedAutoNoFlower : OpModeBase() {
                 burst.command(
                     feedMs = (ShotTuningConfig.feedMs - RedAutoConfig.preloadFeedCutMs).coerceAtLeast(0.0),
                     closeAfterFeed = true,
-                    forceAtTimeout = true,
+                    forceAtTimeout = { true },
                 ),
             ),
             collecting(
