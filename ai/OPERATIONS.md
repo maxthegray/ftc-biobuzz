@@ -111,9 +111,12 @@ Audience Red 3Tip (No Flower's start and opening) turned onto the far wall, Audi
 turned onto the audience wall.
 
 **Red Solo Maxxing** starts and opens as Red Auto No Flower, then collects at both
-FLOWERS on the red half and shoots after each, as if nobody else touches the HIVE.
-The log says where it looked: `HIVE TIP: our way, shooting …`, or `… CELL not up, … not
-shot here` and it drives to the other side. A burst that ends unfed skips the next pickup.
+FLOWERS on the red half and shoots after each. After every burst it works out which of
+our CELLs is up, whoever tipped it, and takes the next balls there. The log says why it
+goes where: `HIVE TIP: far CELL up, red FLOWER to the far side`, or `not sure, …` when the
+camera hasn't settled it since the last burst, so it tries where it last saw one up. On
+arrival it's `our way, shooting …`, or `… CELL not up, … not shot here` and it goes to the
+other side. A burst that ends unfed skips the pickup and tries again.
 First run: watch the FLOWER pickups and the long crossings, keep a hand on stop.
 
 ## 7. Fault drills (on blocks)

@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes
 
+import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.api.Paths.curve
 import com.pedropathing.api.Paths.line
 import com.pedropathing.ivy.Command
@@ -18,14 +19,13 @@ import org.firstinspires.ftc.teamcode.core.logging.logged
 import org.firstinspires.ftc.teamcode.vision.GoalAim
 
 /**
- * RED on its own, nobody else touching the HIVE: No Flower's [gardenOpening], then both
- * FLOWERS on our half, a volley after each, then park. Tipped by the preload, the GARDEN
- * balls go up on the far side first; otherwise they were shot in the opening.
+ * RED counting on nobody else: No Flower's [gardenOpening], then both FLOWERS on our half,
+ * the nearer first, a volley after each, then park.
  *
- * It never waits for a tip. A shot goes to the side it expects raised, looks for our CELL
- * there, and if it isn't up drives to the other side, once. It only shoots at a CELL it
- * sees raised, never blind. It picks up only after a volley that fed, at the FLOWER on
- * the robot's half first, so it never holds more than four balls.
+ * The route follows the HIVE, whoever tips it: all along, the camera's tags say which of our
+ * CELLs is raised ([watchHive]), and each load goes to that side. It only shoots at a CELL it
+ * sees raised, never blind, and never waits for a tip. It picks up only after a volley that
+ * fed, so it never holds more than four balls.
  */
 @Autonomous(name = "Red Solo Maxxing", group = "Match")
 class RedSoloMaxxingAuto : ThreeTipAuto() {
@@ -39,12 +39,25 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
     private val redFlower get() = poses.of(10.0, 46.4, 180.0)
     override val park get() = alliance.mirror(RobotConfig.Match.PARK_RED)
 
-    /** Balls aboard, from a pickup until a burst feeds. */
-    private var loaded = false
-    private var raised = false
-    private var farVolleys = 0
+    /** The balls aboard, named by where they came from; null from a burst that fed to the next pickup. */
+    private var load: String? = null
     private var farFlowerLeft = true
     private var redFlowerLeft = true
+
+    /** Our far CELL is the raised one, as last seen at [seenNs] (0: not since the last guess). */
+    private var raisedFar = false
+    private var seenNs = 0L
+
+    /** What the tags in view say, and since when without saying otherwise. */
+    private var sightingFar = false
+    private var sightingNs = 0L
+
+    /** The last volley: when it ended, and at which CELL. */
+    private var shotNs = 0L
+    private var shotFar = false
+
+    /** It has crossed on no sighting, and may not again until it gets one. */
+    private var guessed = false
 
     /** Where the turret winds for: the next shot's spot. */
     private var shotSpot: Pose? = null
@@ -75,55 +88,96 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
     override fun steps(): List<Command> = listOf(
         instant {
             shotSpot = start
-            farVolleys = 0
             farFlowerLeft = true
             redFlowerLeft = true
         },
     ) + gardenOpening() + listOf(
-        instant { loaded = hiveTipped || burst.fed == null },
-        shootAtRaised("GARDEN"),
-        pickUp(),
-        shootAtRaised("first FLOWER"),
-        pickUp(),
-        shootAtRaised("second FLOWER"),
+        instant {
+            load = if (hiveTipped || burst.fed == null) "GARDEN" else null
+            raisedFar = hiveTipped
+            seenNs = robot.clock.nanos()
+            shotNs = if (load == null) seenNs else 0L
+            shotFar = false
+            guessed = false
+        },
+        next(),
     )
 
-    /** With balls aboard: to the side expected raised, look, and shoot there or on the other side. */
-    private fun shootAtRaised(name: String): Command = lazy {
-        if (!loaded) return@lazy instant {}
-        val here = isFar(drive.pose)
-        // About two volleys should tip an empty CELL; our CELL seen raised from here says more.
-        val far = if (cellRaised(drive.pose)) here else farVolleys < 2
-        sequential(tryShot(far, name), conditional({ raised }, instant {}, lazy { tryShot(!far, name) }))
+    /** One shot or pickup, then the next, until both FLOWERS are shot. */
+    private fun next(): Command = lazy {
+        when {
+            load != null -> sequential(shootAtRaised(), next())
+            farFlowerLeft || redFlowerLeft -> sequential(pickUp(), next())
+            else -> instant {}
+        }
     }
 
-    private fun tryShot(far: Boolean, name: String): Command {
+    override fun onLoop() {
+        watchHive()
+        super.onLoop()
+    }
+
+    /** Losing the tags changes nothing; a sighting counts once it has held for [RedSoloConfig.sightingMs]. */
+    private fun watchHive() {
+        val far = farRaised() ?: return
+        val now = robot.clock.nanos()
+        if (far != sightingFar || sightingNs == 0L) {
+            sightingFar = far
+            sightingNs = now
+        }
+        if ((now - sightingNs) / 1e6 < RedSoloConfig.sightingMs) return
+        raisedFar = far
+        seenNs = now
+        guessed = false
+        hive.seen(alliance, far)
+    }
+
+    /** Seen since the last volley: the other CELL up, or the same one once that volley has had time to tip it. */
+    private fun known(): Boolean = seenNs > shotNs && (raisedFar != shotFar || (seenNs - shotNs) / 1e6 >= RedSoloConfig.tipMs)
+
+    /**
+     * To the side last seen raised, to shoot there once our CELL shows. The other one seen up
+     * sends it there next; neither does too, but only once ([guessed]), and then it keeps looking.
+     */
+    private fun shootAtRaised(): Command = lazy {
+        val far = raisedFar
         val at = if (far) farShot else start
         val side = if (far) "far" else "audience"
-        return sequential(
-            instant { shotSpot = at },
+        var shooting = false
+        sequential(
+            instant {
+                shotSpot = at
+                robot.recordEvent("HIVE TIP: ${if (known()) "$side CELL up" else "not sure"}, $load to the $side side")
+            },
             driveTo(at, if (far) toFarShotPath(drive.pose) else toAudienceShotPath(drive.pose), "To $side shot"),
             spun(
                 logged(
                     "Look for $side CELL",
                     sequential(
                         drive.holdCommand(at, name = "Settle to look"),
-                        race(waitUntil { cellRaised(at) }, waitMs(AutoConfig.tipCheckMs)),
+                        race(waitUntil { raisedFar != far || known() && cellRaised(at) }, waitMs(AutoConfig.tipCheckMs)),
                         instant {
-                            raised = cellRaised(at)
-                            hive.seen(alliance, far = far == raised)
-                            robot.recordEvent(if (raised) "HIVE TIP: our way, shooting $name" else "HIVE TIP: $side CELL not up, $name not shot here")
+                            shooting = raisedFar == far && known() && cellRaised(at)
+                            robot.recordEvent(if (shooting) "HIVE TIP: our way, shooting $load" else "HIVE TIP: $side CELL not up, $load not shot here")
+                            if (!shooting && raisedFar == far && !guessed) {
+                                guessed = true
+                                raisedFar = !far
+                                seenNs = 0L
+                            }
                         },
                     ),
                 ),
             ),
             conditional(
-                { raised },
+                { shooting },
                 sequential(
-                    shootAt(at, name, shot = burst.command(forceAtTimeout = { cellRaised(at) })),
+                    shootAt(at, load.orEmpty(), shot = burst.command(forceAtTimeout = { cellRaised(at) })),
                     instant {
-                        loaded = burst.fed == null
-                        if (!loaded && far) farVolleys++
+                        if (burst.fed != null) {
+                            load = null
+                            shotNs = robot.clock.nanos()
+                            shotFar = far
+                        }
                     },
                 ),
                 instant {},
@@ -131,31 +185,35 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
         )
     }
 
-    /** Empty: collect at a FLOWER not visited yet, the one on the robot's half first. */
+    /** Collects at a FLOWER not visited yet, the one on the robot's half first. */
     private fun pickUp(): Command = lazy {
-        val far = farFlowerLeft && (isFar(drive.pose) || !redFlowerLeft)
-        when {
-            loaded -> instant {}
-            far -> sequential(
+        if (farFlowerLeft && (isFar(drive.pose) || !redFlowerLeft)) {
+            sequential(
                 flower.collect(),
                 driveTo(farShot, toFarShotPath(drive.pose), "To far FLOWER"),
-                intoFlower(farShot, farFlower, "Into far FLOWER"),
+                intoFlower(farShot, farFlower, "far FLOWER"),
                 instant { farFlowerLeft = false },
             )
-            else -> sequential(
+        } else {
+            sequential(
                 flower.collect(),
                 drive(toRedFlowerPath(drive.pose), "To red FLOWER"),
-                intoFlower(toRedFlower, redFlower, "Into red FLOWER"),
+                intoFlower(toRedFlower, redFlower, "red FLOWER"),
                 instant { redFlowerLeft = false },
             )
         }
     }
 
-    /** The FLOWER can stop the robot short of [to], so the path gets [INTO_FLOWER_MS] and not the usual 5 s. */
+    /**
+     * The FLOWER can stop the robot short of [to], so the path gets [INTO_FLOWER_MS] and not the
+     * usual 5 s. It stands to look for the HIVE only if the pickup didn't settle which
+     * CELL is up, and not if the far one was: that shot spot is right there, to look from.
+     */
     private fun intoFlower(from: Pose, to: Pose, name: String): Command = sequential(
-        collecting(name, drive.followCommand(line(from, to).linear(from, to).with(slow), timeoutMs = INTO_FLOWER_MS, name = name)),
+        collecting("Into $name", drive.followCommand(line(from, to).linear(from, to).with(slow), timeoutMs = INTO_FLOWER_MS, name = "Into $name")),
         flower.up(),
-        instant { loaded = true },
+        instant { load = name },
+        spun(logged("Look for HIVE", race(waitUntil { known() || raisedFar && isFar(drive.pose) }, waitMs(RedSoloConfig.lookMs)))),
     )
 
     /** [path] is a sliver of a line when the robot is already there. */
@@ -166,4 +224,16 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
         const val CORRIDOR_X = 30.0
         const val INTO_FLOWER_MS = 2000.0
     }
+}
+
+@Configurable
+object RedSoloConfig {
+    /** How long the tags must say the same CELL is up to count, ms: more than one camera frame. */
+    @JvmField var sightingMs = 200.0
+
+    /** After a volley, a CELL still up this long has not been tipped by it, ms: most tips in the logs are over within 3 s of the burst's end. */
+    @JvmField var tipMs = 3000.0
+
+    /** At most this long standing at a FLOWER to see which CELL is up, ms. */
+    @JvmField var lookMs = 1000.0
 }

@@ -33,6 +33,7 @@ import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TurretSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.offSpeed
 import org.firstinspires.ftc.teamcode.subsystems.shotBlockers
+import org.firstinspires.ftc.teamcode.vision.Cell
 import org.firstinspires.ftc.teamcode.vision.GoalAim
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
@@ -171,9 +172,23 @@ abstract class MatchAuto : OpModeBase() {
     protected fun cellSeen(at: Pose): Boolean = GoalAim.cellTags(GoalAim.cellOnHalf(at, alliance), limelight.tags).isNotEmpty()
 
     /** [cellSeen], and no tag of that CELL is as low as a lowered one's: seen from the side those can pass for upright. */
-    protected fun cellRaised(at: Pose): Boolean {
-        val cell = GoalAim.cellOnHalf(at, alliance)
-        return cellSeen(at) && limelight.tags.none { it.id in cell.ids && it.centre != null && it.centre.heightIn < RAISED_TAG_IN }
+    protected fun cellRaised(at: Pose): Boolean = raised(GoalAim.cellOnHalf(at, alliance)) == true
+
+    /** Whether our far CELL is the raised one, going by either CELL's tags in view; null when they don't tell. */
+    protected fun farRaised(): Boolean? {
+        val (far, audience) = listOf(true, false).map { side -> raised(Cell.entries.first { it.alliance == alliance && it.far == side }) }
+        return if (far == audience) null else far ?: !audience!!
+    }
+
+    /** Null with none of [cell]'s tags in view, or while it swings past [RAISED_TAG_IN]. */
+    private fun raised(cell: Cell): Boolean? {
+        val low = limelight.tags.filter { it.id in cell.ids }.map { it.centre != null && it.centre.heightIn < RAISED_TAG_IN }
+        return when {
+            low.isEmpty() -> null
+            low.all { it } -> false
+            low.none { it } && GoalAim.cellTags(cell, limelight.tags).isNotEmpty() -> true
+            else -> null
+        }
     }
 
     /** Holds at [at] until our CELL on its half (raised at setup) shows or [AutoConfig.tipCheckMs] passes; none means [hiveTipped], logged with [tippedNote]. */
