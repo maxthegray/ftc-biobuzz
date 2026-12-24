@@ -110,6 +110,12 @@ way. The Blue 3Tips are named for where they start: Far Blue 3Tip is
 Audience Red 3Tip (No Flower's start and opening) turned onto the far wall, Audience Blue 3Tip is Far Red 3Tip
 turned onto the audience wall.
 
+**Red Solo Maxxing** starts and opens as Red Auto No Flower, then collects at both
+FLOWERS on the red half and shoots after each, as if nobody else touches the HIVE.
+The log says where it looked: `HIVE TIP: our way, shooting …`, or `… CELL not up, … not
+shot here` and it drives to the other side. A burst that ends unfed skips the next pickup.
+First run: watch the FLOWER pickups and the long crossings, keep a hand on stop.
+
 ## 7. Fault drills (on blocks)
 
 - **Localizer watchdog:** in Drive Only, unplug an odometry pod. Health

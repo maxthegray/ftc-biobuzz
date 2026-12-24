@@ -170,6 +170,12 @@ abstract class MatchAuto : OpModeBase() {
     /** Our CELL on [at]'s half shows its tags the right way up: it is the raised one. */
     protected fun cellSeen(at: Pose): Boolean = GoalAim.cellTags(GoalAim.cellOnHalf(at, alliance), limelight.tags).isNotEmpty()
 
+    /** [cellSeen], and no tag of that CELL is as low as a lowered one's: seen from the side those can pass for upright. */
+    protected fun cellRaised(at: Pose): Boolean {
+        val cell = GoalAim.cellOnHalf(at, alliance)
+        return cellSeen(at) && limelight.tags.none { it.id in cell.ids && it.centre != null && it.centre.heightIn < RAISED_TAG_IN }
+    }
+
     /** Holds at [at] until our CELL on its half (raised at setup) shows or [AutoConfig.tipCheckMs] passes; none means [hiveTipped], logged with [tippedNote]. */
     protected fun checkHiveTip(at: Pose, tippedNote: String): Command = spun(
         logged(
@@ -296,6 +302,9 @@ object AutoConfig {
     /** How long that push lasts, ms. */
     @JvmField var pushMs = 1500.0
 }
+
+/** A raised CELL's tags are 45 to 51 in up, a lowered one's 33 to 38 (as `tools/blackbox/hive.py`). */
+private const val RAISED_TAG_IN = 43.0
 
 /** Pause after the first GARDEN sweep, as the .pp's 400 ms wait, before swinging out. */
 private const val GARDEN_WAIT_MS = 400.0

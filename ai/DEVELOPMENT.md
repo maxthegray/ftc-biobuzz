@@ -167,7 +167,8 @@ delay and then `steps()`. Its steps: `drive(path, name)` to a shot,
 `collecting(path, name)` for a pickup, `gardenOpening()` (No Flower's preload,
 GARDEN and tip check, for every auto that sweeps the GARDEN), and
 `shootAt(at, name)`, which settles first. Fix something they share there, not in
-one auto. The 3Tips add waiting for the tip and a park deadline in `ThreeTipAuto`.
+one auto. The 3Tips add waiting for the tip and a park deadline in `ThreeTipAuto`;
+Red Solo Maxxing uses only the deadline.
 Tuning is `AutoConfig`, and `BurstConfig` for the bursts. Drive commands
 take a `name`; wrap everything else worth seeing with `logged(...)`.
 
