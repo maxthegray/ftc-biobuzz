@@ -2,6 +2,8 @@ package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.groups.Groups.parallel
+import com.qualcomm.hardware.lynx.LynxModule
+import com.qualcomm.hardware.lynx.commands.core.LynxI2cConfigureQueryCommand
 import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
@@ -28,6 +30,10 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  * [ShooterConfig.defaultRpm] and off. Motors and servos may be unplugged; plug
  * in the Pinpoint and Limelight, which cost real time. Every device must
  * still be in the configuration.
+ *
+ * Each hub's bulk read and the Pinpoint read show on their own lines (the
+ * Pinpoint's is part of the Drive write). The Pinpoint's I²C bus speed, asked
+ * of the hub at init, is in telemetry and the log's events.
  */
 @Disabled
 @TeleOp(name = "Loop Time Test", group = "Diagnostics")
@@ -49,6 +55,8 @@ class LoopTimeTestTeleOp : MatchTeleOp() {
     private var tick = 0L
     private val flip: Boolean get() = tick % 2 == 0L
     private val sign: Double get() = if (flip) 1.0 else -1.0
+
+    private var pinpointBusSpeed = ""
 
     private var loops = 0
     private var totalNs = 0L
@@ -76,7 +84,22 @@ class LoopTimeTestTeleOp : MatchTeleOp() {
     override fun onInitLoop() {
         super.onInitLoop()
         pickMode()
-        telemetryBag.section("Loop Time Test") { put("mode (dpad up/down)", mode.name) }
+        if (pinpointBusSpeed.isEmpty()) {
+            pinpointBusSpeed = readPinpointBusSpeed()
+            robot.recordEvent("Pinpoint I2C bus speed: $pinpointBusSpeed")
+        }
+        telemetryBag.section("Loop Time Test") {
+            put("mode (dpad up/down)", mode.name)
+            put("pinpoint I2C", pinpointBusSpeed)
+        }
+    }
+
+    /** What the hub says it runs the Pinpoint's bus at. */
+    private fun readPinpointBusSpeed(): String = try {
+        val hub = hardwareMap.getAll(LynxModule::class.java).first { it.isParent }
+        LynxI2cConfigureQueryCommand(hub, PINPOINT_I2C_BUS).sendReceive().speedCode.name
+    } catch (e: Exception) {
+        "not read (${e.javaClass.simpleName})"
     }
 
     override fun onStart() {
@@ -113,6 +136,9 @@ class LoopTimeTestTeleOp : MatchTeleOp() {
             robot.subsystems().forEach {
                 put("${it.name} read/write ms", "%.2f / %.2f".format(it.periodicNanos / 1e6, it.writeHardwareNanos / 1e6))
             }
+            robot.bulkReads.forEach { put("bulk read ${it.label} ms", it.nanos / 1e6, decimals = 2) }
+            drive.pinpointNanos?.let { put("pinpoint read ms", it / 1e6, decimals = 2) }
+            put("pinpoint I2C", pinpointBusSpeed)
             put("localizer", localizer.health())
             put("limelight tags", limelight.tags.size)
         }
@@ -135,5 +161,10 @@ class LoopTimeTestTeleOp : MatchTeleOp() {
         totalNs = 0L
         worstNs = 0L
         phaseNs.fill(0L)
+    }
+
+    private companion object {
+        /** The Control Hub I²C port the Pinpoint is on (README, Driver Station config). */
+        const val PINPOINT_I2C_BUS = 1
     }
 }

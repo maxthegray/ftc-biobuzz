@@ -125,7 +125,7 @@ public final class Constants {
     public static Follower create(HardwareMap hardwareMap, DoubleSupplier batteryVolts) {
         drivetrainConfig.manualBrakeMode.set(DriveConfig.brakeOnTeleop);
         return new Follower(
-                new PinpointLocalizer(hardwareMap, localizerConfig),
+                new TimedPinpointLocalizer(hardwareMap, localizerConfig),
                 drivetrain(hardwareMap, batteryVolts),
                 new Foresight(foresightConfig)
         );

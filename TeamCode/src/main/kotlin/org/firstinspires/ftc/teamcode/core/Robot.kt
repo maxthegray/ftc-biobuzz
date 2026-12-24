@@ -16,7 +16,7 @@ import org.firstinspires.ftc.teamcode.core.logging.LoggedCommand
  * The hardware, subsystems and loop of one op-mode run.
  *
  *  - Owns the list of [SubsystemBase]s and their lifecycle
- *  - Puts every Lynx module in MANUAL bulk caching and clears the cache once per tick
+ *  - Puts every Lynx module in MANUAL bulk caching, and clears and bulk-reads each once per tick
  *  - Samples each hub's input current and voltage ([hubPower])
  *  - Runs Ivy's static [Scheduler] at a fixed point in the loop, and resets it
  *    on construction and stop so no command outlives its op-mode
@@ -34,6 +34,10 @@ class Robot(
 
     /** Hub input current and voltage, read in the periodic phase; empty until [init]. */
     var hubPower = HubPower(emptyList(), clock)
+        internal set
+
+    /** Every hub's bulk read, done and timed in the periodic phase; empty until [init]. */
+    var bulkReads: List<BulkRead> = emptyList()
         internal set
 
     var alliance: Alliance = Alliance.RED
@@ -145,6 +149,7 @@ class Robot(
         hubs = hardwareMap.getAll(LynxModule::class.java)
         for (hub in hubs) hub.bulkCachingMode = LynxModule.BulkCachingMode.MANUAL
         hubPower = HubPower.of(hubs, clock)
+        bulkReads = hubs.map { hub -> BulkRead(hub.label) { hub.bulkData } }
         for (s in subsystems) s.init(hardwareMap)
     }
 
@@ -157,7 +162,7 @@ class Robot(
     /**
      * One main-loop tick. The order is fixed:
      *  1. Clear Lynx bulk caches so all reads this tick return fresh data
-     *  2. [hubPower] sample, then [SubsystemBase.periodic] — reads and state updates
+     *  2. [hubPower] sample, [bulkReads], then [SubsystemBase.periodic] — reads and state updates
      *  3. [input] — gamepad edges and trigger bindings
      *  4. [control] — the op-mode's `onLoop()`
      *  5. Default commands, then [Scheduler.execute] — commands decide targets
@@ -193,6 +198,7 @@ class Robot(
 
         hubPower.sample()
         hubPowerNanos = clock.nanos() - phaseStart
+        for (bulkRead in bulkReads) bulkRead.run(clock)
         for (s in subsystems) {
             val start = clock.nanos()
             containSubsystem(s, "periodic") { s.periodic() }
@@ -401,6 +407,28 @@ class Robot(
     private companion object {
         const val LOOP_OVERRUN_NANOS = 100_000_000L
         const val EVENT_THROTTLE_NANOS = 1_000_000_000L
+    }
+}
+
+/**
+ * One hub's bulk read, timed. Done before the subsystems read, so no
+ * subsystem's time includes it; their motor and analog reads then come from
+ * the hub's cache.
+ */
+class BulkRead(val label: String, private val read: () -> Unit) {
+
+    /** How long the last loop's read took. */
+    var nanos: Long = 0
+        private set
+
+    internal fun run(clock: Clock) {
+        val start = clock.nanos()
+        try {
+            read()
+        } catch (_: Exception) {
+            // The first subsystem to need this hub reads it again and reports the fault.
+        }
+        nanos = clock.nanos() - start
     }
 }
 

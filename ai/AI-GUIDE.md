@@ -277,11 +277,11 @@ drive.pose / drive.velocity / drive.atPose(target) / drive.toggleFieldCentric()
 ## Lifecycle rules (enforced by Robot/OpModeBase)
 
 1. **Bulk reads are MANUAL.** `Robot` clears every hub's cache once per tick at
-   the top.
+   the top, then bulk-reads and times each hub before `periodic()`.
 2. **`periodic()` reads. Commands decide. `writeHardware()` flushes.**
    `initPeriodic()` (defaults to `periodic()`) runs in init; no commands run
    and nothing is written before start.
-3. **Loop order:** clear caches → `periodic()` → gamepad input and trigger
+3. **Loop order:** clear caches → bulk reads → `periodic()` → gamepad input and trigger
    bindings → `onLoop()` → default commands + `Scheduler.execute()` →
    `writeHardware()` → telemetry → flight recorder.
 4. **Bindings are init-only.** Wire `GamepadEx` triggers in `configure()`;

@@ -210,22 +210,27 @@ def command_executions(records):
 
 
 _SUBSYSTEM_TIMING_RE = re.compile(r"^(.+)/loop/(periodic|writeHardware)Nanos$")
+_BULK_READ_RE = re.compile(r"^loop/bulkRead/(.+)Nanos$")
 
 
 def subsystem_timing(records):
-    """Mean and max ms of each subsystem's periodic and writeHardware, plus the hub power sample, costliest first."""
+    """Mean and max ms of each subsystem's periodic and writeHardware, plus the hub power sample,
+    each hub's bulk read and the drive's Pinpoint read, costliest first."""
     rows = {}
-    for key, series in records.items():
-        match = _SUBSYSTEM_TIMING_RE.match(key)
-        if match is None or not series:
-            continue
+
+    def add(name, phase, series):
         values = [v for _, v in series]
-        rows.setdefault(match.group(1), {})[match.group(2)] = {
-            "meanMs": round(statistics.mean(values) / 1e6, 3), "maxMs": round(max(values) / 1e6, 3)}
-    hub_power = [v for _, v in records.get("loop/hubPowerNanos", [])]
-    if hub_power:
-        rows["(hub power)"] = {"periodic": {"meanMs": round(statistics.mean(hub_power) / 1e6, 3),
-                                            "maxMs": round(max(hub_power) / 1e6, 3)}}
+        if values:
+            rows.setdefault(name, {})[phase] = {
+                "meanMs": round(statistics.mean(values) / 1e6, 3), "maxMs": round(max(values) / 1e6, 3)}
+
+    for key, series in records.items():
+        if match := _SUBSYSTEM_TIMING_RE.match(key):
+            add(match.group(1), match.group(2), series)
+        elif match := _BULK_READ_RE.match(key):
+            add(f"(bulk read {match.group(1)})", "periodic", series)
+    add("(hub power)", "periodic", records.get("loop/hubPowerNanos", []))
+    add("(pinpoint, in Drive)", "writeHardware", records.get("Drive/loop/pinpointNanos", []))
     total = lambda row: sum(phase["meanMs"] for phase in row.values())
     return {name: rows[name] for name in sorted(rows, key=lambda n: -total(rows[n]))}
 
@@ -377,11 +382,13 @@ def print_text_report(report):
             print(f"  {phase['label']:<14} max {fmt_ms(phase['maxNs']):>10}   "
                   f"mean {fmt_ms(phase['meanNs']):>10}")
         if loop["subsystems"]:
-            print("by subsystem (mean / max ms; the first read of each hub pays its bulk read):")
+            bulk = "" if any(name.startswith("(bulk read") for name in loop["subsystems"]) else \
+                "; the first read of each hub pays its bulk read"
+            print(f"by subsystem (mean / max ms{bulk}):")
             for name, row in loop["subsystems"].items():
                 cells = "   ".join(f"{phase} {row[phase]['meanMs']:.2f} / {row[phase]['maxMs']:.2f}"
                                    for phase in ("periodic", "writeHardware") if phase in row)
-                print(f"  {name:<14} {cells}")
+                print(f"  {name:<22} {cells}")
 
     battery = report.get("battery")
     if battery:

@@ -138,6 +138,22 @@ class AnalyzeWpiLogTest(unittest.TestCase):
         self.assertEqual({"meanMs": 2.0, "maxMs": 3.0}, subsystems["Drive"]["periodic"])
         self.assertEqual({"meanMs": 1.0, "maxMs": 2.0}, subsystems["(hub power)"]["periodic"])
 
+    def test_each_hubs_bulk_read_and_the_pinpoint_read_get_their_own_rows(self):
+        records = {
+            "loop/totalNanos": [(1, 10_000_000)],
+            "Drive/loop/writeHardwareNanos": [(1, 6_000_000)],
+            "Drive/loop/pinpointNanos": [(1, 4_000_000), (2, 5_000_000)],
+            "loop/bulkRead/controlNanos": [(1, 2_000_000)],
+            "loop/bulkRead/expansion2Nanos": [(1, 3_000_000)],
+        }
+
+        subsystems = analyze_wpilog.build_report(records, {}, "test.wpilog")["loop"]["subsystems"]
+
+        self.assertEqual(["Drive", "(pinpoint, in Drive)", "(bulk read expansion2)", "(bulk read control)"],
+                         list(subsystems))
+        self.assertEqual({"writeHardware": {"meanMs": 4.5, "maxMs": 5.0}}, subsystems["(pinpoint, in Drive)"])
+        self.assertEqual({"periodic": {"meanMs": 3.0, "maxMs": 3.0}}, subsystems["(bulk read expansion2)"])
+
     def test_logs_without_command_history_say_so_instead_of_reporting_no_commands(self):
         records = {
             "events": [(1, "COMMAND FAULT: IllegalStateException: boom (commands cleared, subsystems halted)")],

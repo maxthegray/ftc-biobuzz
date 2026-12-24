@@ -24,6 +24,7 @@ import org.firstinspires.ftc.teamcode.core.SubsystemBase
 import org.firstinspires.ftc.teamcode.core.logging.Events
 import org.firstinspires.ftc.teamcode.core.logging.StateLog
 import org.firstinspires.ftc.teamcode.core.logging.logged
+import org.firstinspires.ftc.teamcode.pedro.TimedPinpointLocalizer
 import org.firstinspires.ftc.teamcode.pedro.VoltageCompensatedMecanum
 
 /**
@@ -302,6 +303,10 @@ class MecanumDriveSubsystem(
 
     // ------------------------ read by the flight recorder and the field view
 
+    /** How long the last Pinpoint read took, part of [writeHardwareNanos]; 0 in [odometryFallback], null if it isn't timed. */
+    val pinpointNanos: Long?
+        get() = (follower.localizer as? TimedPinpointLocalizer)?.let { if (odometryFallback) 0L else it.readNanos() }
+
     /** "IDLE", "TELEOP", "FOLLOWING", "HOLDING" or "ROBOT_CENTRIC_FALLBACK". */
     val driveModeName: String
         get() = when {
@@ -406,6 +411,7 @@ class MecanumDriveSubsystem(
     override fun logState(log: StateLog) {
         log.put("fieldCentric", fieldCentric)
         log.put("odometryFallback", odometryFallback)
+        pinpointNanos?.let { log.put("loop/pinpointNanos", it) }
         log.put("motors/power", commandedPower)
         log.put("motors/velocityTps", wheelVelocity)
         (follower.drivetrain as? VoltageCompensatedMecanum)?.let { log.put("voltageScale", it.scale()) }

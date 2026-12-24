@@ -92,6 +92,7 @@ class FlightRecorder private constructor(
     }
     private val followTranslationalError = writer.startEntry("follow/translationalErrorIn", "double")
     private val followHeadingError = writer.startEntry("follow/headingErrorRad", "double")
+    private val bulkReadEntries = HashMap<String, Int>()
     /** `[currentAmps, volts]` entries per hub label, created at the hub's first reading. */
     private val hubEntries = HashMap<String, IntArray>()
 
@@ -211,6 +212,12 @@ class FlightRecorder private constructor(
 
             subsystemSink.timestampUs = ts
             writer.appendInt64(loopHubPower, robot.hubPowerNanos, ts)
+            for (bulkRead in robot.bulkReads) {
+                val entry = bulkReadEntries.getOrPut(bulkRead.label) {
+                    writer.startEntry("loop/bulkRead/${bulkRead.label}Nanos", "int64")
+                }
+                writer.appendInt64(entry, bulkRead.nanos, ts)
+            }
             for (subsystem in robot.subsystems()) {
                 subsystemSink.prefix = subsystem.name + "/"
                 subsystemSink.put("loop/periodicNanos", subsystem.periodicNanos)

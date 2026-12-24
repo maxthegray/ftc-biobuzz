@@ -326,10 +326,13 @@ faulted (13:49 match) the drive write fell to 1.0 ms and the loop ran at 68 Hz,
 so the Pinpoint read and Pedro's update cost about 6 ms together.
 
 Each motor or servo write costs 1.1–1.4 ms. The 5.3 is probably the Pinpoint
-read and the 3.6 a bulk read; neither has been timed on its own. The estimated
-ceiling is about 80 Hz. Ideas, in order: Pinpoint I²C at 400 kHz or fewer
-registers, skip writes too small to matter, one bulk read per hub per loop,
-telemetry at about 10 Hz.
+read and the 3.6 a bulk read. Logs since 2026-12-23 time both on their own
+(`Drive/loop/pinpointNanos`, `loop/bulkRead/<hub>Nanos`; `analyze_wpilog.py`
+lists them by subsystem), but none has been recorded yet. The estimated
+ceiling is about 80 Hz. The SDK's Pinpoint driver already sets the bus to
+400 kHz at every INIT (Loop Time Test asks the hub and logs the answer), and
+each hub is bulk-read exactly once per loop. Ideas left, in order: fewer
+Pinpoint registers, skip writes too small to matter, telemetry at about 10 Hz.
 
 ### Operator aim (Match)
 

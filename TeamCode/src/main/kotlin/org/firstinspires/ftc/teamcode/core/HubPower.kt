@@ -67,8 +67,11 @@ class HubPower(private val hubs: List<Hub>, private val clock: Clock) {
     }
 
     private class LynxHub(private val module: LynxModule) : Hub {
-        override val label = if (module.isParent) "control" else "expansion${module.moduleAddress}"
+        override val label = module.label
         override fun amps() = module.getCurrent(CurrentUnit.AMPS)
         override fun volts() = module.getInputVoltage(VoltageUnit.VOLTS)
     }
 }
+
+/** How the log channels name a hub. */
+internal val LynxModule.label: String get() = if (isParent) "control" else "expansion$moduleAddress"

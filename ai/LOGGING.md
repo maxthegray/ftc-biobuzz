@@ -62,7 +62,9 @@ Older logs also carry `HIVE TIP` and `ballVision` settings events.
 | `battery` | double | volts: the Control Hub's input voltage from `Robot.hubPower` |
 | `loop/hz` | double | loops per second: 1 / `loop/totalNanos`, 0 on the first loop; logs before 2026-12-22 don't have it |
 | `loop/totalNanos`, `loop/windowMaxTotalNanos`, `loop/windowMax/<phase>Nanos` | int64 | this loop's time, and the longest loop and longest run of each phase since the last sample. Phases are logged as peaks only |
-| `<Subsystem>/loop/periodicNanos`, `<Subsystem>/loop/writeHardwareNanos`, `loop/hubPowerNanos` | int64 | each subsystem's read and write time, and the hub current/voltage sample; a hub's bulk read is charged to the first subsystem that reads it that loop |
+| `<Subsystem>/loop/periodicNanos`, `<Subsystem>/loop/writeHardwareNanos`, `loop/hubPowerNanos` | int64 | each subsystem's read and write time, and the hub current/voltage sample. Before 2026-12-23 a hub's bulk read was charged to the first subsystem that read it that loop |
+| `loop/bulkRead/<hub>Nanos` | int64 | each hub's bulk read (`<hub>` as in `hubs/<hub>`), done once per loop ahead of the subsystems' reads, so it is in no subsystem's time; part of the periodic phase |
+| `Drive/loop/pinpointNanos` | int64 | the Pinpoint's I²C read inside `follower.update()`, so part of `Drive/loop/writeHardwareNanos`; 0 in the robot-centric fallback, which doesn't read it |
 | `<Subsystem>/…` | any | `SubsystemBase.logState` channels |
 | `Drive/motors/power`, `Drive/motors/velocityTps` | `double[]` | every tick, `[leftFront, rightFront, leftRear, rightRear]` (Pedro's mixer order): the power Pedro commanded (0 once the drivetrain stops) and the encoder velocity in ticks/s from the bulk read |
 | `Drive/motors/<wheel>/currentAmps` | double | one motor sampled every 200 ms round-robin (each every 800 ms), logged once at the next sample; `getCurrent` is a real Lynx transaction |
