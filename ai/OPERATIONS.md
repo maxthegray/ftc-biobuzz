@@ -116,7 +116,10 @@ our CELLs is up, whoever tipped it, and takes the next balls there. The log says
 goes where: `HIVE TIP: far CELL up, red FLOWER to the far side`, or `not sure, …` when the
 camera hasn't settled it since the last burst, so it tries where it last saw one up. On
 arrival it's `our way, shooting …`, or `… CELL not up, … not shot here` and it goes to the
-other side. A burst that ends unfed skips the pickup and tries again.
+other side. A burst that ends unfed skips the pickup and tries again. After 4 tries with one
+load it logs `gave up on …` and parks with it.
+Nothing is skipped for time: a full run can take longer than 30 s, and the Driver Station's
+auto timer must be on to stop it there. Stopped while driving fast it hands teleop no pose.
 First run: watch the FLOWER pickups and the long crossings, keep a hand on stop.
 
 ## 7. Fault drills (on blocks)

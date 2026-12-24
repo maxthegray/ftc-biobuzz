@@ -20,15 +20,16 @@ import org.firstinspires.ftc.teamcode.vision.GoalAim
 
 /**
  * RED counting on nobody else: No Flower's [gardenOpening], then both FLOWERS on our half,
- * the nearer first, a volley after each, then park.
+ * the nearer first, a volley after each, then park. Nothing is skipped for time: a full run
+ * can take longer than 30 s, and the Driver Station stops it there wherever it is.
  *
  * The route follows the HIVE, whoever tips it: all along, the camera's tags say which of our
  * CELLs is raised ([watchHive]), and each load goes to that side. It only shoots at a CELL it
  * sees raised, never blind, and never waits for a tip. It picks up only after a volley that
- * fed, so it never holds more than four balls.
+ * fed, so it never holds more than four balls; a load still aboard after [MAX_TRIES] goes to the park.
  */
 @Autonomous(name = "Red Solo Maxxing", group = "Match")
-class RedSoloMaxxingAuto : ThreeTipAuto() {
+class RedSoloMaxxingAuto : MatchAuto() {
 
     override val routineName get() = "Red Solo Maxxing"
 
@@ -37,10 +38,13 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
     private val farFlower get() = poses.of(46.7, 130.7, 90.0)
     private val toRedFlower get() = poses.of(18.9, 46.3, 180.0)
     private val redFlower get() = poses.of(10.0, 46.4, 180.0)
-    override val park get() = alliance.mirror(RobotConfig.Match.PARK_RED)
+    private val park get() = alliance.mirror(RobotConfig.Match.PARK_RED)
 
     /** The balls aboard, named by where they came from; null from a burst that fed to the next pickup. */
     private var load: String? = null
+
+    /** Times it has gone to shoot [load]. */
+    private var tries = 0
     private var farFlowerLeft = true
     private var redFlowerLeft = true
 
@@ -64,8 +68,6 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
 
     override fun preferredTurretDeg(): Double = Math.toDegrees(GoalAim.odometryBearingRad(shotSpot ?: start, alliance))
 
-    override val parkAtMs get() = if (isFar(drive.pose)) ThreeTipConfig.parkAtMs else ThreeTipConfig.audienceParkAtMs
-
     private fun isFar(pose: Pose) = GoalAim.cellOnHalf(pose, alliance).far
 
     /** Up the RED wall past its FLOWER, then across to the far spot. */
@@ -82,7 +84,7 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
         (if (isFar(here)) curve(here, poses.of(22.0, 112.0, 0.0), poses.of(26.0, 72.0, 0.0), toRedFlower) else line(here, toRedFlower)).linear(here, toRedFlower)
 
     /** Straight in on the far half; from the audience half, up the RED wall's side of the HIVE. */
-    override fun parkPath(here: Pose): Path =
+    private fun parkPath(here: Pose): Path =
         (if (isFar(here)) line(here, park) else curve(here, poses.of(17.2, maxOf(41.0, here.y()), 0.0), park)).linear(here, park)
 
     override fun steps(): List<Command> = listOf(
@@ -94,6 +96,7 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
     ) + gardenOpening() + listOf(
         instant {
             load = if (hiveTipped || burst.fed == null) "GARDEN" else null
+            tries = 0
             raisedFar = hiveTipped
             seenNs = robot.clock.nanos()
             shotNs = if (load == null) seenNs else 0L
@@ -101,12 +104,16 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
             guessed = false
         },
         next(),
+        flower.up(),
+        lazy { drive.followCommand(parkPath(drive.pose), name = "Park") },
+        drive.holdCommand(park, name = "Settle in park"),
     )
 
-    /** One shot or pickup, then the next, until both FLOWERS are shot. */
+    /** One shot or pickup, then the next, until both FLOWERS are shot or a load has had [MAX_TRIES]. */
     private fun next(): Command = lazy {
         when {
-            load != null -> sequential(shootAtRaised(), next())
+            load != null && tries < MAX_TRIES -> sequential(shootAtRaised(), next())
+            load != null -> instant { robot.recordEvent("HIVE TIP: gave up on $load after $tries tries, parking with it") }
             farFlowerLeft || redFlowerLeft -> sequential(pickUp(), next())
             else -> instant {}
         }
@@ -137,7 +144,7 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
 
     /**
      * To the side last seen raised, to shoot there once our CELL shows. The other one seen up
-     * sends it there next; neither does too, but only once ([guessed]), and then it keeps looking.
+     * sends it there next; neither does too, but only once ([guessed]), and then it looks again there.
      */
     private fun shootAtRaised(): Command = lazy {
         val far = raisedFar
@@ -146,6 +153,7 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
         var shooting = false
         sequential(
             instant {
+                tries++
                 shotSpot = at
                 robot.recordEvent("HIVE TIP: ${if (known()) "$side CELL up" else "not sure"}, $load to the $side side")
             },
@@ -212,7 +220,10 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
     private fun intoFlower(from: Pose, to: Pose, name: String): Command = sequential(
         collecting("Into $name", drive.followCommand(line(from, to).linear(from, to).with(slow), timeoutMs = INTO_FLOWER_MS, name = "Into $name")),
         flower.up(),
-        instant { load = name },
+        instant {
+            load = name
+            tries = 0
+        },
         spun(logged("Look for HIVE", race(waitUntil { known() || raisedFar && isFar(drive.pose) }, waitMs(RedSoloConfig.lookMs)))),
     )
 
@@ -223,6 +234,9 @@ class RedSoloMaxxingAuto : ThreeTipAuto() {
         /** On the audience half, left of this it is at the RED FLOWER, not the shot spot. */
         const val CORRIDOR_X = 30.0
         const val INTO_FLOWER_MS = 2000.0
+
+        /** One each side, then two more looks. */
+        const val MAX_TRIES = 4
     }
 }
 

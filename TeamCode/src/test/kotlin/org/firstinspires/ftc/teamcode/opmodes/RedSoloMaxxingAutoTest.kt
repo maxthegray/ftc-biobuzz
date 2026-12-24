@@ -41,13 +41,14 @@ import org.junit.Test
  * The flywheel never spins, so every burst that feeds is forced.
  */
 class RedSoloMaxxingAutoTest {
-    private val saved = listOf(AutoConfig, BurstConfig, ThreeTipConfig, RedSoloConfig, LocalizerConfig).map(::ConfigSnapshot)
+    private val saved = listOf(AutoConfig, BurstConfig, RedSoloConfig, LocalizerConfig).map(::ConfigSnapshot)
 
     private val auto = RedSoloMaxxingAuto()
     private val at = Array(3) { ByteArray(4) }
     private val steps = mutableListOf<String>()
     private val events = mutableListOf<String>()
     private var fed = 0
+    private val wheels = List(4) { MotorProbe() }
 
     @Before
     fun shortWaits() {
@@ -58,8 +59,6 @@ class RedSoloMaxxingAutoTest {
         AutoConfig.preloadFeedCutMs = 0.0
         BurstConfig.tailMs = 20.0
         BurstConfig.spinUpTimeoutMs = 100.0
-        ThreeTipConfig.parkAtMs = 1e6
-        ThreeTipConfig.audienceParkAtMs = 1e6
         RedSoloConfig.sightingMs = 15.0
         RedSoloConfig.tipMs = 2 * TIP_MS
         RedSoloConfig.lookMs = 100.0
@@ -82,9 +81,10 @@ class RedSoloMaxxingAutoTest {
      * Runs the auto. [farUp] is whether the far CELL is raised after that many fed bursts,
      * [cameraOn] whether tags show at all, [lowered] whether a lowered CELL's do, and
      * [upright] whether those look upright. Fills [steps] with every drive, pickup and burst,
-     * and fails if one feeds at a lowered CELL.
+     * and fails if one feeds at a lowered CELL. Unless it [givesUp] or is stopped at [stopWhen], both
+     * FLOWERS must be collected, each with nothing aboard, and shot.
      */
-    private fun run(farUp: (Int) -> Boolean, cameraOn: () -> Boolean = { true }, lowered: Boolean = true, upright: () -> Boolean = { false }) {
+    private fun run(farUp: (Int) -> Boolean, cameraOn: () -> Boolean = { true }, lowered: Boolean = true, upright: () -> Boolean = { false }, givesUp: Boolean = false, stopWhen: () -> Boolean = { false }) {
         auto.hardwareMap = hardware()
         val robot = Robot(auto.hardwareMap).also { it.alliance = Alliance.RED }
         set("robot", robot)
@@ -114,7 +114,7 @@ class RedSoloMaxxingAutoTest {
         var path: Path? = null
         var pathNs = 0L
         val startNs = System.nanoTime()
-        while (!over && System.nanoTime() - startNs < 20e9) {
+        while (!over && !stopWhen() && System.nanoTime() - startNs < 20e9) {
             robot.loop(control = {
                 if (drive.follower.following()) {
                     val now = drive.follower.currentPath()
@@ -137,11 +137,19 @@ class RedSoloMaxxingAutoTest {
             Thread.sleep(2)
         }
         val end = drive.pose
+        val stoppedEarly = stopWhen()
         robot.stop()
+        assertTrue("still driving after the stop", wheels.all { it.power == 0.0 })
+        if (stoppedEarly) return
         assertTrue("didn't finish: $steps", over)
         assertTrue("parked at $end", hypot(end.x() - 16.0, end.y() - 106.0) < 2.0)
         assertEquals("fed at a lowered CELL: $steps", 0, wrongShots)
         assertTrue("faults: $events", events.none { "FAULT" in it })
+        assertEquals("Park", steps.last())
+        if (givesUp) return
+        val balls = steps.filter { it.startsWith("Into ") || it == "FED" }
+        assertEquals("$steps", setOf("Into far FLOWER", "Into red FLOWER"), balls.filter { it != "FED" }.toSet())
+        assertEquals("$steps", listOf("FED", "FED", "FLOWER", "FED", "FLOWER", "FED"), balls.map { it.takeLast(6).trim() })
     }
 
     /** Two tags of our CELL on that half: 48 in up when raised, 35 and upside down when lowered, or [upright] as some are from the side. */
@@ -173,7 +181,7 @@ class RedSoloMaxxingAutoTest {
     private fun hardware() = FakeHardwareMap().apply {
         with(RobotConfig.Drive) { listOf(FRONT_LEFT_MOTOR, FRONT_RIGHT_MOTOR, BACK_LEFT_MOTOR, BACK_RIGHT_MOTOR) }
             .plus(listOf(RobotConfig.Shooter.MOTOR, RobotConfig.Transfer.MOTOR, RobotConfig.Intake.MOTOR))
-            .forEach { put(it, MotorProbe().device) }
+            .forEachIndexed { i, name -> put(name, (wheels.getOrNull(i) ?: MotorProbe()).device) }
         RobotConfig.Turret.SERVOS
             .plus(listOf(RobotConfig.Shooter.HOOD_SERVO, RobotConfig.Transfer.APERTURE_SERVO))
             .plus(listOf(RobotConfig.Flower.LEFT_SERVO, RobotConfig.Flower.RIGHT_SERVO))
@@ -311,13 +319,17 @@ class RedSoloMaxxingAutoTest {
         )
     }
 
+    /** It keeps the GARDEN balls and collects nothing on top of them. */
     @Test
-    fun seeingNothingItCrossesOnceAndLooksUntilTheDeadline() {
-        ThreeTipConfig.parkAtMs = 4000.0
-        ThreeTipConfig.audienceParkAtMs = 4000.0
-        run(farUp = { it >= 1 }, cameraOn = { false })
+    fun seeingNothingItCrossesOnceAndThenParksWithTheBalls() {
+        run(farUp = { it >= 1 }, cameraOn = { false }, givesUp = true)
         assertEquals(opening + listOf("To far shot", "To audience shot", "Park"), steps)
+        assertTrue("$events", events.any { "gave up on GARDEN after 4 tries" in it })
     }
+
+    /** As the Driver Station does at 30 s, wherever the robot is. */
+    @Test
+    fun stoppedDuringADriveItStandsStill() = run(farUp = { it >= 1 }, stopWhen = { last("To far shot") && wheels.any { it.power != 0.0 } })
 
     /** From the side a lowered CELL's tags can pass for upright; their height gives them away. */
     @Test
@@ -340,21 +352,6 @@ class RedSoloMaxxingAutoTest {
     fun anUnfedBurstFollowsTheHiveToTheOtherSide() {
         run(farUp = { it >= 1 && "Shoot GARDEN" !in steps })
         assertEquals(opening + listOf("To far shot", "Shoot GARDEN", "UNFED", "To audience shot", "Shoot GARDEN", "FED"), steps.take(9))
-    }
-
-    @Test
-    fun theDeadlineParksFromTheAudienceHalf() {
-        ThreeTipConfig.audienceParkAtMs = 700.0
-        run(farUp = { it >= 1 })
-        assertEquals("Park", steps.last())
-        assertTrue("$steps", "To far shot" !in steps)
-    }
-
-    @Test
-    fun theDeadlineParksFromTheFarHalf() {
-        ThreeTipConfig.parkAtMs = 0.0
-        run(farUp = { it >= 1 })
-        assertEquals(opening + listOf("To far shot", "Park"), steps)
     }
 
     private companion object {

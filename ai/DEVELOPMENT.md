@@ -167,9 +167,10 @@ delay and then `steps()`. Its steps: `drive(path, name)` to a shot,
 `collecting(path, name)` for a pickup, `gardenOpening()` (No Flower's preload,
 GARDEN and tip check, for every auto that sweeps the GARDEN), and
 `shootAt(at, name)`, which settles first. Fix something they share there, not in
-one auto. The 3Tips add waiting for the tip and a park deadline in `ThreeTipAuto`;
-Red Solo Maxxing uses only the deadline. It has no fixed order after the opening: `next()`
-shoots the load it has or picks up the next one, and `watchHive` keeps the side last seen
+one auto. The 3Tips add waiting for the tip and a park deadline in `ThreeTipAuto`.
+Red Solo Maxxing has neither: it runs its whole route and parks, past 30 s if need be. It has
+no fixed order after the opening: `next()` shoots the load it has (at most `MAX_TRIES` goes,
+then it parks with it) or picks up the next one, and `watchHive` keeps the side last seen
 raised. In the logs of 2026-12-19 and 20 a volley's tip ends 1.6 to 5.7 s after its feed
 starts, mostly by 4.6 s, and doesn't rock back; so the same CELL still up counts only
 `RedSoloConfig.tipMs` after the burst, the other one up at once.
