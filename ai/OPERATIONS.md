@@ -311,7 +311,8 @@ The step test hasn't been run yet. Single jumps in the logs up to 2026-12-08:
   with the recalibration and the trim jump.
 - **No I term on the camera error:** it overshoots when the goal stops.
 
-Loop Time Test, 2026-12-01, median ms per loop:
+Loop Time Test, 2026-12-01, median ms per loop (on the old Match RED teleop; since
+2026-12-24 it runs Red Teleop's code):
 
 | | HEAVY | LIGHT (parked, no drive writes) |
 |---|---|---|
@@ -336,14 +337,6 @@ ceiling is about 80 Hz. The SDK's Pinpoint driver already sets the bus to
 400 kHz at every INIT (Loop Time Test asks the hub and logs the answer), and
 each hub is bulk-read exactly once per loop. Ideas left, in order: fewer
 Pinpoint registers, skip writes too small to matter, telemetry at about 10 Hz.
-
-### Operator aim (Match)
-
-In Match, the operator's right stick turns the turret (`manualDegPerS` at
-full stick) until the camera sees our goal; then the camera takes over and the
-stick is ignored. Hold R3 (press the stick in) while turning to override it.
-With the stick centred and no goal, `Turret/aimMode` is `HOLD`: spin the
-robot and the turret should keep pointing the same way on the field.
 
 ## 10. Shoot Test (shooter, feeder, intake and aperture by hand)
 
@@ -374,7 +367,7 @@ aperture closed, for priming balls (a burst overrides them while it runs);
 A burst spins the flywheel up; once `atSpeed` it opens the aperture and runs
 the feeder and intake at full power for `feedMs`, then keeps watching for
 `tailMs`. It gives up after `spinUpTimeoutMs` if never at speed. All in
-`ShotTuningConfig` (Panels).
+`BurstConfig` (Panels).
 
 The report stays on screen until the next burst: set RPM and hood, the
 measured flywheel RPM on the tick feeding started, the
@@ -398,7 +391,7 @@ shoots with the fitted `shotRpm`/`shotHood` for the camera's goal distance;
 the turret tracks our alliance's goal, and while it sees none holds its
 field direction (gamepad2 right stick X turns it). **R2/L2** (held) intake and
 feeder forward/backward, **R1** the FLOWER mechanism down/up; **Cross** burst (feeds once `readyToFire`, for
-`ShotTuningConfig.feedMs`, or for as long as the button is held once feeding); **dpad right** made, **dpad up** too high,
+`BurstConfig.feedMs`, or for as long as the button is held once feeding); **dpad right** made, **dpad up** too high,
 **dpad down** too low (gamepad2: **dpad right**, **R1**, **L1**), each an event (`MADE`/`HIGH`/`LOW` followed by the burst's
 `<n> distance rpm target hood aimError`; the latest mark counts). A fed burst
 logs `BURST <n> …` at feed start with the measured `rpm`. Gamepad2 **R2** is

@@ -18,7 +18,6 @@ open class AudienceRed3TipAuto : ThreeTipAuto() {
 
     override val routineName get() = "Audience Red 3Tip"
 
-    // Poses (x, y, heading°) in RED coordinates.
     override val start get() = poses.of(55.6, 8.8, 90.0)
     private val preloadShot get() = poses.of(56.1, 30.7, 90.0)
     private val toGarden get() = poses.of(22.9, 9.8, 180.0)
@@ -36,17 +35,17 @@ open class AudienceRed3TipAuto : ThreeTipAuto() {
 
     override fun steps(): List<Command> = listOf(
         drive(line(start, preloadShot).linear(start, preloadShot), "To preload shot"),
-        shootAt(preloadShot, "preload", waitForTip = false),
+        shootOnTip(preloadShot, "preload", waitForTip = false),
         drive(line(preloadShot, toGarden).linear(preloadShot, toGarden), "To GARDEN"),
         collecting(line(toGarden, gardenSweep).tangent().with(slow), "Sweep GARDEN"),
         drive(line(gardenSweep, gardenShot).linear(gardenSweep, gardenShot), "To GARDEN shot"),
-        shootAt(gardenShot, "GARDEN"),
+        shootOnTip(gardenShot, "GARDEN"),
         flower.collect(),
         drive(line(gardenShot, toFlower).linear(gardenShot, toFlower), "To FLOWER"),
         collecting(line(toFlower, intoFlower).linear(toFlower, intoFlower).with(slow), "Into FLOWER"),
         flower.up(),
         drive(line(intoFlower, flowerShot).linear(intoFlower, flowerShot), "To FLOWER shot"),
-        shootAt(flowerShot, "FLOWER"),
+        shootOnTip(flowerShot, "FLOWER"),
     )
 }
 

@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.opmodes
 
+import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.infinite
@@ -11,7 +12,6 @@ import java.util.Locale
 import kotlin.math.abs
 import org.firstinspires.ftc.teamcode.core.Robot
 import org.firstinspires.ftc.teamcode.core.logging.logged
-import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
 import org.firstinspires.ftc.teamcode.subsystems.IntakeConfig
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
@@ -26,10 +26,10 @@ import org.firstinspires.ftc.teamcode.subsystems.shotHood
  * One mag dump, the same from teleop's Cross and from auto: spins the
  * flywheel for [distance] (re-read every loop) with the aperture open from the
  * start, feeds (feeder and intake) for
- * [ShotTuningConfig.feedMs] once [waitingOn] is empty, then keeps spinning
- * [ShotTuningConfig.tailMs], shutting the aperture inside that time so it is
+ * [BurstConfig.feedMs] once [waitingOn] is empty, then keeps spinning
+ * [BurstConfig.tailMs], shutting the aperture inside that time so it is
  * shut before R2 can run the feeder again. Never ready within
- * [ShotTuningConfig.spinUpTimeoutMs] (or the command's `timeoutMs`) and it ends unfed. Logs
+ * [BurstConfig.spinUpTimeoutMs] (or the command's `timeoutMs`) and it ends unfed. Logs
  * `BURST <n> distance rpm target hood aimError source` at feed start, with how
  * long it waited and for what, then `BURST <n> done` with how far the aim and
  * speed drifted while it fed (`cut off` if something stopped the feed); or
@@ -96,7 +96,7 @@ class Burst(
     /** A new burst command; each can run once at a time. [feedMs] is how long it feeds. */
     fun command(
         override: Boolean = false,
-        feedMs: Double = ShotTuningConfig.feedMs,
+        feedMs: Double = BurstConfig.feedMs,
         closeAfterFeed: Boolean = false,
         forceAtTimeout: () -> Boolean = { false },
         timeoutMs: Double? = null,
@@ -181,7 +181,7 @@ class Burst(
 
     private fun msSince(ns: Long) = (robot.clock.nanos() - ns) / 1e6
 
-    private fun spinUpLimitMs() = spinUpMs ?: ShotTuningConfig.spinUpTimeoutMs
+    private fun spinUpLimitMs() = spinUpMs ?: BurstConfig.spinUpTimeoutMs
 
     private fun timedOut() = msSince(pressedNs) >= spinUpLimitMs()
 
@@ -191,7 +191,7 @@ class Burst(
     private fun endsInMs(): Double = when {
         feedNs == null -> spinUpLimitMs() + (if (forcing()) SWING_MS else 0.0) - msSince(pressedNs)
         feeding() -> Double.POSITIVE_INFINITY
-        else -> ShotTuningConfig.tailMs - msSince(lastFeedingNs)
+        else -> BurstConfig.tailMs - msSince(lastFeedingNs)
     }
 
     /** What keeps this burst from feeding: an override waits only for the flywheel, and none feeds with the turret far off. */
@@ -290,4 +290,17 @@ class Burst(
         /** A whole swing around takes about 1.9 s. */
         const val SWING_MS = 2000.0
     }
+}
+
+/** Every burst's timing (teleop, autos and Shot Tuning), live-editable in Panels. */
+@Configurable
+object BurstConfig {
+    /** How long the feeder and intake run once the shot is ready. */
+    @JvmField var feedMs = 1200.0
+
+    /** Keep spinning and watching this long after the feed stops. */
+    @JvmField var tailMs = 400.0
+
+    /** Give up on a shot that isn't ready this long after it starts. */
+    @JvmField var spinUpTimeoutMs = 4000.0
 }

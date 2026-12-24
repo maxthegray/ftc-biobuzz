@@ -462,17 +462,17 @@ sensor reads by default.
 
 ## When the user asks you to add a path or auton routine
 
-Copy `opmodes/skeletons/ExampleAuto.kt` (routine and meaningful steps `logged`,
-drive steps named): RED poses through `alliance.poses()`,
-paths from `Paths`, the routine as Ivy groups of drive commands, `race`
-timeouts, `deadline` markers, start gates (up to 1 s for
-`localizer.ready`, then run anyway unless the pose is lost; schedule
-accepted), `onStatusFault = {}`, `handoffAlliance = alliance`, park at
-`RobotConfig.Match.PARK_RED`, stop when the routine is no longer
-scheduled. One `@Autonomous` class per alliance and routine; the BLUE one
+Copy `opmodes/skeletons/ExampleAuto.kt`: it extends `MatchAuto`
+(`opmodes/MatchAuto.kt`), which has everything the match autos share: the
+subsystems, aiming, the start delay (dpad in init) and gates, and the shoot,
+collect and tip-check steps. An auto is only its `routineName`, RED poses
+through `poses`, paths from `Paths` and `steps()`: `MatchAuto`'s steps, named
+drive commands, `race` timeouts, `deadline` markers, anything else worth seeing
+`logged`, and a park at `RobotConfig.Match.PARK_RED`. A fix that isn't about
+one auto's route goes in `MatchAuto`. One `@Autonomous` class per alliance and routine; the BLUE one
 subclasses the RED one and overrides `initialAlliance` only. Pick a CELL by
 where it is (`GoalAim.cellOnHalf`), never by `Cell.far` alone: the rotation
-turns RED's audience CELL into BLUE's far one. Start delay on dpad in init, as in the example.
+turns RED's audience CELL into BLUE's far one.
 
 ## Naming op-modes
 

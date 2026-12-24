@@ -1,10 +1,10 @@
 package org.firstinspires.ftc.teamcode.opmodes.diagnostics
 
-import com.bylazar.configurables.annotations.Configurable
 import com.pedropathing.ivy.Command
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.ivy.commands.Commands.instant
 import com.pedropathing.ivy.commands.Commands.waitUntil
+import com.pedropathing.ivy.groups.Groups.loop
 import com.pedropathing.ivy.groups.Groups.race
 import com.pedropathing.ivy.groups.Groups.sequential
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
@@ -16,7 +16,7 @@ import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
 import org.firstinspires.ftc.teamcode.core.OpModeBase
 import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
-import org.firstinspires.ftc.teamcode.opmodes.feedWhile
+import org.firstinspires.ftc.teamcode.opmodes.BurstConfig
 import org.firstinspires.ftc.teamcode.subsystems.AimMode
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.LimelightSubsystem
@@ -37,7 +37,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  *  - **Dpad up / down**: RPM +/- 50.
  *  - **Dpad right / left**: hood +/- 0.01.
  *  - **Cross**: burst. Opens the aperture once the flywheel is at speed and
- *    runs the feeder and intake at full power for [ShotTuningConfig.feedMs].
+ *    runs the feeder and intake at full power for [BurstConfig.feedMs].
  *    **Circle**: abort it.
  *  - **Square**: mark the last burst as all four balls in (`MADE` event).
  *  - **R1 / L1** (held): intake forward / backward at full power.
@@ -129,11 +129,11 @@ class ShotTuningTeleOp : OpModeBase() {
 
     private fun feeding(): Boolean {
         if (feedNs == null && shooter.atSpeed) feedNs = robot.clock.nanos().also { startFeed() }
-        return feedNs?.let { msSince(it) < ShotTuningConfig.feedMs } ?: false
+        return feedNs?.let { msSince(it) < BurstConfig.feedMs } ?: false
     }
 
-    private fun burstDone(): Boolean = feedNs?.let { msSince(it) >= ShotTuningConfig.feedMs + ShotTuningConfig.tailMs }
-        ?: (msSince(startNs) >= ShotTuningConfig.spinUpTimeoutMs)
+    private fun burstDone(): Boolean = feedNs?.let { msSince(it) >= BurstConfig.feedMs + BurstConfig.tailMs }
+        ?: (msSince(startNs) >= BurstConfig.spinUpTimeoutMs)
 
     private fun burst(): Command = logged(
         "Tuning burst",
@@ -215,7 +215,7 @@ class ShotTuningTeleOp : OpModeBase() {
             while (before.isNotEmpty() && (now - before.first().ns) / 1e6 > BEFORE_MS) before.removeFirst()
         }
         current?.let { live ->
-            if (feedNs != null && msSince(feedNs!!) < ShotTuningConfig.feedMs + ShotTuningConfig.tailMs) {
+            if (feedNs != null && msSince(feedNs!!) < BurstConfig.feedMs + BurstConfig.tailMs) {
                 if (turret.aimMode != AimMode.CAMERA) live.inView = false
                 if (distance.isFinite()) {
                     live.minDistanceIn = if (live.minDistanceIn.isNaN()) distance else minOf(live.minDistanceIn, distance)
@@ -293,15 +293,6 @@ class ShotTuningTeleOp : OpModeBase() {
     }
 }
 
-/** Shot Tuning settings, live-editable in Panels. Not tuned yet. */
-@Configurable
-object ShotTuningConfig {
-    /** How long the feeder and intake run once the flywheel is at speed. */
-    @JvmField var feedMs = 1200.0
-
-    /** Keep spinning and watching this long after the feed stops. */
-    @JvmField var tailMs = 400.0
-
-    /** Give up if the flywheel isn't at speed this long after Cross. */
-    @JvmField var spinUpTimeoutMs = 4000.0
-}
+/** Runs [feed] only while [ready] is true, pausing and resuming within one hold. */
+internal fun feedWhile(ready: () -> Boolean, feed: Command): Command =
+    loop(sequential(waitUntil(ready), race(feed, waitUntil { !ready() })))

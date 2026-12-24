@@ -8,7 +8,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Disabled
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
 import org.firstinspires.ftc.teamcode.core.LoopPhase
-import org.firstinspires.ftc.teamcode.opmodes.MatchTeleOp
+import org.firstinspires.ftc.teamcode.opmodes.AllianceTeleOp
 import org.firstinspires.ftc.teamcode.subsystems.MecanumDriveSubsystem.TeleopInput
 import org.firstinspires.ftc.teamcode.subsystems.Shot
 import org.firstinspires.ftc.teamcode.subsystems.ShooterConfig
@@ -16,10 +16,10 @@ import org.firstinspires.ftc.teamcode.subsystems.TurretConfig
 import org.firstinspires.ftc.teamcode.vision.GoalLock
 
 /**
- * Match RED under a chosen load, to measure loop times: every subsystem
+ * Red Teleop under a chosen load, to measure loop times: every subsystem
  * registered, intake collecting, transfer staging, flywheel spinning, turret
  * tracking. Driver dpad up/down picks the [Mode] (in init or running; a change
- * resets the stats), Square resets them.
+ * resets the stats), Square resets them. The shot buttons still work: leave them alone.
  *
  * The hub only sends a motor or servo write when its value changes, so what
  * costs time is how often the drive, turret and flywheel change; the intake
@@ -37,7 +37,7 @@ import org.firstinspires.ftc.teamcode.vision.GoalLock
  */
 @Disabled
 @TeleOp(name = "Loop Time Test", group = "Diagnostics")
-class LoopTimeTestTeleOp : MatchTeleOp() {
+class LoopTimeTestTeleOp : AllianceTeleOp() {
 
     /** How often the drive writes; the turret and flywheel write every loop in every mode. */
     enum class Mode(val driveWritesEvery: Int?) {

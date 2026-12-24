@@ -12,7 +12,6 @@ import org.firstinspires.ftc.teamcode.core.sim.FakeClock
 import org.firstinspires.ftc.teamcode.core.sim.FakeHardwareMap
 import org.firstinspires.ftc.teamcode.core.sim.MotorProbe
 import org.firstinspires.ftc.teamcode.core.sim.ServoProbe
-import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.ShooterSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.TransferConfig
@@ -167,7 +166,7 @@ class BurstTest {
         run(40.0)
         val kingshot = burst.command(override = true)
         burst.press(kingshot, override = true)
-        run(ShotTuningConfig.spinUpTimeoutMs - 500.0)
+        run(BurstConfig.spinUpTimeoutMs - 500.0)
         burst.press(kingshot, override = true)
         run(1000.0)
         assertTrue(Scheduler.isScheduled(kingshot))
@@ -214,12 +213,12 @@ class BurstTest {
     @Test
     fun pressingAWaitingShotAgainRestartsItsTimeLimit() {
         burst.press(shot)
-        run(ShotTuningConfig.spinUpTimeoutMs - 500.0)
+        run(BurstConfig.spinUpTimeoutMs - 500.0)
         burst.press(shot)
         run(1000.0)
         assertTrue(Scheduler.isScheduled(shot))
         assertEquals(1, burst.count)
-        run(ShotTuningConfig.spinUpTimeoutMs)
+        run(BurstConfig.spinUpTimeoutMs)
         assertFalse(Scheduler.isScheduled(shot))
     }
 
@@ -294,7 +293,7 @@ class BurstTest {
 
     @Test
     fun theApertureIsShutByTheTimeR2FeedsAfterABurstThatNeverFed() {
-        val shut = shutBeforeR2Feeds(burst.command(), ShotTuningConfig.spinUpTimeoutMs + 1000.0)
+        val shut = shutBeforeR2Feeds(burst.command(), BurstConfig.spinUpTimeoutMs + 1000.0)
         assertNull(burst.fed)
         assertTrue("$shut", shut in TransferConfig.apertureTravelMs - 20.0..TransferConfig.apertureTravelMs + 60.0)
     }
@@ -409,7 +408,7 @@ class BurstTest {
         goalDeg = 100.0
         run(40.0)
         val shot = start(burst.command(forceAtTimeout = { true }))
-        run(ShotTuningConfig.spinUpTimeoutMs + 1000.0) { assertTrue(shut()) }
+        run(BurstConfig.spinUpTimeoutMs + 1000.0) { assertTrue(shut()) }
         assertTrue(Scheduler.isScheduled(shot))
         run(1500.0) { assertTrue(shut()) }
         assertFalse(Scheduler.isScheduled(shot))
@@ -422,7 +421,7 @@ class BurstTest {
         goalDeg = 10.0
         run(40.0)
         start(burst.command(forceAtTimeout = { true }))
-        run(ShotTuningConfig.spinUpTimeoutMs + 500.0)
+        run(BurstConfig.spinUpTimeoutMs + 500.0)
         assertTrue(burst.fed!!.endsWith("forced"))
         assertTrue(feeder.power > 0.0)
     }
@@ -433,14 +432,14 @@ class BurstTest {
         val lost = start(burst.command(forceAtTimeout = { goalSeen }))
         run(200.0)
         goalSeen = false
-        run(ShotTuningConfig.spinUpTimeoutMs) { assertEquals(0.0, feeder.power, 0.0) }
+        run(BurstConfig.spinUpTimeoutMs) { assertEquals(0.0, feeder.power, 0.0) }
         assertFalse(Scheduler.isScheduled(lost))
         assertNull(burst.fed)
 
         start(burst.command(forceAtTimeout = { goalSeen }))
         run(200.0)
         goalSeen = true
-        run(ShotTuningConfig.spinUpTimeoutMs)
+        run(BurstConfig.spinUpTimeoutMs)
         assertTrue(burst.fed!!.endsWith("forced"))
     }
 

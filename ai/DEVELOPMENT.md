@@ -145,33 +145,36 @@ RED and a BLUE class like autos. Diagnostics that start somewhere else override
 Copy `opmodes/skeletons/ExampleAuto.kt`. The shape:
 
 ```kotlin
-private val poses get() = alliance.poses()          // degrees, RED coordinates
-private val start get() = poses.of(8.0, 56.0, 0.0)
-private val score get() = poses.of(32.0, 56.0, 0.0)
+open class ScoreAuto : MatchAuto() {
+    override val routineName get() = "Score"
+    override val start get() = poses.of(8.0, 56.0, 0.0)          // degrees, RED coordinates
+    private val score get() = poses.of(32.0, 56.0, 0.0)
 
-private fun toScore(): Path = Paths.line(start, score).constant(start)
+    private fun toScore(): Path = Paths.line(start, score).constant(start)
 
-private fun routine(): Command = logged(
-    "Score preload",
-    sequential(
-        logged("Start delay", waitMs(startDelaySec * 1000.0)),
-        drive.followCommand(toScore(), name = "Drive to score"),              // gives up after 5 s
-        drive.holdCommand(score, name = "Settle at score"),                   // wait for arrival
-        instant { robot.recordEvent("AUTO: scored") },
+    override fun steps(): List<Command> = listOf(
+        shootAt(start, "preload"),
+        drive(toScore(), "To second shot"),                       // gives up after 5 s
+        shootAt(score, "second"),
         drive.turnToCommand(alliance.mirror(Math.toRadians(90.0)), name = "Face the wall"),
-    ),
-)
+    )
+}
 ```
 
-Schedule, check and cancel the returned `routine()` instance. Drive commands
+`MatchAuto` (`opmodes/MatchAuto.kt`) is every match auto's base: it registers
+the whole robot, tracks the goal, keeps the flywheel spinning, runs the start
+delay and then `steps()`. Its steps: `drive(path, name)` to a shot,
+`collecting(path, name)` for a pickup, `checkHiveTip(at)`, and
+`shootAt(at, name)`, which settles first. Fix something they share there, not in
+one auto. The 3Tips add waiting for the tip and a park deadline in `ThreeTipAuto`.
+Tuning is `AutoConfig`, and `BurstConfig` for the bursts. Drive commands
 take a `name`; wrap everything else worth seeing with `logged(...)`.
 
-Pass the start pose to the localizer in `configure()`:
-`LocalizerSubsystem(follower, ..., startingPose = start)`. It is written to the
+The start pose is written to the
 Pinpoint at INIT, so place the robot before pressing INIT; nudging it into
-place during init is fine, the pose snaps back to the start pose. Pass
-`onStatusFault = {}` so a Pinpoint status problem is only logged and the auto
-keeps driving; only a lost pose (`onFault`) cancels it. `AutoRoutine`
+place during init is fine, the pose snaps back to the start pose. A Pinpoint
+status problem is only logged and the auto
+keeps driving; only a lost pose cancels it. `AutoRoutine`
 does the rest: from `onLoop` it starts the routine once
 `localizer.ready`, or after one second anyway unless `localizer.fault` is set
 (START pressed right after INIT), and stops the op-mode once the routine is no longer
@@ -314,7 +317,7 @@ any match op-mode yet.
     either gamepad keeps it feeding.
 - The intake runs on a power (`collect`, `eject`, `manual`).
 - Collect-and-stage is `parallel(intake.collect(), transfer.stage())`.
-- Match RED / Match BLUE and Shoot Test register them; `init` fails on a missing device.
+- The match teleops, the autos and Shoot Test register them; `init` fails on a missing device.
 
 **Turret tracks with the camera** (`TurretSubsystem.kt`):
 - Two goBILDA 5-turn servos in **positional** mode (names in
@@ -451,20 +454,6 @@ any match op-mode yet.
   is `atSpeed && turret.onTarget && turret.goalCentred`: the gate for feeding a
   shot. Centring needs the Limelight pipeline's Full 3D and two tags of the CELL
   within the last 3 s; without it R2 never feeds.
-
-**Match RED / Match BLUE** (`opmodes/MatchTeleOp.kt`, `@Disabled`; matches use Red Teleop and Blue Teleop, whose controls are in the README) drive on gamepad1 as in
-`TeleOpBase`. Operator (gamepad2):
-
-| Control | Action |
-|---|---|
-| Right stick X | aim the turret by hand until the camera sees our alliance's raised goal; then the camera takes over and the stick is ignored |
-| R3 (hold) + right stick X | override the camera |
-| R1 (hold) | collect: intake and transfer staging |
-| L1 (hold) | eject: intake and transfer reversed |
-| Triangle | toggle flywheel pre-spin for the goal distance (kept through R2, resumes on release; shown as `pre-spin` in telemetry) |
-| R2 (hold) | dump the mag: spin for the goal distance; the aperture opens at the first `readyToFire` and stays open until release; transfer and intake run only while `readyToFire` (pause while the flywheel recovers) |
-
-The newest command wins: R1 or L1 during R2 cancels the shot, so press R2 again afterwards.
 
 There is no generic mechanism base class; don't add one until there's a real
 second use. Build each lift/arm/turret as a

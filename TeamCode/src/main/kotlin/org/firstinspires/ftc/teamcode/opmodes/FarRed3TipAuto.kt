@@ -19,7 +19,6 @@ open class FarRed3TipAuto : ThreeTipAuto() {
 
     override val routineName get() = "Far Red 3Tip"
 
-    // Poses (x, y, heading°) in RED coordinates.
     override val start get() = poses.of(29.4, 132.5, 90.0)
     private val preloadShot get() = poses.of(46.8, 122.3, 90.0)
     private val intoFlower get() = poses.of(46.7, 130.7, 90.0)
@@ -30,12 +29,12 @@ open class FarRed3TipAuto : ThreeTipAuto() {
 
     override fun steps(): List<Command> = listOf(
         drive(curve(start, poses.of(30.05, 107.0, 0.0), preloadShot).linear(start, preloadShot), "To preload shot"),
-        shootAt(preloadShot, "preload"),
+        shootOnTip(preloadShot, "preload"),
         flower.collect(),
         collecting(line(preloadShot, intoFlower).linear(preloadShot, intoFlower).with(slow), "Into FLOWER"),
         flower.up(),
         drive(line(intoFlower, flowerShot).linear(intoFlower, flowerShot), "To FLOWER shot"),
-        shootAt(flowerShot, "FLOWER"),
+        shootOnTip(flowerShot, "FLOWER"),
     )
 }
 

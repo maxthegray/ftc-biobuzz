@@ -20,7 +20,6 @@ import org.firstinspires.ftc.teamcode.core.sim.FakeHardwareMap
 import org.firstinspires.ftc.teamcode.core.sim.MotorProbe
 import org.firstinspires.ftc.teamcode.core.sim.ServoProbe
 import org.firstinspires.ftc.teamcode.core.sim.deviceProxy
-import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,12 +31,12 @@ import org.junit.Test
  * In real time, because Ivy's waits use the system clock.
  */
 class MatchAutoTest {
-    private val saved = listOf(RedAutoConfig, ShotTuningConfig, ThreeTipConfig).map(::ConfigSnapshot)
+    private val saved = listOf(AutoConfig, BurstConfig, ThreeTipConfig).map(::ConfigSnapshot)
 
     @Before
     fun shortWaits() {
-        RedAutoConfig.preloadSettleMs = 500.0
-        ShotTuningConfig.spinUpTimeoutMs = 1500.0
+        AutoConfig.preloadSettleMs = 500.0
+        BurstConfig.spinUpTimeoutMs = 1500.0
         ThreeTipConfig.blindShotAtMs = 0.0
         ThreeTipConfig.forceFeedMs = 1500.0
     }
@@ -123,7 +122,7 @@ class MatchAutoTest {
     private fun assertShootsAnywayAfterSettling(auto: OpModeBase, alliance: Alliance) {
         val shot = firstShot(auto, alliance)
         assertTrue(shot.event, shot.event.startsWith("BURST 1 distance=") && " forced" in shot.event)
-        assertTrue("fed after ${shot.atMs} ms", shot.atMs >= RedAutoConfig.preloadSettleMs + ShotTuningConfig.spinUpTimeoutMs)
+        assertTrue("fed after ${shot.atMs} ms", shot.atMs >= AutoConfig.preloadSettleMs + BurstConfig.spinUpTimeoutMs)
     }
 
     @Test

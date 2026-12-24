@@ -7,6 +7,7 @@ import org.firstinspires.ftc.teamcode.core.sim.FakeClock
 import org.firstinspires.ftc.teamcode.core.sim.FakeHardwareMap
 import org.firstinspires.ftc.teamcode.core.sim.MotorProbe
 import org.firstinspires.ftc.teamcode.core.sim.ServoProbe
+import org.firstinspires.ftc.teamcode.opmodes.diagnostics.feedWhile
 import org.firstinspires.ftc.teamcode.subsystems.TransferConfig
 import org.firstinspires.ftc.teamcode.subsystems.TransferSubsystem
 import org.junit.After

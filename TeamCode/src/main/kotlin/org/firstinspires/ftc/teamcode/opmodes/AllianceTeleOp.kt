@@ -14,7 +14,6 @@ import org.firstinspires.ftc.teamcode.core.Alliance
 import org.firstinspires.ftc.teamcode.core.GamepadEx.Button
 import org.firstinspires.ftc.teamcode.core.Preflight
 import org.firstinspires.ftc.teamcode.core.logging.logged
-import org.firstinspires.ftc.teamcode.opmodes.diagnostics.ShotTuningConfig
 import org.firstinspires.ftc.teamcode.subsystems.FlowerSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.IntakeSubsystem
 import org.firstinspires.ftc.teamcode.subsystems.AimMode
@@ -45,7 +44,7 @@ import org.firstinspires.ftc.teamcode.vision.TagFixConfig
  *    intake has run forward with it down, it goes up [FLOWER_UP_DELAY_MS] after the intake stops.
  *  - **R2 / L2** (held): feeder and intake forward / backward at full power, aperture closed; during a burst too, except R2 while it waits to feed.
  *  - **Cross**: burst at the fitted shot for the goal distance. Feeds once
- *    `readyToFire` (at speed, on a centred goal) for [ShotTuningConfig.feedMs].
+ *    `readyToFire` (at speed, on a centred goal) for [BurstConfig.feedMs].
  *    Doesn't start feeding while the robot moves; the controller buzzes until
  *    it stops, and twice when the burst is done. Once feeding, it keeps
  *    feeding (aperture open) for as long as the button is held.
@@ -90,11 +89,16 @@ abstract class AllianceTeleOp : TeleOpBase() {
 
     override val precisionOnR2: Boolean get() = false
 
-    private lateinit var limelight: LimelightSubsystem
-    private lateinit var turret: TurretSubsystem
-    private lateinit var shooter: ShooterSubsystem
-    private lateinit var transfer: TransferSubsystem
-    private lateinit var intake: IntakeSubsystem
+    protected lateinit var limelight: LimelightSubsystem
+        private set
+    protected lateinit var turret: TurretSubsystem
+        private set
+    protected lateinit var shooter: ShooterSubsystem
+        private set
+    protected lateinit var transfer: TransferSubsystem
+        private set
+    protected lateinit var intake: IntakeSubsystem
+        private set
     private lateinit var flower: FlowerSubsystem
     private lateinit var tagFix: TagFixSubsystem
     private lateinit var goalLock: GoalLock

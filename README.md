@@ -127,9 +127,10 @@ in Health.
 
 ## Write an autonomous
 
-Copy `opmodes/skeletons/ExampleAuto.kt`; it already handles the start pose,
-start delay (dpad in init), timeouts, faults and parking. Write poses in RED
-coordinates through `alliance.poses()`; the BLUE class only overrides
+Copy `opmodes/skeletons/ExampleAuto.kt`. An auto is its poses, paths and
+`steps()`; `MatchAuto` does the rest (start pose, start delay on dpad in init,
+aiming, faults, and the shoot and collect steps). Write poses in RED
+coordinates through `poses`; the BLUE class only overrides
 `initialAlliance`.
 
 - `drive.followCommand(path)` ends at the path's end, **not** when the robot
@@ -234,7 +235,7 @@ in (a `MADE` event in the log), L3 tracking on/off, left stick X turns the
 turret, R3 loads the fitted RPM and hood, R1/L1 (held) intake forward/backward,
 R2/L2 (held) feeder forward/backward (aperture stays closed). After a burst the screen
 shows the distance and aim error. Settings are in
-Panels (`ShotTuningConfig`).
+Panels (`BurstConfig`).
 
 ## Logs
 

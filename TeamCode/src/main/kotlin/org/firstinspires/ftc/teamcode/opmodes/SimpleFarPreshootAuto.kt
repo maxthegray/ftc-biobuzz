@@ -17,13 +17,12 @@ open class SimpleFarPreshootAuto : ThreeTipAuto() {
 
     override val routineName get() = "Simple Far Preshoot"
 
-    // Poses (x, y, heading°) in RED coordinates.
     override val start get() = poses.of(22.707, 133.3077, 90.0)
     override val park get() = poses.of(8.6496, 120.0826, 180.0)
 
     override fun parkPath(here: Pose): Path = line(here, park).linear(here, park)
 
-    override fun steps(): List<Command> = listOf(shootAt(start, "preload"))
+    override fun steps(): List<Command> = listOf(shootOnTip(start, "preload"))
 }
 
 /** Simple Far Preshoot turned onto BLUE, so it starts at the audience wall: named for where it starts. */
