@@ -22,10 +22,11 @@ data class Shot(val rpm: Double, val hood: Double)
  * The flywheel motor and the hood servo.
  *
  * The flywheel runs its own control: voltage-compensated feedforward plus a
- * proportional correction on the measured RPM, forward power only. [spin]
- * takes a shot each tick; a null shot keeps the previous target. The hood is
- * left where it is when [spin] ends. From start until a shot first sets it,
- * the hood is held at [ShooterConfig.defaultHood].
+ * proportional correction on the measured RPM, forward power only, and the
+ * motor's brake while it is [braking]. [spin] takes a shot each tick; a null
+ * shot keeps the previous target. The hood is left where it is when [spin]
+ * ends. From start until a shot first sets it, the hood is held at
+ * [ShooterConfig.defaultHood].
  * Feeding balls is the transfer's job; wait for [atSpeed] first.
  */
 class ShooterSubsystem(
@@ -48,6 +49,10 @@ class ShooterSubsystem(
 
     /** Power written to the flywheel motor. */
     var power: Double = 0.0
+        private set
+
+    /** Over the target by more than [ShooterConfig.atSpeedRpm], so the motor brakes; otherwise, and when off, it coasts at zero power. */
+    var braking: Boolean = false
         private set
 
     /** Commanded hood servo position; NaN until the first write after start, then [ShooterConfig.defaultHood] until a shot sets it. */
@@ -96,6 +101,7 @@ class ShooterSubsystem(
     }
 
     override fun writeHardware() {
+        motor?.zeroPowerBehavior = if (braking) DcMotor.ZeroPowerBehavior.BRAKE else DcMotor.ZeroPowerBehavior.FLOAT
         motor?.power = power
         if (hood.isNaN()) hood = ShooterConfig.defaultHood.coerceIn(RobotConfig.Shooter.HOOD_MIN, RobotConfig.Shooter.HOOD_MAX)
         hoodServo?.position = hood
@@ -152,7 +158,8 @@ class ShooterSubsystem(
             atSpeed = false
         }
         targetRpm = target
-        if (target <= 0.0) {
+        braking = target > 0.0 && rpm > target && smoothedRpm > target + ShooterConfig.atSpeedRpm
+        if (target <= 0.0 || braking) {
             power = 0.0
             return
         }
@@ -164,6 +171,7 @@ class ShooterSubsystem(
 
     private fun makeSafe() {
         targetRpm = 0.0
+        braking = false
         power = 0.0
     }
 
@@ -231,8 +239,9 @@ object ShooterConfig {
 
     /**
      * The flywheel's speed limit between teleop's shots and while an auto drives to one ([ShooterSubsystem.preSpin]).
-     * It gains about 570 rpm a second but coasts down 15-35, so a shot from
-     * closer than the last distance waited seconds for it. 2100: 90% of the
+     * It gained about 570 rpm a second but coasted down 15-35, so a shot from
+     * closer than the last distance waited seconds for it. Set before
+     * [ShooterSubsystem.braking], which may make it unnecessary. 2100: 90% of the
      * 2026-12-20 match shots were at 2106 or more.
      */
     @JvmField var preSpinMaxRpm = 2100.0

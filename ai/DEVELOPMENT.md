@@ -439,7 +439,10 @@ any match op-mode yet.
   `ShooterConfig.defaultRpm` / `defaultHood`. The hood is clamped to its range
   and stays where it was when `spin` ends. The default command is idle (power 0).
 - The flywheel is open-loop plus P: `(kV * rpm + kS) * nominalVolts / battery
-  + kP * error`, forward power only (it coasts down). A NaN battery reading
+  + kP * error`, forward power only. More than `atSpeedRpm` over the target
+  (smoothed) it brakes the motor (`BRAKE` at zero power, logged as
+  `Shooter/braking`) until it is back in the band; inside it, and when off, it
+  coasts. Added 2026-12-25, not run on the robot yet. A NaN battery reading
   falls back to uncompensated. `atSpeed` is true once the RPM, smoothed over
   `rpmSmoothingMs` (it reads in 43 rpm steps), has stayed within `atSpeedRpm`
   (75) of the target for `atSpeedMs`: wait for it before
@@ -457,7 +460,8 @@ any match op-mode yet.
   `preSpin(distanceIn)` ("Shooter pre-spin") is the same but no faster than
   `ShooterConfig.preSpinMaxRpm`: the match teleops run it between shots and the
   autos while driving to one (full speed from the settle before the shot), since
-  the wheel speeds up in a moment but takes seconds to coast down. `readyToFire(shooter, turret)`
+  the wheel speeds up in a moment but took seconds to coast down (before it
+  braked). `readyToFire(shooter, turret)`
   is `atSpeed && turret.onTarget && turret.goalCentred`: the gate for feeding a
   shot. Centring needs the Limelight pipeline's Full 3D and two tags of the CELL
   within the last 3 s; without it R2 never feeds.

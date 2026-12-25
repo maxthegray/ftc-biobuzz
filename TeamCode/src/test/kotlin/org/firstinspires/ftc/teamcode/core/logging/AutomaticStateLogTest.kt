@@ -66,7 +66,7 @@ class AutomaticStateLogTest {
             turret.values.keys.filter { it.startsWith("config/") }.toSet(),
         )
         assertEquals(
-            mapOf("targetRpm" to 0.0, "rpm" to 0.0, "power" to 0.0, "hood" to Double.NaN, "smoothedRpm" to 0.0, "atSpeed" to false),
+            mapOf("targetRpm" to 0.0, "rpm" to 0.0, "power" to 0.0, "hood" to Double.NaN, "smoothedRpm" to 0.0, "atSpeed" to false, "braking" to false),
             shooter.values,
         )
     }

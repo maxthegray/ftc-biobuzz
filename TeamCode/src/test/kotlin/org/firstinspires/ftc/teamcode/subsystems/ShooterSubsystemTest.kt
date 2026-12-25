@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.subsystems
 
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.math.Velocity
+import com.qualcomm.robotcore.hardware.DcMotor
 import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
 import org.firstinspires.ftc.teamcode.core.sim.FakeClock
@@ -148,6 +149,61 @@ class ShooterSubsystemTest {
         tick()
         assertEquals(0.0, motor.power, 0.0)
         assertEquals(0.0, shooter.targetRpm, 0.0)
+    }
+
+    @Test
+    fun brakesOverSpeedAndCoastsOnceInsideTheBand() {
+        ShooterConfig.kP = 0.0005
+        setRpm(2300.0)
+        spin { Shot(2100.0, 0.2) }
+        repeat(20) { tick() }
+        assertTrue(shooter.braking)
+        assertEquals(DcMotor.ZeroPowerBehavior.BRAKE, motor.zeroPowerBehavior)
+        assertEquals(0.0, motor.power, 0.0)
+
+        setRpm(2140.0)
+        repeat(20) { tick() }
+        assertFalse(shooter.braking)
+        assertEquals(DcMotor.ZeroPowerBehavior.FLOAT, motor.zeroPowerBehavior)
+    }
+
+    /** Its speed reads in 43 rpm steps, so holding a speed shows single readings over the band. */
+    @Test
+    fun holdingASpeedNeverBrakes() {
+        spin { Shot(2061.0, 0.2) }
+        repeat(60) { i ->
+            setRpm(if (i % 3 == 2) 2142.86 else 2100.0)
+            tick()
+            assertEquals(DcMotor.ZeroPowerBehavior.FLOAT, motor.zeroPowerBehavior)
+        }
+    }
+
+    @Test
+    fun aBallSlowingTheWheelGetsPowerAtOnce() {
+        setRpm(2300.0)
+        spin { Shot(2100.0, 0.2) }
+        repeat(20) { tick() }
+        setRpm(2000.0)
+        tick()
+        assertTrue(shooter.smoothedRpm > 2100.0 + ShooterConfig.atSpeedRpm)
+        assertFalse(shooter.braking)
+        assertEquals(1.0, motor.power, 0.0)
+    }
+
+    @Test
+    fun turnedOffItCoasts() {
+        setRpm(2300.0)
+        val command = shooter.spin { Shot(2100.0, 0.2) }
+        Scheduler.schedule(command)
+        repeat(20) { tick() }
+        assertEquals(DcMotor.ZeroPowerBehavior.BRAKE, motor.zeroPowerBehavior)
+        Scheduler.cancel(command)
+        shooter.writeHardware()
+        assertEquals(DcMotor.ZeroPowerBehavior.FLOAT, motor.zeroPowerBehavior)
+
+        spin { Shot(0.0, 0.2) }
+        tick()
+        assertEquals(DcMotor.ZeroPowerBehavior.FLOAT, motor.zeroPowerBehavior)
     }
 
     @Test
