@@ -19,11 +19,12 @@ You can't see the robot or who is next to it.
 
 ## Start
 
-1. `later +robot`, then agree on one item. Read it in full (`later '#160'`) with the items it unlocks: they say what passing means.
-2. `make connect`. You need internet while the Mac is on the robot's Wi-Fi: iPhone by cable with Personal Hotspot on, or the hub on USB (then Panels isn't at its usual address).
-3. Ask whether the robot has the current code; if not, use the `deploy` skill.
-4. Run `make watch` in the background with the Monitor tool, so each finished run reaches you.
-5. Open `http://192.168.43.1:8001` in Chrome (claude-in-chrome tools). First time in a session, prove edits arrive: `cameraDeadbandDeg` 1.0 → 1.1, a short run, check the log, put it back.
+1. `later +robot`, then agree on one item; "start +robot 1" means the first one there. Say its title and use its `#id` from then on, since the numbers move as items close. Read it in full (`later '#160'`) with the items it unlocks: they say what passing means.
+2. If #188, "pull the missing match logs first", is still open, do it before INIT on anything: the hub keeps 30 logs, and every INIT deletes its oldest.
+3. `make connect`. You need internet while the Mac is on the robot's Wi-Fi: iPhone by cable with Personal Hotspot on, or the hub on USB (then Panels isn't at its usual address).
+4. Ask whether the robot has the current code; if not, use the `deploy` skill.
+5. Run `make watch` in the background with the Monitor tool, so each finished run reaches you.
+6. Open `http://192.168.43.1:8001` in Chrome (claude-in-chrome tools). First time in a session, prove edits arrive: `cameraDeadbandDeg` 1.0 → 1.1, a short run, check the log, put it back.
 
 ## Each run
 
