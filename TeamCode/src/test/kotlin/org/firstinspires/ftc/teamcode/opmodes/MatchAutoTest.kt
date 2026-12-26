@@ -2,24 +2,11 @@ package org.firstinspires.ftc.teamcode.opmodes
 
 import com.pedropathing.ivy.Scheduler
 import com.pedropathing.math.Pose
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver
-import com.qualcomm.hardware.limelightvision.LLResult
-import com.qualcomm.hardware.limelightvision.Limelight3A
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous
-import com.qualcomm.robotcore.hardware.I2cDeviceSynchSimple
-import java.net.InetAddress
-import org.firstinspires.ftc.teamcode.RobotConfig
 import org.firstinspires.ftc.teamcode.core.Alliance
-import org.firstinspires.ftc.teamcode.core.Clock
 import org.firstinspires.ftc.teamcode.core.OpModeBase
-import org.firstinspires.ftc.teamcode.core.Robot
 import org.firstinspires.ftc.teamcode.core.logging.Events
-import org.firstinspires.ftc.teamcode.core.logging.TelemetryBag
 import org.firstinspires.ftc.teamcode.core.sim.ConfigSnapshot
-import org.firstinspires.ftc.teamcode.core.sim.FakeHardwareMap
-import org.firstinspires.ftc.teamcode.core.sim.MotorProbe
-import org.firstinspires.ftc.teamcode.core.sim.ServoProbe
-import org.firstinspires.ftc.teamcode.core.sim.deviceProxy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,7 +15,6 @@ import org.junit.Test
 
 /**
  * The real autos up to their first shot, with the camera unplugged and a flywheel that never spins.
- * In real time, because Ivy's waits use the system clock.
  */
 class MatchAutoTest {
     private val saved = listOf(AutoConfig, BurstConfig, ThreeTipConfig).map(::ConfigSnapshot)
@@ -50,73 +36,20 @@ class MatchAutoTest {
 
     private class Shot(val event: String, val atMs: Double)
 
-    private fun firstShot(auto: OpModeBase, alliance: Alliance, begin: () -> Unit = { call(auto, "onStart") }): Shot {
-        auto.hardwareMap = hardware()
-        val robot = Robot(auto.hardwareMap).also { it.alliance = alliance }
-        set(auto, "robot", robot)
-        set(auto, "telemetryBag", TelemetryBag(emptyList(), 50.0, Clock.SYSTEM))
-        call(auto, "configure")
+    private fun firstShot(auto: OpModeBase, alliance: Alliance, begin: ((AutoSim) -> Unit) = { it.call("onStart") }): Shot {
+        val sim = AutoSim(auto, alliance, cameraPlugged = false)
+        val robot = sim.robot
         var shot: String? = null
-        robot.init()
-        repeat(5) { robot.initTick() }
         Events.sink = { if (it.startsWith("BURST")) shot = shot ?: it }
         robot.start()
         val startNs = System.nanoTime()
         fun ms() = (System.nanoTime() - startNs) / 1e6
-        begin()
+        begin(sim)
         while (shot == null && ms() < 8000.0) {
-            robot.loop(control = { call(auto, "onLoop") })
+            robot.loop(control = { sim.call("onLoop") })
             Thread.sleep(5)
         }
         return Shot(shot ?: "no shot", ms()).also { robot.stop() }
-    }
-
-    private fun set(auto: OpModeBase, name: String, value: Any) =
-        OpModeBase::class.java.getDeclaredField(name).apply { isAccessible = true }.set(auto, value)
-
-    private fun call(auto: OpModeBase, name: String) {
-        OpModeBase::class.java.getDeclaredMethod(name).apply { isAccessible = true }.invoke(auto)
-    }
-
-    private fun hardware() = FakeHardwareMap().apply {
-        with(RobotConfig.Drive) { listOf(FRONT_LEFT_MOTOR, FRONT_RIGHT_MOTOR, BACK_LEFT_MOTOR, BACK_RIGHT_MOTOR) }
-            .plus(listOf(RobotConfig.Shooter.MOTOR, RobotConfig.Transfer.MOTOR, RobotConfig.Intake.MOTOR))
-            .forEach { put(it, MotorProbe().device) }
-        RobotConfig.Turret.SERVOS
-            .plus(listOf(RobotConfig.Shooter.HOOD_SERVO, RobotConfig.Transfer.APERTURE_SERVO))
-            .plus(listOf(RobotConfig.Flower.LEFT_SERVO, RobotConfig.Flower.RIGHT_SERVO))
-            .forEach { put(it, ServoProbe().device) }
-        put(RobotConfig.Localization.PINPOINT, pinpoint())
-        put(RobotConfig.Vision.LIMELIGHT, UnpluggedLimelight())
-    }
-
-    /**
-     * Firmware 1, staying wherever it is told it is. The bulk read (18) starts with the status (1: ready)
-     * and the loop time (under 2 means no data), and has registers 8 to 10 (x, y, heading) from byte 16.
-     */
-    private fun pinpoint(): GoBildaPinpointDriver {
-        val pose = Array(3) { ByteArray(4) }
-        return GoBildaPinpointDriver(
-            deviceProxy(I2cDeviceSynchSimple::class.java) { name, args ->
-                val register = args.firstOrNull() as? Int
-                when {
-                    name == "write" && register in 8..10 -> { pose[register!! - 8] = args[1] as ByteArray; null }
-                    name != "read" -> null
-                    register == 18 -> ByteArray(40).also { out -> out[0] = 1; out[4] = 2; pose.forEachIndexed { i, bytes -> bytes.copyInto(out, 16 + 4 * i) } }
-                    else -> ByteArray(args[1] as Int).also { if (register == 2) it[0] = 1 }
-                }
-            },
-            false,
-        )
-    }
-
-    private class UnpluggedLimelight : Limelight3A(null, "limelight", InetAddress.getLoopbackAddress()) {
-        override fun start() {}
-        override fun stop() {}
-        override fun pipelineSwitch(index: Int) = true
-        override fun setPollRateHz(rateHz: Int) {}
-        override fun isConnected() = false
-        override fun getLatestResult(): LLResult? = null
     }
 
     private fun assertShootsAnywayAfterSettling(auto: OpModeBase, alliance: Alliance) {

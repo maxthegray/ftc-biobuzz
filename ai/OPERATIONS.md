@@ -122,6 +122,23 @@ Nothing is skipped for time: a full run can take longer than 30 s, and the Drive
 auto timer must be on to stop it there. Stopped while driving fast it hands teleop no pose.
 First run: watch the FLOWER pickups and the long crossings, keep a hand on stop.
 
+**Red Solo 3 Tip** (`Red Solo 3 Tip.pp`) starts at Red Auto No Flower's spot with four
+preloads. Our partner doesn't shoot: its four go on the tiles against the far wall, in a line from
+the RED corner like the GARDEN's. Preloads on the tiles must touch their own robot at the start
+(manual 10.3.1), so the partner starts against them, then drives off. It has to be out of the lane
+between the RED wall and the HIVE by about 6 s, clear of the far shot spot (46.8, 122.3) and FLOWER by
+about 9 s and of its line by about 14 s, and leave both red-half FLOWERS alone.
+
+Five volleys, by the log times of Dec 19 and 20: tip 1 at the audience CELL (preload on its 3 NECTAR), tip 2 at
+the far one (GARDEN, then the far FLOWER, shot from the FLOWER), tip 3 at the audience one (partner's
+line, then the red FLOWER). The last ball should leave at about 29.6 s, so use no start delay; the
+visualizer, which brakes slower than the robot, says 32. A tip still counts for AUTO if it is over
+before TELEOP starts (manual 10.5), so only the last ball has to beat the 30 s. Nothing checks the HIVE:
+a CELL that doesn't tip gets the wrong volleys from there on. It doesn't park. On the first run, look at
+whether each pickup gets all four balls (`Solo3TipConfig.intoMs`, `pushMs`), each volley empties the
+robot (`feedMs`), and when the fifth `BURST` line comes. **Blue Solo 3 Tip** is it turned 180°: the partner's line is
+along the audience wall from the BLUE corner.
+
 ## 7. Fault drills (on blocks)
 
 - **Localizer watchdog:** in Drive Only, unplug an odometry pod. Health

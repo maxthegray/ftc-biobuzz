@@ -83,6 +83,7 @@ class Burst(
     private var normalWouldFeed = false
     private var fedAtSpeed = false
     private var feedForMs = 0.0
+    private var tailMs = 0.0
     private var spinUpMs: Double? = null
     private var holding: () -> Boolean = { false }
     private var lastFeedingNs = 0L
@@ -93,10 +94,11 @@ class Burst(
     private var worstAimDeg = 0.0
     private var lowestRpm = Double.POSITIVE_INFINITY
 
-    /** A new burst command; each can run once at a time. [feedMs] is how long it feeds. */
+    /** A new burst command; each can run once at a time. [feedMs] is how long it feeds, [tailMs] how long it lasts after that. */
     fun command(
         override: Boolean = false,
         feedMs: Double = BurstConfig.feedMs,
+        tailMs: Double = BurstConfig.tailMs,
         closeAfterFeed: Boolean = false,
         forceAtTimeout: () -> Boolean = { false },
         timeoutMs: Double? = null,
@@ -111,6 +113,7 @@ class Burst(
                 normalWouldFeed = false
                 fedAtSpeed = false
                 feedForMs = feedMs
+                this.tailMs = tailMs
                 spinUpMs = timeoutMs
                 holding = held
                 count++
@@ -191,7 +194,7 @@ class Burst(
     private fun endsInMs(): Double = when {
         feedNs == null -> spinUpLimitMs() + (if (forcing()) SWING_MS else 0.0) - msSince(pressedNs)
         feeding() -> Double.POSITIVE_INFINITY
-        else -> BurstConfig.tailMs - msSince(lastFeedingNs)
+        else -> tailMs - msSince(lastFeedingNs)
     }
 
     /** What keeps this burst from feeding: an override waits only for the flywheel, and none feeds with the turret far off. */

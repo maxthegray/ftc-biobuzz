@@ -163,8 +163,8 @@ abstract class MatchAuto : OpModeBase() {
      * Runs [steps] in turn, then a slow push forward into the wall or FLOWER, with the
      * intake collecting and the transfer staging throughout.
      */
-    protected fun collecting(name: String, vararg steps: Command): Command = deadline(
-        sequential(*steps, race(drive.pushCommand(AutoConfig.pushPower, name = "$name push"), waitMs(AutoConfig.pushMs))),
+    protected fun collecting(name: String, vararg steps: Command, pushMs: Double = AutoConfig.pushMs): Command = deadline(
+        sequential(*steps, race(drive.pushCommand(AutoConfig.pushPower, name = "$name push"), waitMs(pushMs))),
         parallel(intake.collect(), transfer.stage(), shooter.preSpin(::goalDistance)),
     )
 
@@ -229,8 +229,8 @@ abstract class MatchAuto : OpModeBase() {
     /** Where [gardenOpening] starts, shoots from and ends. */
     protected val gardenStart get() = poses.of(48.0, 9.0, 180.0)
     private val gardenSweep get() = poses.of(46.2, 8.74, 180.0)
-    private val gardenTurn get() = poses.of(6.7, 18.2, 270.0)
-    private val gardenWall get() = poses.of(6.74, 11.3, 270.0)
+    protected val gardenTurn get() = poses.of(6.7, 18.2, 270.0)
+    protected val gardenWall get() = poses.of(6.74, 11.3, 270.0)
 
     private fun gardenSweepPath(): Path = line(gardenStart, gardenSweep).linear(gardenStart, gardenSweep)
 
